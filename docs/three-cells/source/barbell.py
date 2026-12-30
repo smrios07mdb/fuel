@@ -42,6 +42,11 @@ def row(a, z):
     assert max(ink, white) >= 4.5, 'the number is hard to read on %s' % a
     return dict(a=a, z=z, top=hls(a, 0, .13, .1), shade=hls(z, 8, -.12, .1), bar=blend(a, z, .45), pale=blend('#FFFFFF', a, .34), white=white > ink, reads=max(ink, white))
 ROWS = {k: row(*v) for k, v in PAIRS.items()}
+VIOLET = '#5B2EFF'                  # the ground of the widgets
+# The bar under Sleep on the violet widgets. A good night's bar colour is lost on violet, so there it is a light tint of Sleep's
+# second colour: 45 parts of it and 55 of white. Orange and red are far from violet in hue and keep their bar colour.
+ROWS['sleep']['onviolet'] = blend('#FFFFFF', PAIRS['sleep'][1], .45)
+assert contrast(ROWS['sleep']['onviolet'], VIOLET) >= 3, 'the bar under Sleep on a good night is lost on the widgets'
 LILAC = PAIRS['lilac'][0]
 def candy(d, r, k, pale=None, level=-10):
     """The Candy finish of set 3, cut to the outline d, in the box of 56. r: the row. level: with pale, the fill starts there."""
@@ -341,7 +346,7 @@ wide('3-on-the-watch', 'On the watch', 'The Body screen and the watch face, in L
 W = T.W
 def wbar(inner, w='100%'): return '<div style="position:relative;box-sizing:border-box;width:%s;height:10px;border:2px solid #fff;border-radius:5px;margin-top:5px">%s</div>' % (w, inner)
 def sleepbar(sv, slept, w='100%'):
-    return wbar('<i style="position:absolute;left:0;top:0;bottom:0;width:%.0f%%;border-radius:3px;background:%s"></i>' % (min(1, (slept[0] * 60 + slept[1]) / 480) * 100, ROWS[SLEEPCOL[srng(sv)]]['bar']), w)
+    return wbar('<i style="position:absolute;left:0;top:0;bottom:0;width:%.0f%%;border-radius:3px;background:%s"></i>' % (min(1, (slept[0] * 60 + slept[1]) / 480) * 100, (lambda r: r.get('onviolet', r['bar']))(ROWS[SLEEPCOL[srng(sv)]])), w)
 def loadbar(ld, aim, w='100%'):
     """The whole scale of 0 to 21, with the aim in Load's pink and a mark with a white middle at the Load so far."""
     return wbar('<i style="position:absolute;left:%.1f%%;width:%.1f%%;top:0;bottom:0;background:%s"></i><i style="position:absolute;box-sizing:border-box;left:calc(%.1f%% - 4px);top:-6px;width:8px;height:18px;border-radius:4px;background:#fff;border:2px solid %s"></i>'
@@ -381,7 +386,7 @@ def phone():
     out += sec('The card in the dark look', 'The ground is the ink of the dark widgets, with white text. The cells keep their colours, and their outline and Tor&rsquo;s arms are drawn light', today(look='dark')
                + '<div style="height:10px"></div>' + today(17.3, band='ease', r='48', sv=48, slept=(3, 2), btn=None, look='dark'))
     out += sec('With no aim yet', 'Lilac, with collars only', tiles([(Sl(84, 96, 'violet') + atp(72, 96, 'violet') + Ld(6.3, 96, 'violet', None), 'card', 'Under 7 days of Load')], 132))
-    out += sec('Large widget', 'The names on top, and a bar under Sleep and under Load. Tor has his arms', large())
+    out += sec('Large widget', 'The names on top, and a bar under Sleep and under Load. On violet the bar of a good night is light blue, so that it stands out. Tor has his arms', large())
     out += sec('Large widget, in the morning', 'Load 4.2, under its aim', large(ld=4.2))
     out += sec('Large widget, a hard day', 'A medium night, and Load over its aim', large(48, 17.3, 48, 'ease', (3, 2)))
     out += sec('Medium widget, Body', 'It draws no Sleep or Load cell: a name, a number and a bar each. Inside the aim, then a medium night with Load over it', medium() + '<div style="height:10px"></div>' + medium(48, 17.3, 48, 'ease', (3, 2)))
@@ -397,9 +402,9 @@ NAMES = (('sleep', 'Sleep, good', 'Sleep from 67'), ('load', 'Load, good', 'Load
          ('orange', 'Orange', 'medium: Sleep from 34 to 66, Tor on Ease off'), ('red', 'Red', 'bad: Sleep at 33 and under, Tor on Rest, Load over its aim'), ('lilac', 'Lilac', 'Load with no aim'))
 def table():
     """The table of docs/three-cells.md, "Every cell colour, in one place"."""
-    out = ['| Row | Light top | First | Second | Shade | Bar | Pale | Number | Used for |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- |']
+    out = ['| Row | Light top | First | Second | Shade | Bar | Bar on violet | Pale | Number | Used for |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |']
     for k, name, use in NAMES:
-        r = ROWS[k]; out.append('| %s | `%s` | `%s` | `%s` | `%s` | `%s` | %s | %s, %.1f to 1 | %s |' % (name, r['top'], r['a'], r['z'], r['shade'], r['bar'], '`%s`' % r['pale'] if k == 'load' else '', 'white' if r['white'] else 'ink', r['reads'], use))
+        r = ROWS[k]; out.append('| %s | `%s` | `%s` | `%s` | `%s` | `%s` | %s | %s | %s, %.1f to 1 | %s |' % (name, r['top'], r['a'], r['z'], r['shade'], r['bar'], '`%s`' % r['onviolet'] if 'onviolet' in r else '', '`%s`' % r['pale'] if k == 'load' else '', 'white' if r['white'] else 'ink', r['reads'], use))
     return '\n'.join(out)
 print(table())
 def colours():

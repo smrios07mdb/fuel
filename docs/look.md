@@ -56,10 +56,13 @@ For the Sleep, ATP and Load cells and Today's scores card (picked Dec 29 and 30,
 | cell lime | `#D2FA3C` | Tor on Go. It runs to `#B2EC1C` at his foot |
 | lilac | `#B5A1FF` | the Load cell with no aim to go by |
 | orange | `#FF8A1F` | medium on every cell: Sleep on a medium night, Tor on Ease off |
-| orchid pink | `#FF74D6` | the Load cell inside its aim, its fill under it, and the aim on Load's bar. It runs to `#F08CF5` at the foot |
+| orchid pink | `#FF74D6` | the Load cell inside its aim, and its fill under it. It runs to `#F08CF5` at the foot |
+| orchid pink bar | `#F87FE4` | the aim on Load's bar |
 | pink pale | `#FFD0F1` | the Load cell under its aim: the part not filled yet |
 | red | `#FF3B52` | bad on every cell: Sleep on a bad night, Tor on Rest, the Load cell over its aim |
 | royal blue | `#4A2FE0` | the Sleep cell on a good night. It runs from this royal purple to electric blue `#1F6FEC` at the foot |
+| royal blue bar | `#374CE5` | the bar under Sleep on a good night, on Today |
+| royal blue bar on violet | `#9ABEF6` | the bar under Sleep on a good night on the violet widgets, where `#374CE5` is lost |
 
 ## Text pairs
 
@@ -146,7 +149,7 @@ The browser chrome is light too: `theme-color` and both manifest colours are the
 
 ### Hero block
 
-One per screen at most: what the screen is about. That is one number, except on Today, where it is the cell: an uneven violet wall with a dotted white membrane just inside it, holding Sleep as a cell asleep, Tor with the ATP score, Load as a cell with a barbell (picked Dec 29, 2026, `docs/three-cells.md`; until it is built, a mitochondrion and a heart), their names above them, a bar under Sleep and Load, and at most one button (`docs/today-health.md`, "The circles"). The numbers in the three drawings grow with them, so they are not among the six sizes. Today's aim for Load is lime, and what is over it is coral. With the three cells: Sleep is blue on a good night, orange on a medium one and red on a bad one, and the bar under it takes that colour; Load is aqua inside its aim, red over it, pale aqua filling with aqua under it and lilac with no aim, and its aim on the bar is aqua. The cells have the Candy finish, the look's one gradient: a top light, a gloss and a shade at the foot (`docs/three-cells.md`). The blue and the aqua are working colours until Sergio picks. Violet, ink border, corners 20, card shadow. Text sitting directly on violet is white. A meter inside it has a violet tint track, an ink border and a fill in the colour of what it counts: aqua for food eaten, lime for work done. Over target, the block stays violet and gains a coral chip that says "over", in ink text.
+One per screen at most: what the screen is about. That is one number, except on Today, where it is the cell: an uneven violet wall with a dotted white membrane just inside it, holding Sleep as a cell asleep, Tor with the ATP score, Load as a cell with a barbell (picked Dec 29 and 30, 2026, `docs/three-cells.md`; until it is built, a mitochondrion and a heart), their names above them, a bar under Sleep and Load, and at most one button (`docs/today-health.md`, "The circles"). The numbers in the three drawings grow with them, so they are not among the six sizes. Today's aim for Load is lime, and what is over it is coral. With the three cells the card is soft light `#F3EEFF` with ink text, in place of violet. Sleep runs from royal purple to electric blue on a good night, and is orange on a medium one and red on a bad one, and the bar under it takes that colour. Load is orchid pink inside its aim, red over it, pale pink filling with pink under it and lilac with no aim, and its aim on the bar is pink `#F87FE4`. Tor is lime, orange or red, with his arms. The cells have the Candy finish, the look's one gradient: a top light, a gloss and a shade at the foot (`docs/three-cells.md`). Until then: violet, ink border, corners 20, card shadow. Text sitting directly on violet is white. A meter inside it has a violet tint track, an ink border and a fill in the colour of what it counts: aqua for food eaten, lime for work done. Over target, the block stays violet and gains a coral chip that says "over", in ink text.
 
 ### Buttons and chips
 

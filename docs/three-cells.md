@@ -34,7 +34,7 @@ All three have the same height, line, eyes and number size, but for Load's longe
 - **The sleeper is never Tor Empty, old or dim.** The cap and the bean say Sleep at every score. A sleeper with shut eyes is never red: a red sleeper is wide awake, where Tor on Rest has his eyes shut. Only Tor has the z.
 - An old score: Tor's dim body, and the number stays. No score: a dashed line and two dashes. The cap stays in both.
 - **The number, the eyes and the sparks are white on a good night**, where they read better than ink (5.4 to 1). On orange and red they are ink. The nightcap is white with its ink line on every colour.
-- **The bar under Sleep takes the cell's colour**: blue, orange or red, in place of pink. It is on Today and on the large and medium widgets. The small widget has no Sleep.
+- **The bar under Sleep takes the cell's colour**: blue, orange or red, in place of pink. On the violet widgets a good night's bar is light blue `#9ABEF6`, so that it stands out. It is on Today and on the large and medium widgets. The small widget has no Sleep.
 - The cap's ink line stays inside the box of 56 at every size, by 0.4 at 57 wide. The drawing script stops under 0.1.
 
 ## Load
@@ -57,7 +57,7 @@ Load is a cell like Tor: his height, his width, his line, his eyes, his number, 
 - The bar is ink on Light and on the iPhone's violet. On Black and in one colour it is white, with a dark line where it crosses the body.
 - In one colour the lines are white, and the fill is the brighter part. Inside and over are one tone there: the plates, the bar and the eyes tell them apart.
 - Under 44 wide the sweat drop is left out.
-- **Load's aim on its bar is pink**, in place of lime, so that the bar matches the cell: on Today and on the large, medium and small widgets.
+- **Load's aim on its bar is pink** `#F87FE4`, in place of lime, so that the bar matches the cell: on Today and on the large, medium and small widgets.
 
 ### What changed from the drawing Sergio picked from
 
@@ -87,7 +87,7 @@ The drawing script stops if a line comes within 1 of a plate or of the widest nu
 - [The watch](three-cells/settled/3-on-the-watch.png): the Body screen in Light and Black, at real size and enlarged, under and over the aim, at a low and a high aim, an old score and none. Then the watch face, and the round part in Black, Light and one colour.
 - [The iPhone](three-cells/settled/4-on-the-iphone.png): Today on its soft light card and in the dark look, with no aim, the large, medium and small widgets, and the Lock Screen in one colour.
 
-The widgets are drawn as they are built: the large one has the names on top and a bar under Sleep and under Load. The medium and small widgets draw no Sleep or Load cell, only their numbers and bars.
+The widgets are drawn as they are built: the large one has the names on top and a bar under Sleep and under Load. The medium and small widgets draw no Sleep or Load cell, only their numbers and bars. The medium widget gets all three cells in a drawing task of its own, so its layout is left alone here.
 
 ## Tor's arms
 
@@ -104,7 +104,7 @@ Tor has arms wherever there is room, and their pose follows his colour:
 - The arms are an ink line as thick as his outline, behind the body, with a round fist in his colour. `POSES` in `barbell.py` has each curve.
 - His eyes keep their rule: happy once Load is inside its aim and he is not on Rest. The arms no longer wait for that. **This replaces "Tor flexes once Load is inside its aim"**: on Go he flexes all day.
 - An old score and no score have no arms.
-- Sergio said yes to this rule on Dec 30, 2026, on the picture of the three poses: "Pose follows colour", over arms only when Load is on aim.
+- Sergio said yes to this rule on Dec 30, 2026, on the picture of the three poses: "Pose follows colour", over arms only when Load is on aim. And in the project chat that day: "Yea to all".
 
 Where they are drawn, and where not:
 
@@ -152,18 +152,19 @@ Under the aim, Load's pale part is flat, with no gradient. The fill has the grad
 
 The build takes every colour and gradient stop of the cells from this table and from nowhere else. `PAIRS` in `barbell.py` holds the first and second colour of each row, and `row` there works out the rest. The script prints this table when it draws.
 
-| Row | Light top | First | Second | Shade | Bar | Pale | Number | Used for |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Sleep, good | `#7660F1` | `#4A2FE0` | `#1F6FEC` | `#0638C8` | `#374CE5` |  | white, 5.4 to 1 | Sleep from 67 |
-| Load, good | `#FFB6EA` | `#FF74D6` | `#F08CF5` | `#F94AEA` | `#F87FE4` | `#FFD0F1` | ink, 7.8 to 1 | Load inside its aim, and its fill under it |
-| Lime | `#E3FF79` | `#D2FA3C` | `#B2EC1C` | `#76C506` | `#C4F42E` |  | ink, 13.7 to 1 | Tor on Go |
-| Orange | `#FFAD61` | `#FF8A1F` | `#E6A300` | `#A98E00` | `#F49511` |  | ink, 7.9 to 1 | medium: Sleep from 34 to 66, Tor on Ease off |
-| Red | `#FF7D8D` | `#FF3B52` | `#FF2003` | `#C53100` | `#FF2F2E` |  | ink, 4.9 to 1 | bad: Sleep at 33 and under, Tor on Rest, Load over its aim |
-| Lilac | `#E9E3FF` | `#B5A1FF` | `#AC69FF` | `#A62CFF` | `#B188FF` |  | ink, 6.0 to 1 | Load with no aim |
+| Row | Light top | First | Second | Shade | Bar | Bar on violet | Pale | Number | Used for |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Sleep, good | `#7660F1` | `#4A2FE0` | `#1F6FEC` | `#0638C8` | `#374CE5` | `#9ABEF6` |  | white, 5.4 to 1 | Sleep from 67 |
+| Load, good | `#FFB6EA` | `#FF74D6` | `#F08CF5` | `#F94AEA` | `#F87FE4` |  | `#FFD0F1` | ink, 7.8 to 1 | Load inside its aim, and its fill under it |
+| Lime | `#E3FF79` | `#D2FA3C` | `#B2EC1C` | `#76C506` | `#C4F42E` |  |  | ink, 13.7 to 1 | Tor on Go |
+| Orange | `#FFAD61` | `#FF8A1F` | `#E6A300` | `#A98E00` | `#F49511` |  |  | ink, 7.9 to 1 | medium: Sleep from 34 to 66, Tor on Ease off |
+| Red | `#FF7D8D` | `#FF3B52` | `#FF2003` | `#C53100` | `#FF2F2E` |  |  | ink, 4.9 to 1 | bad: Sleep at 33 and under, Tor on Rest, Load over its aim |
+| Lilac | `#E9E3FF` | `#B5A1FF` | `#AC69FF` | `#A62CFF` | `#B188FF` |  |  | ink, 6.0 to 1 | Load with no aim |
 
 - **Light top:** the first colour with its lightness up 0.13 and its saturation up 0.1, on hue, lightness and saturation (HLS), each from 0 to 1.
 - **Shade:** the second colour with its hue turned on 8 degrees, its lightness down 0.12 and its saturation up 0.1.
 - **Bar:** 45 parts of the way from the first colour to the second. The bars under Sleep and Load are flat, in this colour. Candy is for the cells only.
+- **Bar on violet:** the bar under Sleep on the violet widgets, on a good night. The bar colour `#374CE5` is lost on the widgets' violet `#5B2EFF` (1.0 to 1) and looked empty. There it is 45 parts of Sleep's second colour and 55 parts of white, which stands out at 3.4 to 1. Orange and red are far from violet in hue and keep their bar colour. On Today's soft light card the bar keeps `#374CE5`.
 - **Pale:** 34 parts of the first colour and 66 parts of white. Only Load under its aim has one.
 - **Number:** it stands between a fifth and three quarters of the way from the first colour to the second. It is white where white reads better there than ink, and the eyes and the sparks go with it. The script stops under 4.5 to 1.
 
@@ -199,7 +200,7 @@ Every colour of the table is new to the look, but for Tor's lime, which is near 
 
 Each is one pull request. All of it is picked, so they can start once this file is on main.
 
-1. **Rules first.** Done with this file: `docs/today-health.md`, `docs/look.md`, `docs/body.md`, `docs/widgets.md` and `docs/watch-sync.md` name the three cells, their colours, Tor's arms, Today's card and Sleep's cut-offs.
+1. **Rules first.** Done with this file: `docs/today-health.md`, `docs/look.md`, `docs/body.md` and `docs/widgets.md` name the three cells, their colours, Tor's arms, Today's card and Sleep's cut-offs.
 2. **Shapes in FuelCore.** The Candy finish, with every colour and stop of the table in one file, so that a new pick changes only those values. No Candy in one colour. Sleep in `Face/Mito.swift`, Load in `Face/LoadFace.swift`: the outline, the eyes and the colour for each range, the white number on a good night, the cap, the barbell with its four plate states, the fill, the four lines, and the size under which the sweat drop goes. All of it inside the box of 56, the cap's line too. Tor in Candy, orange on Ease off and red on Rest, and his three arm poses. Sleep's cut-offs go in `scores.json`. Tests for every state, with Load without an aim and an aim that starts at 0 among them.
 3. **Watch.** The Body screen, and the round Load face part in Black, Light and one colour (`apple/Watch/Body/BodyPage.swift`, `apple/Widget/LoadPart.swift`, `MitoPart.swift`). Tor in Candy, with no arms on the watch. Type-check for the 32-bit watch.
 4. **iPhone widgets.** The large widget and the Lock Screen circle for Load (`apple/PhoneWidget/Views.swift`). The bar under Sleep takes the cell's colour in place of pink, on the large and medium widgets; the small widget has no Sleep bar. Load's aim on its bar turns pink on all three (`ScoreBar` and `ReadingBar` in `apple/PhoneWidget/Parts.swift`). Tor has his arms on all three, in the pose of his colour. `bash docs/widgets/source/render.sh` then draws them again.
