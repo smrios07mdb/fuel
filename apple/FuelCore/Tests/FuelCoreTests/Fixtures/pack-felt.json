@@ -462,6 +462,10 @@
   ]
  },
  "caffeineLast": false,
+ "colours": {
+  "load": "grape",
+  "card": "night"
+ },
  "added": [
   "f1",
   "f2",

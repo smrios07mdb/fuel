@@ -51,6 +51,13 @@ const SCORE='ATP'; // the data, the app's replies and the code still say ready
 const A={}; // what each tap does, by its data-a. Each file adds its own under "actions"
 
 /* ---------- state ---------- */
+/* The two choices for the scores (docs/three-cells.md, "The two choices"), kept in the settings under these names.
+   list: [the saved word, its name], in the order Settings shows them. first: what a new phone has, and what a word
+   that is not known counts as (docs/watch-sync.md, "The two colours in the pack") */
+const COLOUR_PICKS={
+  loadColour:{name:'Load color',first:'grape',list:[['jade','Jade'],['spring','Spring green'],['grape','Grape'],['sunny','Sunny'],['turquoise','Turquoise']]},
+  cardColour:{name:'Card color',first:'night',list:[['night','Night blue'],['soft','Soft light'],['sunshine','Sunshine'],['violet','Violet']]}};
+const colourPick=(k,v)=>COLOUR_PICKS[k].list.some(x=>x[0]===v)?v:COLOUR_PICKS[k].first;
 function seed(){
   const f=(name,kcal,p,c,f_,serving)=>({id:uid(),name,kcal,p,c,f:f_,serving:serving||null,src:'seed'});
   const foods=[
@@ -80,7 +87,7 @@ function seed(){
   return {v:DATA_VERSION,foods,meals,days:[],meta:{lastBackup:0,snooze:''},log:{},weights:{},mornings:{},weightBy:{},weightTyped:{},health:{},body:{},workouts:{},goalDays:{},targetHistory:{},
     targets:{kcal:2600,p:190,c:290,f:75,mode:'g',pp:30,pc:45,pf:25,goal:'custom',goalKg:0},
     profile:{sex:'m',age:35,heightCm:178,activity:1.55},
-    settings:{unit:'lb',usdaKey:'',branded:false,morningNote:true}};
+    settings:{unit:'lb',usdaKey:'',branded:false,morningNote:true,loadColour:COLOUR_PICKS.loadColour.first,cardColour:COLOUR_PICKS.cardColour.first}};
 }
 /* The targets, and then the profile too, are still those a new phone starts with. Nothing keeps a mark of it: one value
    that is not seed()'s, now or on a day before, means the targets were set, and then nothing says STARTING */
@@ -157,6 +164,7 @@ function normalize(S){ // fill in what older or imported data does not have
   for(const k of ['log','weights','mornings','weightBy','weightTyped','health','body','workouts','goalDays','targetHistory'])S[k]=S[k]||{};
   S.meals=S.meals||[];S.days=S.days||[];
   delete S.settings.loadLook; // the pick of the Load look, which is gone: known or not, it stops nothing
+  for(const k in COLOUR_PICKS)S.settings[k]=colourPick(k,S.settings[k]); // no choice yet, or a word that is not known: the first one
   if(S.training)for(const[id,b]of Object.entries(S.training.blocks||(S.training.blocks={})))S.training.blocks[id]={...newLogs(),...b};
   // a cut saved before cuts named their exercise is for the one in the slot now. With no such slot there is no telling, so it goes
   for(const b of Object.values(blocks(S)))for(const k in b.cuts)if(!b.cutFor[k]){const slot=slotAt(b.program,k);if(slot)b.cutFor[k]=exIn(b,k,slot);else delete b.cuts[k]}
@@ -1356,6 +1364,7 @@ function packNow(){
     weight:packWeight(),
     program:packProgram(),
     ...(caffeine===undefined?{}:{caffeineLast:caffeine}),
+    colours:{load:colourPick('loadColour',S.settings.loadColour),card:colourPick('cardColour',S.settings.cardColour)},
     added:Object.keys(S.synced||{}),dropBefore:S.dropBefore||0,
     // the watch sends again what it still holds and `added` lacks, but nothing dropped or erased on purpose. In every pack:
     // the data may be older than the watch's, such as after the iPhone was restored from its backup, which the page cannot see

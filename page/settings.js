@@ -160,7 +160,7 @@ function okData(j){
     &&opt(j.synced,o=>keyed(o,isNum,isId))&&opt(j.weighed,o=>dated(o,w=>isObj(w)&&isNum(w.at)&&opt(w.was,isNum)&&opt(w.from,isId)))
     &&opt(j.dropBefore,isNum)&&opt(j.erasedAt,isNum)&&opt(j.inHealth,a=>list(a,w=>isObj(w)&&isNum(w.start)&&isNum(w.end)))
     &&['targets','profile','settings','meta'].every(k=>opt(j[k],o=>isObj(o)&&Object.entries(o).every(([f,v])=>
-      !d[k].hasOwnProperty(f)||(choice[f]?choice[f].includes(v):typeof d[k][f]==='number'?isNum(v):typeof v===typeof d[k][f]))))
+      !d[k].hasOwnProperty(f)||hasKey(COLOUR_PICKS,f)/* any word opens, as the first choice */||(choice[f]?choice[f].includes(v):typeof d[k][f]==='number'?isNum(v):typeof v===typeof d[k][f]))))
     &&opt(j.targets,t=>opt(t.trainOn,x=>typeof x==='boolean')&&opt(t.trainKcal,isNum)&&opt(t.trainFrom,x=>TRAIN_FROM.some(a=>a[0]===x))&&opt(t.trainDays,x=>isNum(x)&&x>=1&&x<=7)&&opt(t.trainDaysOwn,x=>typeof x==='boolean')&&opt(t.trainPlan,x=>isObj(x)&&isDay(x.week)&&(x.days===null||isNum(x.days))&&opt(x.open,o=>typeof o==='boolean'))&&opt(t.atGoal,x=>AT_GOAL.some(a=>a[0]===x))&&Object.keys(PACE).every(g=>opt(t[g+'Pct'],okPace)))
     &&opt(j.goalReached,r=>isObj(r)&&['lose','bulk'].includes(r.from)&&isNum(r.kg)&&isDay(r.day)&&['seen','keep','switched'].every(f=>opt(r[f],x=>typeof x==='boolean')));
 }
@@ -1133,6 +1133,20 @@ const SP_ICONS={
   backup:'<path d="M9.500 3.500h5M10 3.500v4l-3.500 3v8.500a1.500 1.500 0 0 0 1.500 1.500h8a1.500 1.500 0 0 0 1.500-1.500V10.500L14 7.500v-4"/><path d="M6.500 14h11"/>',
   bring:'<path d="M12 4v10M8 10.500l4 4 4-4M5 14.500v4A1.500 1.500 0 0 0 6.500 20h11a1.500 1.500 0 0 0 1.500-1.500v-4"/>'
 };
+/* The two choices for the scores (docs/three-cells.md, "The two choices"): a row of swatches each, under the three cells
+   on the chosen card, so the pair shows before he leaves. The cells are an example, with a Load inside its aim, as only
+   that one has Load's colour. A tap is saved at once */
+const SWATCH={loadColour:v=>CELL_LOADS[v],cardColour:v=>({night:'card-night-blue',soft:'card-soft-light',sunshine:'card-sunshine',violet:'violet'})[v]};
+function coloursSec(){
+  const pair={},eg={ready:78,band:'Go',load:9.4,loadFrom:8,loadTo:12};
+  const rows=Object.entries(COLOUR_PICKS).map(([k,p])=>{
+    const on=colourPick(k,S.settings[k]);pair[k]=p.list.find(x=>x[0]===on)[1];
+    return `<div class="pick"><div class="picknm"><span class="micro">${p.name}</span><b>${pair[k]}</b></div><div class="swatches" role="group" aria-label="${p.name}">${
+      p.list.map(([v,name])=>`<button class="swatch${v===on?' on':''}" data-a="pickColour" data-k="${k}" data-v="${v}" aria-pressed="${v===on}" aria-label="${name}" style="--sw:var(--${SWATCH[k](v)})"></button>`).join('')}</div></div>`}).join('');
+  const cells=[bit('sleep',sleepShapes(84)),scoreTor(eg,'',2,cellPick.card),bit('load',loadShapes(eg.load,[eg.loadFrom,eg.loadTo]))];
+  return `${sech('Colors')}<div class="card picks"><div class="cell pickshow" data-card="${cellPick.card}" role="img" aria-label="Example of Today’s scores: Load in ${pair.loadColour} on ${pair.cardColour}"><div class="cdials" aria-hidden="true">${
+    cells.map(c=>`<div class="ccol"><div class="cdraw">${c}</div></div>`).join('')}</div></div><p class="note">An example. Today shows your own scores on this card.</p>${rows}</div>`;
+}
 const setFld=(label,path,val,extra='')=>`<label class="field"><span class="micro">${label}</span><input data-set="${path}" inputmode="decimal" value="${esc(val)}" ${extra}></label>`;
 function vSettings(){
   const p=ui.sp&&SP[ui.sp]?ui.sp:null;
@@ -1158,6 +1172,7 @@ function vSettings(){
     ${row('targets',gname+' · '+fmt(aimFor(false).kcal)+' kcal '+(restPays()?'on rest days':'a day')+(trainSays()?' · '+fmt(aimFor(true).kcal)+' on training days':'')+' · '+r0(T.p)+' g protein'+(T.goalKg?' · goal '+r1(toDisp(T.goalKg))+' '+u:''))}
     ${row('profile',(P.sex==='f'?'Female':'Male')+' · '+P.age+' years · '+P.heightCm+' cm · weight in '+u)}
   </div></div>
+  ${hasToday()?`<div class="sec" id="colours">${coloursSec()}</div>`:''}
   <div class="sec">${sech('Data in')}<div class="card list inset">
     ${row('health',healthSays)}
     ${row('chat','Shortcut prompt and steps')}
@@ -1307,6 +1322,7 @@ Object.assign(A,{
   bringPick(){$('#oldfiles').click()},
   async saveOld(d){const f=(ui.kept||[]).find(x=>x.k===d.k);if(f&&await shareFile(f.name,f.bytes,'application/json'))toast('File saved')},
   editGoal(){ui.tab='settings';ui.sp='targets';window.scrollTo(0,0);render()},
+  pickColour(d){if(!hasKey(COLOUR_PICKS,d.k)||S.settings[d.k]===colourPick(d.k,d.v))return;S.settings[d.k]=colourPick(d.k,d.v);save();render()},
   reset(){
     askReplace({next:seed(),why:'before erase',erase:true,title:'Erase all data',micro:'Backup',
       msg:()=>'All data erased'+(keptKeys().length?'. Unreadable data is still on Backup':'')});

@@ -43,7 +43,7 @@ private func pack() throws -> Pack {
 private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(UUID().uuidString)") }
 
 @Suite struct WidgetFaceTests {
-/// The widgets read the two choices of `docs/three-cells.md` here. Until Settings saves them, a face has what a new
+/// The widgets read the two choices of `docs/three-cells.md` here. With no pick in the copy, a face has what a new
     /// install has, also with nothing kept.
     @Test func aFaceHasTheChoicesOfANewInstall() {
         for record in [nil, WidgetRecord(scores: true, body: body(), food: food())] {
@@ -207,6 +207,56 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
 
         record.take(pack: Data("{".utf8), scores: true)
         #expect(record.food?.eaten.kcal == 266)
+    }
+
+    /// `docs/watch-sync.md`, "The two colours in the pack": the copy takes both choices from each pack, the later pick
+    /// wins, and a word that is not known is the first choice.
+    @Test func theTwoColoursComeFromThePack() throws {
+        func face(_ record: WidgetRecord?) -> [String] {
+            let face = WidgetFace(record, at: noon, timeZone: zone)
+            return [face.loadColour.rawValue, face.card.rawValue]
+        }
+        var pack = try pack()
+        #expect(pack.colours == .init(load: "grape", card: "night") && pack.loadColour == .grape)
+
+        var record = WidgetRecord()
+        pack.colours = .init(load: "jade", card: "sunshine")
+        record.take(pack: try JSONEncoder().encode(pack), scores: true)
+        #expect(record.colours == pack.colours && face(record) == ["jade", "sunshine"] && pack.loadColour == .jade)
+        // A pack that does not read leaves the last pick.
+        record.take(pack: Data("{".utf8), scores: true)
+        #expect(face(record) == ["jade", "sunshine"])
+        // The file keeps it.
+        let folder = temporary()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try record.keep(in: folder)
+        #expect(face(WidgetRecord.kept(in: folder)) == ["jade", "sunshine"])
+
+        // The later pick wins, one choice at a time too.
+        pack.colours = .init(load: "jade", card: "violet")
+        record.take(pack: try JSONEncoder().encode(pack), scores: true)
+        #expect(face(record) == ["jade", "violet"])
+        for (load, card) in [("sunny", "soft"), ("turquoise", "night"), ("spring", "sunshine")] {
+            pack.colours = .init(load: load, card: card)
+            record.take(pack: try JSONEncoder().encode(pack), scores: true)
+            #expect(face(record) == [load, card])
+        }
+
+        // A word this version does not know, a choice left out, and a pack of an older iPhone app.
+        let words = #"{"colours":{"load":"mint","card":"pale"}}"#
+        let unknown = try JSONDecoder().decode(WidgetRecord.self, from: Data(words.utf8))
+        #expect(face(unknown) == ["grape", "night"])
+        pack.colours = .init(load: "sunny")
+        #expect(pack.loadColour == .sunny)
+        record.take(pack: try JSONEncoder().encode(pack), scores: true)
+        #expect(face(record) == ["sunny", "night"])
+        pack.colours = nil
+        #expect(pack.loadColour == .grape)
+        record.take(pack: try JSONEncoder().encode(pack), scores: true)
+        #expect(record.colours == nil && face(record) == ["grape", "night"])
+        // A file from before the choices.
+        let old = try JSONDecoder().decode(WidgetRecord.self, from: Data(#"{"scores":true}"#.utf8))
+        #expect(old.colours == nil && face(old) == ["grape", "night"] && face(nil) == ["grape", "night"])
     }
 
     /// The Load look is gone: nothing of it is written, and a file of an older app, which has it, still reads.
