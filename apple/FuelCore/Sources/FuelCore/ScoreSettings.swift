@@ -261,8 +261,11 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
     }
 
     public struct Load: Codable, Equatable, Sendable {
+        /// A minute at `x` of the way from resting to top heart rate earns `x * minuteScale * e^(minuteGrowth * x)`
+        /// points, and none under `leastFraction`.
         public var leastFraction, minuteScale, minuteGrowth: Double
-        /// Heart rate undercounts lifting, so each minute of it adds this on top.
+        /// Heart rate undercounts lifting, so each minute of it adds this on top. mTOR's own choice: it stays when
+        /// another maker changes how it scores lifting.
         public var pointsPerLiftingMinute: Double
         /// In a session of mTOR's, a longer time than this between two ticks was not lifting: the later one came late.
         public var longestPauseMinutes: Int
@@ -283,7 +286,11 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var effortScale: Double
         public var effortLeastWorkouts: Int
         public var longestGapMinutes: Int
-        public var topHeartAtBirth, topHeartDropPerYear, ageIfNotSet, restingIfUnknown: Double
+        public var topHeartAtBirth, topHeartDropPerYear, ageIfNotSet: Double
+        /// Resting heart rate is the mean of Apple's values of the `usual.days` before, once this many of them have
+        /// one. With fewer it is the day's own value, then the mean of the few, then `restingIfUnknown`.
+        public var restingLeastDays: Int
+        public var restingIfUnknown: Double
     }
 
     /// The chips beside the readings.

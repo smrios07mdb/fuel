@@ -668,7 +668,8 @@ public enum BodyScores {
 
     // MARK: Load
 
-    /// Points for a minute at this part of the way from resting to top heart rate: Banister's training impulse.
+    /// Points for a minute at this part of the way from resting to top heart rate. The shape is Banister's training
+    /// impulse, with a growth that counts hard minutes for more than his.
     static func points(_ fraction: Double, _ settings: ScoreSettings.Load) -> Double {
         fraction * settings.minuteScale * exp(settings.minuteGrowth * fraction)
     }
@@ -687,13 +688,19 @@ public enum BodyScores {
     }
 
     /// The resting and top heart rate that the Load of day `i` is measured between. `highest` is the top one of each day.
+    ///
+    /// Resting is the mean of Apple's values of the days before, never the day's own first: that one moves by several
+    /// beats from day to day, and through the day itself, which moves the least heart rate that counts with it. With
+    /// too few days before, the day's own value stands in, then the mean of the few, then a fixed one.
     static func heartRange(
         _ i: Int, _ records: [BodyDays.Day], highest: [Double?], age: Double?, _ all: ScoreSettings
     ) -> (resting: Double, top: Double) {
         let window = max(0, i - all.usual.days)
         let byAge = all.load.topHeartAtBirth - all.load.topHeartDropPerYear * (age ?? all.load.ageIfNotSet)
+        let before = records[window..<i].compactMap(\.resting)
+        let usual = before.count >= all.load.restingLeastDays ? mean(before) : nil
         return (
-            records[i].resting ?? mean(records[window..<i].compactMap(\.resting)) ?? all.load.restingIfUnknown,
+            usual ?? records[i].resting ?? mean(before) ?? all.load.restingIfUnknown,
             highest[window...i].compactMap(\.self).reduce(byAge, max)
         )
     }
@@ -705,12 +712,11 @@ public enum BodyScores {
         _ all: ScoreSettings
     ) -> Double? {
         guard !days.isEmpty else { return nil }
-        var (days, all) = (days, all)
-        days[days.count - 1].resting = resting
+        var all = all
         (all.load.topHeartAtBirth, all.load.topHeartDropPerYear) = (top, 0)
         var rows = days.map { Row(k: $0.k) }
         let (starts, end) = bounds(days, dates)
-        addLoad(to: &rows, days, starts, end: end, log, all)
+        addLoad(to: &rows, days, starts, end: end, log, restingOfLast: resting, all)
         return rows[rows.count - 1].load
     }
 
@@ -718,7 +724,7 @@ public enum BodyScores {
     @discardableResult
     private static func addLoad(
         to rows: inout [Row], _ records: [BodyDays.Day], _ dates: [Date], end: Date, _ log: TrainingLog,
-        _ all: ScoreSettings
+        restingOfLast: Double? = nil, _ all: ScoreSettings
     ) -> Minutes {
         let settings = all.load
         func minutes(_ workout: BodyDays.Workout) -> Range<Int> { Self.minutes(from: workout.start, to: workout.end) }
@@ -730,7 +736,9 @@ public enum BodyScores {
         let highest = records.map { $0.heart?.bpm.max() }
         for (i, day) in records.enumerated() {
             guard let heart = day.heart else { continue }
-            let (resting, top) = heartRange(i, records, highest: highest, age: log.age, all)
+            var (resting, top) = heartRange(i, records, highest: highest, age: log.age, all)
+            // Worked out before, where all the days before were known.
+            if i == records.count - 1, let restingOfLast { resting = restingOfLast }
             guard top > resting else { continue }
             found.ranges[day.k] = (resting, top)
             let midnight = minute(dates[i].timeIntervalSince1970 * 1000)

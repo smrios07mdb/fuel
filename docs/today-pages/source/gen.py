@@ -22,7 +22,9 @@ DAYS = ['W 9', 'T 10', 'F 11', 'S 12', 'S 13', 'M 14', 'T 15']
 with open(os.path.join(REPO, 'apple', 'FuelCore', 'Sources', 'FuelCore', 'scores.json')) as f: RULE = json.load(f)['load']
 def points(load): return (math.exp(load / RULE['curveScale']) - 1) * RULE['curvePoints']
 def loadof(p): return min(round(RULE['curveScale'] * math.log(1 + p / RULE['curvePoints']), 1), RULE['top'])
-DAY, PUSH, WALK = 12.6, 9.8, 3.4
+# Push day: 70 minutes of lifting on top of what its heart rate gave.
+PUSH_HEART = 4.9
+DAY, PUSH, WALK = 12.6, loadof(points(PUSH_HEART) + 70 * RULE['pointsPerLiftingMinute']), 3.4
 PUSH_SHARE, WALK_SHARE = (round(points(v) / points(DAY) * 100) for v in (PUSH, WALK))
 EASY30 = loadof(points(DAY) + points(WALK) * 30 / 35) - DAY      # 30 more minutes of the 35 minute walk
 # Sleep on time on each of the last 7 nights, last night at the end. The tile and its page show the mean.
@@ -247,7 +249,7 @@ def myday(pins=False, go=True, nosleep=False):
     c = CH if go else ''
     r = '<div style="position:relative">%s%s</div>' % (P(7, True), row(icon('sleep'), 'Sleep', 'No sleep recorded' if nosleep else '11:20 PM to 7:09 AM', (val('&ndash;&ndash;', '') if nosleep else val('6:48', 'h')) + c, 'first'))
     r += '<div style="position:relative">%s%s</div>' % (P(8, True), row(icon('walk'), 'Walk', '7:30 to 8:05 AM', val('3.4', 'Load') + c))
-    r += '<div style="position:relative">%s%s</div>' % (P(9, True), row(icon('lift'), 'Push day', '9 sets, 70 minutes', val('9.8', 'Load') + c))
+    r += '<div style="position:relative">%s%s</div>' % (P(9, True), row(icon('lift'), 'Push day', '9 sets, 70 minutes', val('%.1f' % PUSH, 'Load') + c))
     return '<div><div class="h">My day</div><div class="card rows">%s</div></div>' % r
 METRICS = [('hrv', 'Heart rate variability', '62', 'ms', 'up', '4 above usual', 'lime'), ('rhr', 'Resting heart rate', '51', 'bpm', 'down', '1 below usual', 'lime'),
            ('breath', 'Breathing rate', '14.1', 'a minute', None, 'Same as usual', ''), ('ontime', 'Sleep on time', '%d' % ONTIME_MEAN, '%', 'down', '%d below usual' % (ONTIME_USUAL - ONTIME_MEAN), 'sun'),
@@ -451,7 +453,7 @@ def todayload(aim=True):
     at = lambda v: v / 21 * 100
     mark_ = '<i class="aim" style="left:%.1f%%;width:%.1f%%"></i>' % (at(AIM[0]), at(AIM[1] - AIM[0])) if aim else ''
     return card('Today', 'Aim for Load 11.5 to 14.5' if aim else 'Load 12.6', '<div class="lbar"><i class="sofar" style="width:%.1f%%"></i>%s</div><div class="ends"><span>0</span><span>12.6 so far</span><span>21</span></div>' % (at(DAY), mark_)
-                + '<p class="note">Push day brought 9.8.%s</p>' % (' You are inside the range, so anything more is a choice.' if aim else ''))
+                + '<p class="note">Push day brought %.1f.%s</p>' % (PUSH, ' You are inside the range, so anything more is a choice.' if aim else ''))
 TONIGHT = card('Tonight', 'Asleep by 10:45 PM', '<p class="note">For 7:54 of sleep before your usual 6:45 AM. Today&rsquo;s Load adds 6 minutes.</p>')
 def atp(dk=False, state='now'):
     none = state == 'noscore'
@@ -514,8 +516,8 @@ def loadpage(dk=False):
     day = card('Today so far', 'You reached your aim at 12:58 PM, during Push day.', daycurve(LOAD_T, LOAD_U, 21, 14.17, '12.6 now', 'usual day 11.6', band=AIM)
                + '<div class="leg"><span><i class="sw" style="background:#C6F432"></i>today&rsquo;s aim</span><span><i style="display:inline-block;width:18px;height:2px;background:var(--mu)"></i>a usual day</span></div>')
     shares = [('Push day, 70 minutes', PUSH_SHARE, LIME), ('Walk, 35 minutes', WALK_SHARE, PINK), ('The rest of the day', 100 - PUSH_SHARE - WALK_SHARE, '#fff')]
-    made = card('What made 12.6', 'Push day did just over half of the work.', split([(n, p, c, '%d%%' % p) for n, p, c in shares])
-                + '<p class="note">Shares of the day&rsquo;s effort. Loads do not add up: Push day alone is 9.8 and the walk alone is 3.4, because each extra hard minute moves the number less.</p>')
+    made = card('What made 12.6', 'Push day did most of the work.', split([(n, p, c, '%d%%' % p) for n, p, c in shares])
+                + '<p class="note">Shares of the day&rsquo;s effort. Loads do not add up: Push day alone is %.1f and the walk alone is 3.4, because each extra hard minute moves the number less.</p>' % PUSH)
     aim = card('Why the aim is 11.5 to 14.5', 'ATP said Go this morning.', sums(('Your usual, last 30 days', '11.6'), ('One spread: how much your days differ', '2.9'), ('Go aims from your usual to one spread above', '11.5 to 14.5')) + '<p class="note">Ease off would aim under your usual. Rest keeps Load low.</p>')
     cols = [PINK, CORAL, CORAL, PINK, PINK, PINK, PINK]
     trend = card('How it has moved', 'Over your aim on 2 of the last 7 days.', seg() + barchart([8.6, 14.8, 16.2, 4.6, 11.1, 6.8, 12.6], 21, 11.6, lambda v: '%.1f' % v, sofar=True, cols=cols)
@@ -559,14 +561,14 @@ def workout(kind, dk=False):
         do = ('Nothing to change.', ['An easy walk like this fits every day, also on Rest.'], None)
         src = 'Load came from heart rate, which covered all 35 minutes.'
     else:
-        name, ic, when, ld, usual = 'Push day', 'lift', '12:00 to 1:10 PM, 9 sets, 70 minutes', '9.8', '0.4 above your usual Push day, 9.4'
+        name, ic, when, ld, usual = 'Push day', 'lift', '12:00 to 1:10 PM, 9 sets, 70 minutes', '%.1f' % PUSH, '0.4 above your usual Push day, %.1f' % (PUSH - .4)
         pts = [78, 96, 118, 104, 126, 108, 131, 112, 138, 115, 129, 110, 134, 113, 124, 102, 88]; ends = ('12:00', '1:10 PM')
         mins = [('Easy', '22 min', 31, '#fff', 'counts nothing'), ('Steady', '41 min', 59, 'var(--bandfill)', ''), ('Hard', '7 min', 10, PINK, 'counts the most')]
         f = 'Up and down with each set: mean 116 bpm, top 138.'
-        made = 'Heart rate gave 4.9. Lifting added the rest, because heart rate undercounts lifting.'
-        last = [('Fri, Jan 11', '9.6'), ('Tue, Jan 8', '9.1'), ('Fri, Jan 4', '9.5')]
+        made = 'Heart rate gave %.1f. Lifting added the rest, because heart rate undercounts lifting.' % PUSH_HEART
+        last = [('Fri, Jan 11', '%.1f' % (PUSH - .3)), ('Tue, Jan 8', '%.1f' % (PUSH - .6)), ('Fri, Jan 4', '%.1f' % (PUSH - .3))]
         do = ('Food is what is left.', ['You have 40 g of protein to go today.'], 'Open the sets in Train')
-        src = 'Load came from heart rate, which covered all 70 minutes, plus 1.5 points for each minute of lifting.'
+        src = 'Load came from heart rate, which covered all 70 minutes, plus %g points for each minute of lifting.' % RULE['pointsPerLiftingMinute']
     s, h, B = hrline(pts)
     s += '<text x="0" y="%d" class="m">%s</text><text x="%d" y="%d" text-anchor="end" class="m">%s</text>' % (h - 6, ends[0], W, h - 6, ends[1])
     now = card('', '', '<div style="display:flex;align-items:center;gap:12px">%s<div><span class="d big">%s</span> <span class="u">Load</span></div></div><p class="nm" style="margin-top:10px">%s</p><p style="margin-top:4px">%s.</p>' % (icon(ic, 44, LIME if kind != 'walk' else None), ld, when, usual))

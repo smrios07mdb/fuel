@@ -58,9 +58,11 @@ private func pictured(_ record: inout BodyDays.Day) {
 /// The points of one minute at `bpm`, for a resting 55 and a top of 180 at age 40.
 private func points(_ bpm: Double) -> Double {
     let x = (bpm - 55) / 125
-    return x < 0.25 ? 0 : x * 0.64 * exp(1.92 * x)
+    return x < 0.25 ? 0 : x * 0.64 * exp(4 * x)
 }
-private func load(_ points: Double) -> Double { min((4.9 * log(1 + points / 13) * 10).rounded() / 10, 21) }
+private func load(_ points: Double) -> Double { min((4.0 * log(1 + points / 13) * 10).rounded() / 10, 21) }
+/// What a minute of lifting adds.
+private let lifted = 2.4
 
 private struct Made {
     var days: [BodyDays.Day]
@@ -148,7 +150,7 @@ private let mixed: Made = {
     @Test func aShareIsASessionsPointsOfTheDaysAndNeverOneLoadByAnother() throws {
         let page = Made { n, day in if n == 0 { pictured(&day) } }.page()
         let walk = 35 * points(walking.2)
-        let lift = 70 * points(lifting.2) + 70 * 1.5
+        let lift = 70 * points(lifting.2) + 70 * lifted
         let rest = 20 * points(evening.2)
         let total = walk + lift + rest
         #expect(page.load == load(total))
@@ -213,7 +215,7 @@ private let mixed: Made = {
         #expect(list.map(\.name) == ["Walking", "Strength training"])
         #expect(list.map(\.minutes) == [30 + shared, 70])
         // The minutes they share are the walk's, and are counted once.
-        let both = points(lifting.2) + 1.5
+        let both = points(lifting.2) + lifted
         let walk = 30 * points(105) + Double(shared) * both
         #expect(list.map(\.share) + [page.rest!] == BodyLoad.percents([walk, Double(70 - shared) * both, 0]))
         #expect(page.rest == 0 && page.restTrace == nil)
@@ -228,7 +230,7 @@ private let mixed: Made = {
             ], [(12, 60, 128), (15, 35, 105), evening], ticks: [12.5, 13, 18])
         #expect(list.map(\.name) == ["Strength training", "Walking"])
         #expect(list.map(\.minutes) == [60, 35] && list[0].sets == 3)
-        let parts = [60 * (points(128) + 1.5), 35 * points(105), 20 * points(112)]
+        let parts = [60 * (points(128) + lifted), 35 * points(105), 20 * points(112)]
         #expect(list.map(\.share) + [page.rest!] == BodyLoad.percents(parts))
     }
 
@@ -355,7 +357,7 @@ private let mixed: Made = {
         // The first minute by whose end the Load is in the aim.
         let walk = 35 * points(walking.2)
         var at = 0
-        while load(walk + Double(at) * (points(lifting.2) + 1.5)) < from { at += 1 }
+        while load(walk + Double(at) * (points(lifting.2) + lifted)) < from { at += 1 }
         #expect(reached.at == ms(0, 12) + Double(at) * 60_000)
         #expect(reached.during?.name == "Strength training")
         #expect((page.passed != nil) == (page.load! > page.loadTo!))
@@ -370,13 +372,13 @@ private let mixed: Made = {
             (day.heart, day.workouts) = (heart([(9, 4, 110)]), [])
         }.page()
         #expect(light.plain == false && light.floored == true && light.spread == 2)
-        #expect(light.loadTo! >= 5)
+        #expect(light.loadTo! >= 6)
     }
 
     @Test func anEasyWalkAddsWhatLoadsRuleSays() throws {
         let page = Made { n, day in if n == 0 { pictured(&day) } }.page(now: date(0, 23))
         // His walks of the last 30 days are all at 105 bpm: 30 more minutes of one.
-        let total = 35 * points(105) + 70 * (points(128) + 1.5) + 20 * points(112)
+        let total = 35 * points(105) + 70 * (points(128) + lifted) + 20 * points(112)
         #expect(page.walk == ((load(total + 30 * points(105)) - page.load!) * 10).rounded() / 10)
         #expect(Made { _, day in day.workouts = [] }.page(now: date(0, 23)).walk == nil)
         // Only for the day that is not over.

@@ -665,11 +665,11 @@ test('the Load page’s shares and walk estimate follow the rule in scores.json'
   const { curveScale, curvePoints } = scoreRules().load;
   const points = load => (Math.exp(load / curveScale) - 1) * curvePoints;
   const load = p => Math.round(curveScale * Math.log(1 + p / curvePoints) * 10) / 10;
-  const share = v => Math.round(points(v) / points(12.6) * 100), push = share(9.8), walk = share(3.4);
+  const share = v => Math.round(points(v) / points(12.6) * 100), push = share(11.2), walk = share(3.4);
   const page = todayPhone('07-load', 'Load');
   assert.match(page, new RegExp(`Push day, 70 minutes ${push}% Walk, 35 minutes ${walk}% The rest of the day ${100 - push - walk}%`));
-  assert.ok(push > 50 && push < 60);
-  assert.match(page, /Push day did just over half of the work\./);
+  assert.ok(push >= 65 && push < 90);
+  assert.match(page, /Push day did most of the work\./);
   const adds = (load(points(12.6) + points(3.4) * 30 / 35) - 12.6).toFixed(1); // 30 more minutes of the 35 minute walk
   assert.ok(page.includes(`An easy 30 minute walk adds about ${adds} from here.`), adds);
 });
@@ -677,7 +677,7 @@ test('the Load page’s shares and walk estimate follow the rule in scores.json'
 test('the ATP page keeps the 7 night trend, today’s Load card and tonight’s bedtime, in the built order', () => {
   const page = todayPhone('05-atp', 'ATP');
   assert.match(page, /Heart rate variability over 7 nights: down\./);
-  assert.match(page, /Today Aim for Load 11\.5 to 14\.5 0 12\.6 so far 21 Push day brought 9\.8\./);
+  assert.match(page, /Today Aim for Load 11\.5 to 14\.5 0 12\.6 so far 21 Push day brought 11\.2\./);
   assert.match(page, /Tonight Asleep by 10:45 PM .* Today’s Load adds 6 minutes\./);
   const at = ['This morning', 'Right now', 'Last 7 days', 'What made', 'Today Aim', 'Tonight'].map(words => page.indexOf(words));
   assert.ok(at.every((place, i) => place > (at[i - 1] ?? -1)), String(at));
@@ -838,7 +838,7 @@ test('a lift with no heart rate still has its lifting, and one with no length sa
   const two = await twoWorkouts();
   const bare = { covered: 0, beats: undefined, mean: undefined, top: undefined, easy: 0, steady: 0, hard: 0, heartLoad: undefined };
   const said = await openWorkout(two.app, two.day, two.lift, 'Strength training', bare);
-  assert.match(said, /Heart rate No heart rate for this workout\..*What made 11\.2 Lifting made it: there is no heart rate to add\. Load came from lifting time alone, 1\.5 points a minute\./);
+  assert.match(said, /Heart rate No heart rate for this workout\..*What made 11\.2 Lifting made it: there is no heart rate to add\. Load came from lifting time alone, 2\.4 points a minute\./);
   await two.app.tap('cardClose');
   const long = bodyDay(two.k, { workouts: bodyDay(two.k).workouts.map(({ load, ...w }) => w) });
   assert.match(await openWorkout(two.app, long, two.lift, 'Strength training', { ...bare, load: undefined }),

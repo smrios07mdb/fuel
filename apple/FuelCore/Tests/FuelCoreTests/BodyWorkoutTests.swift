@@ -82,7 +82,7 @@ private func today(_ days: [BodyDays.Day], _ log: TrainingLog = TrainingLog(age:
         let days = [record(0, [own], heart: [(720, rates((22, 80), (41, 110), (7, 140)))])]
         let reply = page(days, own.start, "Strength training")
         #expect((reply.easy, reply.steady, reply.hard) == (22, 41, 7))
-        #expect(reply.lifting == 70 && reply.liftingPoints == 1.5)
+        #expect(reply.lifting == 70 && reply.liftingPoints == 2.4)
         #expect(reply.load == today(days).workouts[0].load && reply.heartLoad! < reply.load!)
     }
 
