@@ -620,7 +620,6 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         var tomorrow = morning()
         tomorrow.day = "2030-01-02"
         tomorrow.ready?.day = "2030-01-02"
-        tomorrow.live?.wake = ms(31)
         let hard = day(beats(to: 21, busy: [(17, 18.25, 135)]))
         #expect(live(tomorrow, hard, at: 32)?.activity.readings["today"] == nil)
     }

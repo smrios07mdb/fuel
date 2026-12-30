@@ -93,18 +93,22 @@ public struct LiveReady: Equatable, Sendable {
     public var words: String { "This morning \(Int(morning))" }
 
     /// The morning ATP of the day that goes on, past midnight too, with the usuals for the live one and when that day began.
-    /// Without them there is no live number, and nothing to read.
+    /// Without them there is no live number, and nothing to read. `beforeWaking` is the last midnight here before he woke,
+    /// which is earlier than `midnight` only after a flight west: a day already read from it goes on from it (`LiveDay.isOf`).
     static func start(
         _ body: PackBody?, now: Date, _ calendar: Calendar
-    ) -> (day: String, midnight: Date, ready: Double, usual: PackBody.Live)? {
+    ) -> (day: String, midnight: Date, beforeWaking: Date, ready: Double, usual: PackBody.Live)? {
         guard let body, body.off != true, let ready = body.ready, let live = body.live,
             ready.day == body.day(at: now, timeZone: calendar.timeZone),
             let midnight = HealthDays.start(of: ready.day, calendar: calendar)
         else { return nil }
-        // After a flight west the day can be a date ahead of the clock. Then it counts from the last midnight here before he
-        // woke: one still to come is no time to read from, and the start must not move while the day is on.
+        // After a flight west the day can be a date ahead of the clock. Then it counts from the last midnight here: one still
+        // to come is no time to read from.
         let woke = live.wake.map { Date(timeIntervalSince1970: $0 / 1000) } ?? midnight
-        return (ready.day, calendar.startOfDay(for: min(midnight, now, woke)), ready.value, live)
+        return (
+            ready.day, calendar.startOfDay(for: min(midnight, now)), calendar.startOfDay(for: min(midnight, now, woke)),
+            ready.value, live
+        )
     }
 
     /// The weakest part leads: the largest penalty in full, and a share of the others. Not rounded.
@@ -128,10 +132,11 @@ public struct LiveReady: Equatable, Sendable {
         calendar: Calendar
     ) {
         guard let start = Self.start(body, now: now, calendar) else { return nil }
-        let (today, midnight) = (start.day, start.midnight)
-        guard read?.midnight != midnight || read?.slept != true else { return nil }
+        let kept = read.flatMap { $0.isOf(start.day, start.midnight, start.beforeWaking) ? $0 : nil }
+        let (today, midnight) = (start.day, kept?.midnight ?? start.midnight)
+        guard kept?.slept != true else { return nil }
         let (rules, usual) = (settings.live, start.usual)
-        var day = read.flatMap { $0.midnight == midnight ? $0.day : nil } ?? BodyDays.Day(k: today)
+        var day = kept?.day ?? BodyDays.Day(k: today)
         let nowMs = now.timeIntervalSince1970 * 1000
         // Load counts up to here, also past midnight.
         day.end = nowMs
@@ -613,6 +618,9 @@ public struct LiveDay: Codable, Equatable, Sendable {
     public static let fresh: TimeInterval = 5 * 60
 
     public let midnight: Date
+    /// The date of the ATP this is read for, which after a flight west can be a date after the one of `midnight`. Nil with
+    /// no ATP, and in a file from before this.
+    private(set) var atp: String?
     /// When Health was last asked.
     public private(set) var asked: Date?
     /// Heart rate is read up to here.
@@ -632,6 +640,7 @@ public struct LiveDay: Codable, Equatable, Sendable {
         if let start = LiveReady.start(body, now: now, calendar) {
             // By the date here, which is what its readings are filed by.
             self.init(BodyDays.Day(k: HealthDays.key(start.midnight, calendar)), midnight: start.midnight)
+            atp = start.day
         } else {
             self.init(now, calendar)
         }
@@ -640,14 +649,23 @@ public struct LiveDay: Codable, Equatable, Sendable {
     /// A day as it stood at some minute, for `fuel-compare`.
     package init(_ day: BodyDays.Day, midnight: Date) { (self.day, self.midnight) = (day, midnight) }
 
+    /// Whether this was read for the day of the ATP `day`, which begins at `start`. After a flight to the date before, one
+    /// read from `beforeWaking` is that day too: its start stays when the date there moves on.
+    func isOf(_ day: String, _ start: Date, _ beforeWaking: Date) -> Bool {
+        midnight == start || (atp == day && midnight == beforeWaking)
+    }
+
     /// What was kept of the day that `body` has going on, or an empty one: what was kept of another day, or by another time
     /// zone's midnight, is of no use.
     public static func kept(in folder: URL?, _ body: PackBody? = nil, now: Date = .now, calendar: Calendar) -> LiveDay {
         let new = LiveDay(body, now: now, calendar)
         let kept = (try? folder.flatMap { try Files.read($0.appending(path: file)) })
             .flatMap { try? JSONDecoder().decode(LiveDay.self, from: $0) }
-        guard let kept, kept.midnight == new.midnight else { return new }
-        return kept
+        guard let kept else { return new }
+        if let start = LiveReady.start(body, now: now, calendar) {
+            return kept.isOf(start.day, start.midnight, start.beforeWaking) ? kept : new
+        }
+        return kept.midnight == new.midnight ? kept : new
     }
 
     public func keep(in folder: URL?) {

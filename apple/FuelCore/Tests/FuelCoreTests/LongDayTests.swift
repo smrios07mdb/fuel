@@ -233,20 +233,61 @@ private func withFolder(_ body: (URL) throws -> Void) throws {
             let read = LiveDay.kept(in: folder, home.body, now: home.at(26), calendar: there)
             #expect(read.slept == true)
             #expect(LiveReady(home.body, read, now: home.at(26), settings: settings, calendar: there) == nil)
+            // What was read for the ATP of the day before does not go on.
+            let before = Place(zone: there.timeZone)
+            LiveDay(before.body, now: before.at(20), there).keep(in: folder)
+            let fresh = LiveDay.kept(in: folder, home.body, now: later, calendar: there)
+            #expect(fresh.midnight == there.startOfDay(for: later))
         }
-        // No read starts later than now, and the start stays the same all day, by any clock.
+        // No read starts later than now, and a day that is read all along keeps its start, by any clock.
         for zone in ["Pacific/Honolulu", "Pacific/Pago_Pago", "America/New_York", "Pacific/Kiritimati"] {
             let calendar = HealthDays.calendar(TimeZone(identifier: zone)!)
-            var starts: Set<Date> = []
-            for hour in stride(from: 6.5, to: 30.5, by: 0.5) {
-                let now = home.at(hour)
-                let next = try #require(
-                    LiveDay(home.body, now: now, calendar).next(home.body, now: now, atOnce: true, calendar: calendar))
-                #expect(next.heart <= now && next.workouts <= now)
-                starts.insert(next.workouts)
+            try withFolder { folder in
+                var starts: Set<Date> = []
+                for hour in stride(from: 6.5, to: 30.5, by: 0.5) {
+                    let now = home.at(hour)
+                    var kept = LiveDay.kept(in: folder, home.body, now: now, calendar: calendar)
+                    let next = try #require(kept.next(home.body, now: now, atOnce: true, calendar: calendar))
+                    #expect(next.heart <= now && next.workouts <= now)
+                    starts.insert(next.workouts)
+                    kept.take(heart: [], from: next.heart, sleep: [], workouts: [], now: now, calendar: calendar)
+                    kept.keep(in: folder)
+                }
+                #expect(starts.count == 1, "\(zone)")
             }
-            #expect(starts.count == 1, "\(zone)")
         }
+    }
+
+    /// He wakes in London on January 2 at 6:30, which is 10:30 PM of January 1 in Los Angeles, and lands there on the 2nd.
+    @Test func aFlightWestThatLandsOnTheDayOfTheATPReadsFromTheMidnightThere() throws {
+        let home = Place(zone: TimeZone(identifier: "Europe/London")!, day: 2)
+        let there = HealthDays.calendar(TimeZone(identifier: "America/Los_Angeles")!)
+        // 2 PM there.
+        let now = home.at(22)
+        #expect(HealthDays.key(home.at(6.5), there) == "2030-01-01" && HealthDays.key(now, there) == "2030-01-02")
+        var day = LiveDay(home.body, now: now, there)
+        #expect(day.midnight == there.startOfDay(for: now))
+        // Asleep on the plane from 1 to 4 PM by London's clock, a nap later, and a fast heart between the two.
+        let heart = stride(from: 8, to: 22, by: 1.0 / 12).map {
+            BodyDays.Beat(at: home.at($0), bpm: (16..<20).contains($0) ? 80 : 60)
+        }
+        day.take(
+            heart: heart, from: day.midnight,
+            sleep: [(13, 16), (20, 20.75)].map {
+                .init(start: home.at($0.0), end: home.at($0.1), stage: .core, source: apple)
+            }, workouts: [], active: 400, now: now, calendar: there)
+        #expect(day.slept == nil)
+        func live(_ body: PackBody) throws -> LiveReady {
+            try #require(LiveReady(body, day, now: now, settings: settings, calendar: there))
+        }
+        var sent = home.body
+        sent.load = .init(day: home.today, value: 18)
+        var none = home.body
+        none.load = nil
+        let with = try live(sent), without = try live(none)
+        #expect(with.sleep.readings["nap"] != nil)
+        #expect((with.vitals.readings["dayHeart"] ?? 0) < 0)
+        #expect(with.activity.number < without.activity.number)
     }
 
     @Test func aClockChangeInTheNightCostsNothing() throws {
