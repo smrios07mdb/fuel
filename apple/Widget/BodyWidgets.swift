@@ -198,10 +198,10 @@ private struct LoadView: View {
                 .widgetLabel { ProgressView(value: face.load.part).tint(paint.fill) }
         } else {
             let ground: CellGround = mode != .fullColor ? .tint : scheme == .light ? .light : .black
-            // The line round the cell in Light is half outside its body, so the cell is drawn that much smaller there,
-            // or the circle of the part would cut the line.
+            // The line round the cell in Light is half outside its body. The cell is drawn a line's width smaller on
+            // each side there, so that the circle of the part stays clear of the line.
             LoadCellPart(cell: LoadCell(face), choice: face.loadColour, ground: ground, line: Self.line)
-                .padding(ground == .light ? Self.line / 2 : 0)
+                .padding(ground == .light ? Self.line : 0)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(face.loadWords)
         }
