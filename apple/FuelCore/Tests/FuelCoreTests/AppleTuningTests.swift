@@ -376,4 +376,32 @@ private func words(_ found: AppleTuning.Finding) -> String {
             #expect { try AppleTuning.run([file.path]) } throws: { "\($0)".contains("no score of Apple's") }
         }
     }
+
+    @Test func aFileMadeWithAnotherLoadRuleIsRefused() throws {
+        // Its daily Loads are on the scale of the app that shared it, and the tool works out the day's own by its rule.
+        let shared = try MadeUpApple(days: 3, seed: 7).shared()
+        func file(_ change: (inout [String: Any]) -> Void) throws -> Data {
+            var all = try #require(try JSONSerialization.jsonObject(with: shared) as? [String: Any])
+            var rules = try #require(all["rules"] as? [String: Any])
+            var load = try #require(rules["load"] as? [String: Any])
+            change(&load)
+            rules["load"] = load
+            all["rules"] = rules
+            return try JSONSerialization.data(withJSONObject: all)
+        }
+        #expect(try AppleFile(file { _ in }).daily.count == AppleFile(shared).daily.count)
+        // The rule before Dec 29, 2026: other numbers, and no count of days for the resting heart rate.
+        let before = try file {
+            ($0["minuteGrowth"], $0["pointsPerLiftingMinute"], $0["curveScale"]) = (1.92, 1.5, 4.9)
+            $0["restingLeastDays"] = nil
+        }
+        for old in [before, try file { $0["curveScale"] = 4.9 }, try file { $0["restingLeastDays"] = 7 }] {
+            #expect { try AppleFile(old) } throws: { "\($0)".contains("another Load rule") && "\($0)".contains("share the file again") }
+        }
+        try inFolder { folder in
+            let path = folder.appending(path: "a.json")
+            try before.write(to: path)
+            #expect { try AppleTuning.run([path.path]) } throws: { "\($0)".contains("another Load rule") }
+        }
+    }
 }

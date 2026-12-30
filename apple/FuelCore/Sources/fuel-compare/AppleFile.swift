@@ -25,6 +25,19 @@ struct AppleFile: Decodable {
         guard head.version == 1, let file = try? JSONDecoder().decode(AppleFile.self, from: data) else {
             throw Compare.Problem("This file is from another version of mTOR. Update this repository and mTOR, then share it again.")
         }
+        // The file's daily Loads, which the usual and the recent days come from, are by the rule of the app that made
+        // it. The Load of the day itself is worked out here. Two rules would be two scales in one number.
+        struct Made: Decodable {
+            struct Rules: Decodable { var load: ScoreSettings.Load }
+            var rules: Rules
+        }
+        guard let made = try? JSONDecoder().decode(Made.self, from: data), let mine = try? ScoreSettings.bundled().load,
+            made.rules.load == mine
+        else {
+            throw Compare.Problem(
+                "This file was made with another Load rule than this repository has, so its usual Loads are on another scale. "
+                    + "Update this repository and mTOR on the iPhone, then share the file again.")
+        }
         self = file
     }
 
