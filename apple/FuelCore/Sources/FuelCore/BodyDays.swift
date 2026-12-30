@@ -40,16 +40,18 @@ public enum BodyDays {
     public struct Trained: Sendable {
         public var start, end: Date
         public var name: String
-        public var kind: String?
         public var source: String
         public var rated, estimated: Double?
+        /// The kind in words. The watch sets it for its line, such as "Run" (`LiveWhy`). The iPhone sets it when `name`
+        /// says only "Workout" (`WorkoutKind`). `name` is what Load goes by.
+        public var kind: String?
 
         public init(
-            start: Date, end: Date, name: String, kind: String? = nil, source: String, rated: Double? = nil,
-            estimated: Double? = nil
+            start: Date, end: Date, name: String, source: String, rated: Double? = nil, estimated: Double? = nil,
+            kind: String? = nil
         ) {
-            (self.start, self.end, self.name, self.kind, self.source) = (start, end, name, kind, source)
-            (self.rated, self.estimated) = (rated, estimated)
+            (self.start, self.end, self.name, self.source) = (start, end, name, source)
+            (self.rated, self.estimated, self.kind) = (rated, estimated, kind)
         }
     }
 
@@ -128,15 +130,16 @@ public enum BodyDays {
     public static let stepMinutes = 5
 
     /// `effort` is nil when the workout has no score. `estimated` is true when the score is Apple's guess, and
-    /// `fuel` when mTOR wrote the workout. Both are left out otherwise.
+    /// `fuel` when mTOR wrote the workout. Both are left out otherwise. So is `kind`: what the watch's line calls the
+    /// workout, such as "Run" (`LiveWhy`), and on the iPhone the words for one whose `name` says only "Workout".
     public struct Workout: Codable, Equatable, Sendable {
         public var start, end: Double
         public var name: String
         public var effort: Double?
         public var estimated: Bool?
         public var fuel: Bool?
-        /// Set when `name` says only "Workout" (`WorkoutKind`). Nil too in records from before it was kept, until
-        /// `BodyStore` names them.
+        /// On the iPhone, set when `name` says only "Workout" (`WorkoutKind`). Nil too in records from before it was
+        /// kept, until `BodyStore` names them.
         public var kind: String?
     }
 

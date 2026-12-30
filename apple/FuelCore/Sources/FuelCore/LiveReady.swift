@@ -53,6 +53,27 @@ public struct LiveReady: Equatable, Sendable {
     public let activity, vitals, sleep: Part
     /// What hours up past his usual take off the score, on its 0 to 10. 0 also when nothing about it is known.
     public let late: Double
+    /// What the line under Tor goes by (`LiveWhy`).
+    public let seen: Seen
+
+    /// What has happened today that the line under Tor can name (`docs/body.md`, "Why the live number changed").
+    public struct Seen: Equatable, Sendable {
+        struct Trained: Equatable, Sendable {
+            /// Milliseconds since 1970.
+            var start, end: Double
+            var name: String
+        }
+
+        /// The newest workout since he woke that is over, with what the line calls it. Nil with none.
+        var trained: Trained?
+        /// Hours asleep in today's naps, and the points of the watch's number they give back.
+        var napped = 0.0
+        var napBack = 0.0
+        /// How many hours the day's heart rate has run far over his usual for, at least. Nil while it has not.
+        var heartHours: Int?
+        /// Hours up past his usual, with the free ones. 0 while they cost nothing.
+        var lateHours = 0.0
+    }
 
     /// The whole score times 10. It is what the records, the fit and the iPhone's card go by.
     public var value: Double { score * 10 }
@@ -130,10 +151,31 @@ public struct LiveReady: Equatable, Sendable {
         let night = body?.sleep.flatMap { $0.day == today ? $0.value : nil }
         sleep = Self.sleep(night, naps: day.naps, usual, rules)
         guard activity.known || vitals.known || sleep.known else { return nil }
-        late = Self.late(usual, now: now, midnight: midnight, rules.late, calendar)
+        let up = Self.up(usual, now: now, midnight: midnight, rules.late, calendar)
+        late = up.cost
+        let (moved, read, cost, rested) = (activity.number, vitals.number, up.cost, sleep)
+        /// What the watch would show with another Sleep part.
+        func number(sleep: Double) -> Double {
+            Self.rounded(Self.score(activity: moved, vitals: read, sleep: sleep, late: cost, rules), rules).shown
+        }
         (score, shown) = Self.rounded(
             Self.score(activity: activity.number, vitals: vitals.number, sleep: sleep.number, late: late, rules), rules)
         band = settings.liveWord(score)
+
+        var facts = Seen()
+        // The one under way waits until it is saved, as its minutes do.
+        let over = day.workouts.filter { $0.start != underWay && $0.end <= nowMs && $0.end > (usual.wake ?? 0) }
+        facts.trained = over.max { $0.end < $1.end }.map {
+            .init(start: $0.start, end: $0.end, name: $0.kind ?? (BodyScores.isLifting($0) ? "Lifting" : "Workout"))
+        }
+        if rested.readings["nap"] != nil {
+            facts.napped = day.naps.reduce(0) { $0 + $1.asleep } / 3600
+            let without = rested.readings.filter { $0.key != "nap" }.sorted { $0.key < $1.key }.reduce(0) { $0 + $1.value }
+            facts.napBack = number(sleep: rested.number) - number(sleep: min(max(without, -1), 1))
+        }
+        if (vitals.readings["dayHeart"] ?? 0) < 0 { facts.heartHours = rules.heartByHour.leastHours }
+        if late > 0 { facts.lateHours = up.hours }
+        seen = facts
     }
 
     // MARK: The three parts
@@ -267,6 +309,13 @@ public struct LiveReady: Equatable, Sendable {
     static func late(
         _ usual: PackBody.Live, now: Date, midnight: Date, _ rules: ScoreSettings.Live.Late, _ calendar: Calendar
     ) -> Double {
+        up(usual, now: now, midnight: midnight, rules, calendar).cost
+    }
+
+    /// The same, with the hours it is worked out from: all of them, also the free ones.
+    static func up(
+        _ usual: PackBody.Live, now: Date, midnight: Date, _ rules: ScoreSettings.Live.Late, _ calendar: Calendar
+    ) -> (hours: Double, cost: Double) {
         let ms = now.timeIntervalSince1970 * 1000
         let awake = usual.wake.flatMap { wake in usual.hoursAwake.map { (ms - wake) / 3_600_000 - $0 } }
         let home = usual.zone.flatMap(TimeZone.init(identifier:))
@@ -278,8 +327,8 @@ public struct LiveReady: Equatable, Sendable {
             let at = calendar.date(bySettingHour: whole % 1440 / 60, minute: whole % 60, second: 0, of: day)
             return at.map { (now.timeIntervalSince($0) / 60).rounded(.down) - (1440 + bedtime - Double(whole)) }
         }.map { $0 / 60 }
-        guard let over = [awake, clock].compactMap(\.self).max() else { return 0 }
-        return min(max(over - rules.freeHours, 0) * rules.perHour, rules.most)
+        guard let over = [awake, clock].compactMap(\.self).max() else { return (0, 0) }
+        return (over, min(max(over - rules.freeHours, 0) * rules.perHour, rules.most))
     }
 
     // MARK: Readings at rest
