@@ -108,7 +108,7 @@ test('a backup with two blocks gives an empty phone the same counts on every row
   for (const part of ['training', 'foods', 'meals', 'days', 'log', 'weights', 'health', 'body', 'targets', 'profile']) {
     expect(got[part], part).toEqual(had[part]);
   }
-  expect(got.settings).toEqual({ unit: 'kg', usdaKey: 'made-up-key', branded: false });
+  expect(got.settings).toEqual({ unit: 'kg', usdaKey: 'made-up-key', branded: false, morningNote: true });
   await emptyContext.close();
 });
 
