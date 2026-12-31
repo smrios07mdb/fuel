@@ -541,9 +541,9 @@ function vToday(){
   const from=b&&b.of||k,fresh=now&&from===k,any=b&&(b.ready!=null||b.sleep!=null||b.load!=null);
   if(ui.ready&&b&&b.ok&&b.readings&&!due)return vReady(from,b,fresh); // also from a reading's page, which it goes back to
   if(ui.card&&healthOn()&&page)return vCard(k,from,b&&b.ok?b:null,fresh);
-  const nav=(n,label,sign)=>`<button class="btn round" data-a="bodyStep" data-n="${n}" aria-label="${label}">${sign}</button>`;
-  // the large title has no room for a year beside the buttons, so the line under it says it
-  const head=`<div class="top foodtop"><div><h1>${now?'Today':monthDay(k)}</h1><p>${now?niceDate(k)+(k===today()?'':', until you sleep'):dayDiff(k,bodyToday())===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})+(oldDay(k)?', '+k.slice(0,4):'')}</p></div><div class="datenav">${nav(-1,'Previous day',BACK)}${now?'':nav(1,'Next day',NEXT)}${gearBtn()}</div></div>${recoverNote()}${now?goalNotice():''}`;
+  // the large title has no room for a year beside the gear, so the line under it says it
+  const line=now?niceDate(k)+(k===today()?'':', until you sleep'):dayDiff(k,bodyToday())===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})+(oldDay(k)?', '+k.slice(0,4):'');
+  const head=`<div class="top foodtop"><div><h1>${now?'Today':monthDay(k)}</h1>${dayRow('bodyStep',line,!now)}</div><div class="datenav">${gearBtn()}</div></div>${recoverNote()}${now?goalNotice():''}`;
   const workout=todayWorkout(k),say=(text,more='')=>`<div class="card tsay"><p class="ans">${text}</p>${more}</div>`;
   const wait=(b,more='')=>say(rereadLine(b),more+(b.waits==='failed'?`<div class="btns" style="margin:12px 0 8px">${btn(['Try again','data-a="bodyReread"'])}</div>`:''));
   const rest=myDay(k,b&&b.ok?b:null,workout)+todayLinks();

@@ -19,6 +19,20 @@ const morning = k => bodyDay(k, {
 const after = k => ({ ...morning(k), load: 6.3 });
 
 const title = page => page.getByRole('heading', { level: 1 });
+// The line under the title between its arrows: where each part is, and the circle that is drawn in an arrow.
+const dayRow = page => page.evaluate(() => {
+  const box = el => el.getBoundingClientRect(), row = document.querySelector('#app .dayrow'), date = row.querySelector('p');
+  const h1 = box(document.querySelector('#app h1')), gear = document.querySelector('#app .top .gear');
+  const arrows = [...row.querySelectorAll('button')].map(b => {
+    const r = box(b), c = getComputedStyle(b, '::before');
+    return {
+      name: b.getAttribute('aria-label'), tap: [r.width, r.height], circle: [parseFloat(c.width), parseFloat(c.height)],
+      side: r.right <= box(date).left ? 'left' : r.left >= box(date).right ? 'right' : 'over',
+      level: Math.abs((r.top + r.bottom) - (box(date).top + box(date).bottom)) < 2, below: r.top >= h1.bottom - 4,
+    };
+  });
+  return { arrows, corner: gear ? [...gear.parentElement.querySelectorAll('button')].map(b => b === gear) : [], left: box(row.querySelector('button')).left + 4 - h1.left };
+});
 const cell = page => page.locator('.cell');
 const message = page => cell(page).locator('.msg');
 const myday = page => page.locator('#myday .row');
@@ -29,6 +43,7 @@ const sideways = page => page.evaluate(() => document.documentElement.scrollWidt
 const filled = page => page.locator('#app button').evaluateAll(all => all
   .filter(b => getComputedStyle(b).backgroundColor === 'rgb(198, 244, 50)').map(b => b.textContent.trim()));
 const shot = (page, name) => page.screenshot({ path: test.info().outputPath(name + '.png'), fullPage: true });
+const arrow = (name, side) => ({ name, side, tap: [44, 44], circle: [36, 36], level: true, below: true });
 
 // The app on Today at 390 wide, with the made-up program and the day the phone answers with.
 async function openToday(context, { day = morning, at, health } = {}) {
@@ -513,4 +528,19 @@ test('Sleep shows each score with no % sign, in the colour of its range with the
       expect(await sideways(page)).toBeLessThanOrEqual(0);
     }
   }
+});
+
+test('the day arrows hold the date, 36 to look at and 44 to tap', async ({ context }) => {
+  const { page, answer } = await openToday(context);
+  // today: one arrow, before the date, lined up with the title. The gear alone is at the top right
+  expect(await dayRow(page)).toEqual({ arrows: [arrow('Previous day', 'left')], corner: [true], left: 0 });
+  await page.getByRole('button', { name: 'Previous day' }).click();
+  await answer(bodyDay('2030-01-14'));
+  expect(await dayRow(page)).toEqual({ arrows: [arrow('Previous day', 'left'), arrow('Next day', 'right')], corner: [true], left: 0 });
+  await expect(page.locator('#app .dayrow p')).toHaveText('Yesterday');
+  await shot(page, 'a-past-day');
+  await tab(page, 'Foods');
+  await page.getByRole('button', { name: 'Previous day' }).click();
+  expect((await dayRow(page)).arrows).toEqual([arrow('Previous day', 'left'), arrow('Next day', 'right')]);
+  expect(await sideways(page)).toBe(0);
 });

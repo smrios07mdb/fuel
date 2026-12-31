@@ -289,7 +289,7 @@ Paste a meal and Copy last day left this card for today on Dec 26, 2026, because
 
 Saved foods has one "Add" button. It opens a sheet with Ingredient, Recipe and Search USDA. The "generic" and "estimate" chips are hidden while every food would have one; the line at the top says it once.
 
-"Usual days" saves a whole day and adds it again in one tap. "Mark day complete" shows once the day has food. On a complete day it reads "Day is complete. Tap to reopen", and "complete" shows under the title. The arrows beside the title step through the days, so an earlier day can be marked too. The daily burn, the week figures and the habit lines count only complete days.
+"Usual days" saves a whole day and adds it again in one tap. "Mark day complete" shows once the day has food. On a complete day it reads "Day is complete. Tap to reopen", and "complete" shows under the title. The arrows around the date, under the title, step through the days, so an earlier day can be marked too. The daily burn, the week figures and the habit lines count only complete days.
 
 Skipping a meal is removed. Sergio chose this on Dec 24, 2026. Its only button is in the old Today's reminder, and goes with that screen. A meal not eaten keeps its Add button, and marking the day complete says nothing more was eaten. A backup that holds a skipped meal must still load.
 

@@ -76,6 +76,14 @@ h1{font-size:var(--f-big);line-height:1.05;margin:0}
 .top>div:only-child{grid-column:1/-1}
 .top>h1{grid-column:1/-1}
 .datenav{display:flex;align-items:center;gap:10px;flex:none}
+/* the arrows to the day before and after hold the date between them: 36 to look at, 44 to tap. The row is set 4 left,
+   so the circle lines up with the title */
+.dayrow{display:flex;align-items:center;gap:6px;margin:2px 0 0 -4px}
+.dayarrow{position:relative;display:flex;align-items:center;justify-content:center;flex:none;width:var(--tap);height:var(--tap);border-radius:var(--r-pill)}
+.dayarrow::before{content:'';position:absolute;inset:4px;box-sizing:border-box;border:var(--line);border-radius:var(--r-pill);background:var(--card);box-shadow:2px 2px 0 var(--ink)}
+.dayarrow svg{position:relative;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.dayarrow:active{transform:translate(2px,2px)}
+.dayarrow:active::before{box-shadow:none}
 .sec{margin-bottom:28px}
 .sech{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
 .sech .t{font-size:var(--f-title);line-height:1.2;margin:0}
@@ -125,6 +133,7 @@ h1{font-size:var(--f-big);line-height:1.05;margin:0}
 
 /* Foods, Today and the plus sheet, under .reads, follow the reading rules in docs/look.md */
 .foodtop p{margin:0;color:var(--muted)}
+.foodtop .dayrow p{min-width:0;color:var(--ink);font-weight:700}
 .seg.fview{margin-bottom:16px}
 .seg.fview button{font-size:var(--f-text);font-weight:700}
 .reads{display:flex;flex-direction:column;gap:16px;line-height:1.35}

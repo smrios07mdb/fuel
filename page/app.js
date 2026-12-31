@@ -116,6 +116,12 @@ const BACK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"
 const GO='<svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'; // the small one, beside a name on the card
 const opensWords=(page,stop='.')=>`<i class="sr">${stop} Open ${esc(page)}</i>`; // VoiceOver says what was there before, then this. stop: '' after a sentence
 const NEXT=CHEV.replace(' class="chev"','');
+/* the line under the title of Today and Foods, held between the arrows to the day before and, when there is one, the day
+   after (docs/look.md). Back is the only arrow at the top of a screen */
+function dayRow(act,line,after){
+  const arrow=(n,label,sign)=>`<button class="dayarrow" data-a="${act}" data-n="${n}" aria-label="${label}">${sign}</button>`;
+  return `<div class="dayrow">${arrow(-1,'Previous day',BACK)}<p>${line}</p>${after?arrow(1,'Next day',NEXT):''}</div>`;
+}
 /* The pieces of the biology look (docs/look.md). The wordmark: its O is the app icon's cell */
 const MARK='<span class="mark" role="img" aria-label="mTOR"><span aria-hidden="true">mT</span><svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" style="fill:var(--lime);stroke:var(--ink)" stroke-width="3.500"/><circle cx="16" cy="16" r="13" fill="none" style="stroke:var(--page)" stroke-width="1.800" stroke-linecap="round" stroke-dasharray="0.1 5.800"/><circle cx="18.500" cy="14.500" r="5" style="fill:var(--violet);stroke:var(--ink)" stroke-width="2.500"/></svg><span aria-hidden="true">R</span></span>';
 /* the lab sticker that names a chart card */

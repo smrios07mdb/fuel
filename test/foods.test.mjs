@@ -538,7 +538,8 @@ test('an earlier day is reached from Foods, and the tab comes back to today', as
   assert.match(app.screen(), /<h2>Meals<\/h2>/);
   // the plus adds to today, so what goes on this day is here
   assert.match(app.screen(), /data-a="paste"[\s\S]*data-a="copyPrev"[\s\S]*data-a="days"/);
-  assert.match(app.screen(), /data-a="day" data-n="1"/);
+  // the arrows hold the date, under the title (docs/look.md). In the iPhone app nothing is left at the top right
+  assert.match(app.screen(), /<h1>Foods<\/h1><div class="dayrow"><button [^>]*data-a="day" data-n="-1"[^>]*>.*?<\/button><p>[^<]+<\/p><button [^>]*data-a="day" data-n="1"/);
   await onFoods(app);
   assert.match(app.screen(), /Today’s meals/);
 });

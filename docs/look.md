@@ -161,11 +161,15 @@ A line height given in px is multiplied by `--grow`. A chart places its words by
 .btn:active:not(:disabled){transform:translate(3px,3px);box-shadow:none}
 ```
 
-Give `btn` to every control that has the button shadow: the pill buttons, the round ones (add, close, day arrows, set check) and the plus in the tab bar. List rows, tabs, segment choices and the week summary are buttons too, but they have no shadow and do not move.
+Give `btn` to every control that has the button shadow: the pill buttons, the round ones (add, close, set check) and the plus in the tab bar. The day arrows are smaller and have their own shadow ("Day arrows"). List rows, tabs, segment choices and the week summary are buttons too, but they have no shadow and do not move.
 
 The browser chrome is light too: `theme-color` and both manifest colours are the page colour, and the status bar style is `default` so its text is dark.
 
 ## Parts
+
+### Day arrows
+
+On Today and Foods the arrows hold the date between them, under the title: one to the day before at its left, one to the day after at its right. Today has only the left one, as there is no day after. They are round, 36 across with a 2px shadow, and the area that takes a tap is 44. The date is ink, bold. At the top right stays only the gear: an arrow there reads as Back.
 
 ### Hero block
 

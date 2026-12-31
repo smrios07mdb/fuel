@@ -242,10 +242,9 @@ function foodsList(){
 /* Foods (docs/today-health.md): a switch between the day's food and the saved foods */
 function vFoods(){
   const saved=ui.fv==='saved',k=ui.date,d=S.log[k]||{};
-  const nav=(n,label,sign)=>`<button class="btn round" data-a="day" data-n="${n}" aria-label="${label}">${sign}</button>`;
   const half=(v,l)=>`<button data-a="foodsView" data-v="${v}" class="${(v==='saved')===saved?'on':''}" aria-pressed="${(v==='saved')===saved}">${l}</button>`;
-  const dates=saved?'':nav(-1,'Previous day',BACK)+(k===today()?'':nav(1,'Next day',NEXT)),web=!hasToday();
-  return `<div class="fhd broad"><div class="top foodtop"><div><h1>Foods</h1>${saved?'':`<p>${niceDate(k)}${d.complete?' · <span class="chip lime">complete</span>':''}</p>`}</div>${dates||web?`<div class="datenav">${dates}${web?gearBtn():''}</div>`:''}</div>${web?recoverNote()+(!saved&&k===today()?goalNotice():''):''}
+  const date=saved?'':dayRow('day',niceDate(k)+(d.complete?' · <span class="chip lime">complete</span>':''),k!==today()),web=!hasToday();
+  return `<div class="fhd broad"><div class="top foodtop"><div><h1>Foods</h1>${date}</div>${web?`<div class="datenav">${gearBtn()}</div>`:''}</div>${web?recoverNote()+(!saved&&k===today()?goalNotice():''):''}
   <div class="seg fview" role="group" aria-label="Foods">${half('today','Today')}${half('saved','Saved foods')}</div></div>${saved?`<div class="saved">${savedFoods()}</div>`:foodDay(k)}`;
 }
 /* the icons of docs/today-health that Body does not have */

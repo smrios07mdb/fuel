@@ -545,6 +545,20 @@ test('the day arrows move one day at a time, and a day with no readings says so'
   assert.equal(app.run('ui.bodyDay'), null);
 });
 
+test('the arrows hold the date under the title, and only the gear is at the top right', async () => {
+  const { app } = await openBody();
+  const head = () => app.screen().slice(app.screen().indexOf('class="top foodtop"'), app.screen().indexOf('class="datenav"'));
+  const parts = () => [...head().matchAll(/aria-label="(Previous day|Next day)"|<p>/g)].map(m => m[1] || 'date');
+  const corner = () => app.screen().match(/<div class="datenav">([\s\S]*?)<\/div>/)[1];
+  assert.deepEqual(parts(), ['Previous day', 'date'], 'today has no day after');
+  assert.doesNotMatch(corner(), /data-a="bodyStep"/);
+  assert.match(corner(), /aria-label="Settings/);
+  await app.tap('bodyStep', { n: '-1' });
+  app.context.window.fuelBody(JSON.stringify(bodyDay(app.run('addDays(today(),-1)'))));
+  assert.deepEqual(parts(), ['Previous day', 'date', 'Next day']);
+  assert.match(head(), /<p>Yesterday<\/p>/);
+});
+
 test('only today’s Burn row says so far: a day that is over has its whole burn', async () => {
   const { app } = await openBody();
   const burn = () => words(app.screen().match(/<button class="row hread" data-a="cardOpen" data-id="burn">[\s\S]*?<\/button>/)[0]);
@@ -1975,7 +1989,7 @@ test('a month of ATP more than 11 months old has the year on its last day only, 
 test('Today says the year of a day more than 11 months old under its title, not in it', () => {
   const app = openApp();
   setClock(app, '2030-03-10T12:00:00');
-  const title = k => app.run(`window.fuelHealth={};ui.bodyDay='${k}';vToday()`).match(/<h1>(.*?)<\/h1><p>(.*?)<\/p>/).slice(1);
+  const title = k => app.run(`window.fuelHealth={};ui.bodyDay='${k}';vToday()`).match(/<h1>(.*?)<\/h1>.*?<p>(.*?)<\/p>/s).slice(1);
   assert.deepEqual(title('2030-02-04'), ['Feb 4', 'Monday']);
   assert.deepEqual(title('2029-02-04'), ['Feb 4', 'Sunday, 2029']);
 });
