@@ -1146,7 +1146,7 @@ test('a sync address at any depth of a program, under any name, stays out of the
   // every documented field, so that leaving one out of the backup shows
   Object.assign(full, { minuteCap: 90, guide: 'Made-up guide.', volume: { cycleDays: 8.5, target: 12, low: 6, high: 16, muscles: ['Imaginary'] } });
   Object.assign(full.exercises['wobble-press'], { muscles: ['Imaginary'], equipment: 'Broom', rank: 2, rankNote: 'Shelf pick', standsFor: 'Sofa lift',
-    inProgram: true, swap: false, rest: 100, volume: { Imaginary: 1 }, cue: 'Slowly.' });
+    inProgram: true, swap: false, rest: 100, volume: { Imaginary: 1 }, cue: 'Slowly.', drawing: 'curl-spider' });
   Object.assign(Object.values(full.plans)[0][0], { minutes: 40, tag: 'K', short: 'Kit' });
   Object.assign(slot, { repsLow: 8, repsHigh: 10, setReps: ['10', '8'], effort: 'Easy', rest: 90, step: 5, warmups: { min: 1, usual: 1, max: 2 },
     superset: 'A', technique: 'Paused', note: 'Mind it', restText: 'a kettle boil', flag: 'Lamp', minutes: 6 });

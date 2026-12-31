@@ -193,7 +193,7 @@ function okProgram(p){
     &&opt(s.superset,isText)&&opt(s.technique,isStr)&&opt(s.note,isStr)&&opt(s.restText,isStr)&&opt(s.flag,isStr)&&opt(s.minutes,isPos);
   const ramp=r=>keyed(r,a=>some(a,x=>isObj(x)&&isPos(x.percent)&&isText(x.reps)),n=>/^[1-9]$/.test(n))&&Object.entries(r).every(([n,a])=>a.length===+n);
   const known=k=>hasKey(p.exercises,k);
-  const exercise=x=>isObj(x)&&isText(x.name)&&opt(x.muscles,a=>list(a,isText))&&opt(x.equipment,isStr)&&opt(x.rank,isNum)&&opt(x.cue,isStr)
+  const exercise=x=>isObj(x)&&isText(x.name)&&opt(x.muscles,a=>list(a,isText))&&opt(x.equipment,isStr)&&opt(x.rank,isNum)&&opt(x.cue,isStr)&&opt(x.drawing,isStr)
     &&opt(x.rankNote,isStr)&&opt(x.standsFor,isStr)&&opt(x.inProgram,isBool)&&opt(x.swap,isBool)&&opt(x.rest,isPos)&&opt(x.volume,v=>keyed(v,isPos,isText));
   const past=h=>isObj(h)&&opt(h.label,isStr)&&some(h.sets,x=>isObj(x)&&opt(x.load,isAmount)&&opt(x.reps,isAmount));
   const volume=v=>isObj(v)&&[v.cycleDays,v.target,v.low,v.high].every(n=>opt(n,isPos))&&opt(v.muscles,a=>list(a,isText));
@@ -403,7 +403,7 @@ const only=(o,keys)=>Object.fromEntries(keys.filter(k=>o[k]!==undefined).map(k=>
 const fieldsOf=(names,inner={})=>o=>Object.fromEntries(names.split(' ').filter(k=>o[k]!==undefined).map(k=>[k,inner[k]?inner[k](o[k]):o[k]]));
 const eachOf=f=>a=>a.map(f), valuesOf=f=>o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,f(v)]));
 const programFields=fieldsOf('format version block name mark unit exercises rules plans cycles warmup minuteCap history volume guide',{
-  exercises:valuesOf(fieldsOf('name muscles equipment rank rankNote standsFor inProgram swap rest volume cue')),
+  exercises:valuesOf(fieldsOf('name muscles equipment rank rankNote standsFor inProgram swap rest volume cue drawing')),
   rules:valuesOf(fieldsOf('kind text')),
   plans:valuesOf(eachOf(fieldsOf('name tag short minutes slots keptHold',{slots:eachOf(fieldsOf(
     'exercise sets reps rule repsLow repsHigh setReps effort rest step warmups superset technique note restText flag minutes',

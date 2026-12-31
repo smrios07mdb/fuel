@@ -135,7 +135,7 @@ A line height given in px is multiplied by `--grow`. A chart places its words by
 - Press: a control with the button shadow moves 3px right and 3px down and drops the shadow. Nothing else moves.
 - Tap size: at least 44 by 44.
 - Page edge: 16 on the phone. 16 between cards.
-- Nothing else animates. Sheets, the save bar, messages and the pinned summary appear at once.
+- Nothing else animates. Sheets, the save bar, messages and the pinned summary appear at once. One exception: Tor does the exercise in the tile on the open Train card and in focus mode (`docs/design/dec30-tor-on-train`). He plays three reps of 3 seconds when the card opens and after each set, and three more at a tap, then holds the start. Nothing waits for him, and he stops when the card closes or the app goes to the background. With Reduce Motion he does not move: the start and the end stand side by side.
 
 ## Tokens
 

@@ -9,6 +9,17 @@ import { bodyDay, bodyHalf, bodyLoad, bodyMonth, bodyMoved, bodyReading, bodySle
 
 const TODAY = '2030-01-15';
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
+// Common gym names, for the drawings
+const TOR = JSON.stringify({
+  format: 'fuel-program', version: 1, block: 'made-up-tor', name: 'Made-up block', unit: 'lb',
+  exercises: { curl: { name: 'Seated leg curl' }, press: { name: 'Seated dumbbell shoulder press' }, row: { name: 'Chest-supported dumbbell row' } },
+  rules: { steady: { kind: 'reps', text: 'Add reps only.' } },
+  cycles: [{ plan: 'usual' }],
+  plans: { usual: [{ name: 'Made-up day', slots: [
+    { exercise: 'curl', sets: 3, reps: '10-12', rule: 'steady', flag: 'Easy on the left knee', superset: 'A', technique: 'Slow lowering: three seconds on the way back.' },
+    { exercise: 'press', sets: 3, reps: '8-10', rule: 'steady', superset: 'A' },
+    { exercise: 'row', sets: 3, reps: '8-10', rule: 'steady' }] }] },
+});
 const READINGS = ['hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn', 'wrist', 'vo2max', 'weight'];
 // The phone's body style is 17 px at its usual size. These are sizes iOS draws it at.
 const USUAL = 17, XL = 19, XXXL = 23, LARGEST = 53, SMALLEST = 14;
@@ -338,6 +349,27 @@ for (const [width, height] of [[390, 844], [375, 812], [320, 693]]) {
       await page.evaluate(() => { save.ok = false; showBar(); toast('Entry saved', () => {}); });
       expect.soft(await clashes(page, '#bar'), 'the save bar').toEqual([]);
       expect.soft(await clashes(page, '#toast'), 'a message').toEqual([]);
+    });
+
+    // Tor's tile takes width from the words beside it (docs/design/dec30-tor-on-train): a flag, a note, a superset, a
+    // technique and the longest muscle names
+    test('Train with Tor beside the words', async ({ context }) => {
+      const { page } = await app(context);
+      await page.evaluate(text => {
+        addProgram(readProgram(text));
+        S.training.current = 'made-up-tor';
+        S.training.notes = { curl: 'Pad just above the ankles. Pointed toes.' };
+        save();
+        render();
+      }, TOR);
+      await tab(page, 'Train');
+      await expect(page.locator('#app .tortile')).toContainText('Hamstrings');
+      await look(page, 'Train, Tor in a superset');
+      await page.evaluate(() => A.focusOn());
+      await look(page, 'Focus, Tor in a superset');
+      await page.evaluate(() => { ui.focus = { s: 2 }; render(); });
+      await expect(page.locator('#app .tortile')).toContainText('Upper back');
+      await look(page, 'Focus, Tor');
     });
 
     test('Progress and Train', async ({ context }) => {

@@ -46,6 +46,7 @@ A **name** below is 1 to 64 letters, digits, `-`, `_` or `:`, starting with a le
 | `rest` | seconds | used in place of a slot's `rest` wherever this exercise is, until changed on the phone |
 | `volume` | object, muscle to number above 0 | how much of one set counts for each muscle: `{"Imaginary": 1, "Pretend": 0.5}` |
 | `cue` | text | how to do it |
+| `drawing` | text | the drawing Tor does on the open card, tried when the name finds none: `"curl-spider"`. The words are the keys in `page/tor-moves.js`; one not there shows no drawing |
 
 ### Rule
 

@@ -87,6 +87,8 @@ async function card(key, { sets = 1, how = 'moving', t = 0, scale = 2 } = {}) {
   await page.evaluate(({ html }) => {
     document.querySelector('#toast').classList.remove('on');
     const ex = document.querySelector('#app .ex'), head = ex.querySelector('.exhead'), sets = ex.querySelector('.trsets');
+    const own = ex.querySelector('.torrow'); // the app draws Tor itself since it was built: its tile comes off first
+    if (own) own.replaceWith(...own.querySelector('.tortext').children);
     const row = document.createElement('div'), text = document.createElement('div');
     row.className = 'torrow'; text.className = 'tortext';
     for (let el = head.nextElementSibling; el && el !== sets; el = head.nextElementSibling) text.append(el);
@@ -109,6 +111,7 @@ const close = page => page.context().close();
 /* A sheet: a page of pictures and words in the look's type, saved as one picture. */
 const font = f => `url(data:font/woff2;base64,${readFileSync(`${ROOT}fonts/${f}`).toString('base64')}) format("woff2")`;
 const SHEET_CSS = `
+:root{--ink:#14102B;--white:#FFFFFF;--pink:#FF9BDD;--lime:#C6F432;--lilac:#B5A1FF;--sun:#FFC736} /* the drawings' colours */
 @font-face{font-family:"Bricolage Grotesque";font-weight:800;src:${font('bricolage-grotesque-latin-800.woff2')}}
 @font-face{font-family:"DM Sans";font-weight:400;src:${font('dm-sans-latin-400.woff2')}}
 @font-face{font-family:"DM Sans";font-weight:700;src:${font('dm-sans-latin-700.woff2')}}

@@ -2031,3 +2031,69 @@ test('an added set still to do keeps the day on one row, not the card', async ()
   await app.tap('trTick', { s: '0', i: '3' });
   assert.equal(kind(app), 'ask');
 });
+
+/* ---------- Tor does the exercise ---------- */
+// Common gym names and made-up numbers. "Sofa lift" is found by the word of its drawing, "Teapot row" by nothing.
+const TOR_PROGRAM = JSON.stringify({
+  format: 'fuel-program', version: 1, block: 'made-up-tor', name: 'Made-up block', unit: 'lb',
+  exercises: { bench: { name: 'Bench press' }, teapot: { name: 'Teapot row' }, sofa: { name: 'Sofa lift', drawing: 'curl-spider' }, chair: { name: 'Chair lift', drawing: 'no-such-drawing' } },
+  rules: { steady: { kind: 'reps', text: 'Add reps only.' } },
+  cycles: [{ plan: 'usual' }],
+  plans: { usual: [{ name: 'Made-up day', slots: ['bench', 'teapot', 'sofa', 'chair'].map(exercise => ({ exercise, sets: 2, reps: '10', rule: 'steady' })) }] },
+});
+async function torTrain({ still = false } = {}) {
+  const app = openApp();
+  if (still) app.context.window.matchMedia = () => ({ matches: true, addEventListener() {} });
+  await loadProgram(app, TOR_PROGRAM);
+  await onTrain(app);
+  return app;
+}
+const torTile = screen => screen.match(/<(figure|button) class="tortile"[\s\S]*?<\/\1>/)?.[0] || '';
+const torSays = screen => torTile(screen).match(/aria-label="([^"]*)"/)?.[1] || '';
+const openOne = async (app, s) => { await app.tap('trOpenEx', { s: String(s) }); return app.screen(); };
+
+test('the open card has Tor beside the note and last time, and the lines under Next have none', async () => {
+  const app = await torTrain(), screen = app.screen();
+  assert.equal(screen.match(/class="tortile"/g).length, 1);
+  assert.equal(torSays(screen), 'Tor shows Bench press: Bar at the chest, then Arms straight. It works the chest. Play it again.');
+  assert.match(torTile(screen), /^<button class="tortile" id="tortile" data-a="torPlay"/);
+  assert.match(torTile(screen), /<span class="chip pink">Chest<\/span>/);
+  assert.match(screen, /<div class="torrow"><div class="tortext">[\s\S]*Last time: none yet<\/p><\/div><button class="tortile"[\s\S]*?<\/button><\/div>\s*<div class="trsets">/);
+});
+
+test('a name with no drawing has no tile, and the program’s word finds one when the name does not', async () => {
+  const app = await torTrain();
+  const none = await openOne(app, 1);
+  assert.doesNotMatch(none, /tortile|torrow/);
+  assert.match(none, /<h2>Teapot row<\/h2>/);
+  assert.equal(torSays(await openOne(app, 2)), 'Tor shows Sofa lift: Arms hang in front, then Hand at the shoulder. It works the biceps. Play it again.');
+  assert.doesNotMatch(await openOne(app, 3), /tortile|torrow/, 'a word with no drawing');
+});
+
+test('with Reduce Motion the start and the end stand still side by side', async () => {
+  const app = await torTrain({ still: true }), tile = torTile(app.screen());
+  assert.match(tile, /^<figure class="tortile" id="tortile" role="img"/);
+  assert.equal(torSays(app.screen()), 'Tor shows Bench press: Bar at the chest, then Arms straight. It works the chest.');
+  assert.match(tile, /<span class="tart poses"><svg viewBox[\s\S]*<\/svg><svg class="then"[\s\S]*<\/svg><svg viewBox[\s\S]*<\/svg><\/span>/);
+  assert.doesNotMatch(tile, /data-a=|torart/);
+});
+
+test('a done exercise opened again has Tor flexing, still, and one with no drawing has no tile', async () => {
+  const app = await torTrain();
+  for (const s of ['0', '1']) for (const i of ['0', '1']) await app.tap('trTick', { s, i });
+  const done = await openOne(app, 0);
+  assert.equal(torSays(done), 'Tor flexes: Bench press is done');
+  assert.match(torTile(done), /^<figure class="tortile"[\s\S]*<span class="chip lime">Done<\/span>/);
+  assert.doesNotMatch(torTile(done), /data-a=|torart/);
+  assert.doesNotMatch(await openOne(app, 1), /tortile/);
+});
+
+test('a skipped exercise has no tile, and in focus mode the target stands under the tile', async () => {
+  const app = await torTrain();
+  await focusOn(app);
+  assert.match(app.screen(), /<\/button><\/div>\s*<p id="tg-0">/);
+  await app.tap('focusOff');
+  await app.tap('trSheet', { s: '0' });
+  await app.tap('trSkip', { s: '0' });
+  assert.doesNotMatch(await openOne(app, 0), /tortile/);
+});

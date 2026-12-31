@@ -22,6 +22,7 @@ Read `docs/ARCHITECTURE.md` first: the parts, where data lives, publishing and f
 | `page/style-last.css` | sheets, messages, Progress, the biology look, wide screens. Its rules go over the ones before |
 | `page/data.js` | constants, dates, `seed`, `load`, `save`, day totals, targets, burn, Apple Health, the watch's entries and the pack |
 | `page/foods.js` | Foods, the plus sheet, food editors and pickers, `usdaSearch`, pasted lines, recipes, weight |
+| `page/tor-moves.js` | Tor's drawings of the exercises, and which name finds which, all inside `TOR_MOVES` |
 | `page/train.js` | training targets, warm-ups, rest, the Train screen and its sheets |
 | `page/today.js` | Today, its drawings, ATP opened, the week view |
 | `page/readings.js` | the pages opened from Today: a health reading, Load, a workout, Sleep |
