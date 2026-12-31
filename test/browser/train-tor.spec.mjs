@@ -1,19 +1,19 @@
 // Tor does the exercise on the open Train card (docs/design/dec30-tor-on-train): the tile, its three reps, Reduce Motion,
 // and the lime button on the fullest card. Common gym names and made-up numbers only.
-import { test, expect, setUpPhone, tab } from './phone.mjs';
+import { test, expect, setUpPhone, tab, setText } from './phone.mjs';
 import { card, exLine, openEx, tick } from './train-page.mjs';
 
 const slot = (exercise, low, more = {}) => ({ exercise, sets: 3, reps: `${low}-${low + 2}`, repsLow: low, repsHigh: low + 2, rule: 'climb', step: 5, ...more });
 const PROGRAM = JSON.stringify({
   format: 'fuel-program', version: 1, block: 'made-up-tor', name: 'Made-up block', unit: 'lb',
-  exercises: { bench: { name: 'Bench press' }, squat: { name: 'Back squat' }, pulldown: { name: 'Lat pulldown' }, teapot: { name: 'Teapot row' } },
+  exercises: { bench: { name: 'Bench press' }, squat: { name: 'Back squat' }, pulldown: { name: 'Lat pulldown' }, teapot: { name: 'Teapot row' }, row: { name: 'Chest-supported dumbbell row' } },
   rules: { climb: { kind: 'double', text: 'Add reps, then add load.' } },
   warmup: { roundTo: 5, rest: { between: 35, last: 55 }, ramp: { 1: [{ percent: 55, reps: '7' }], 2: [{ percent: 40, reps: '9' }, { percent: 70, reps: '4' }] } },
   history: Object.fromEntries([['bench', 95, [9, 8, 8]], ['squat', 115, [7, 7, 6]], ['pulldown', 70, [11, 10, 10]]].map(([id, load, sets]) => [id, { label: 'Made-up block, cycle 1', sets: sets.map(reps => ({ load, reps })) }])),
   cycles: [{ plan: 'usual' }],
   plans: { usual: [{ name: 'Made-up day', slots: [
     slot('bench', 8, { warmups: { min: 1, usual: 1, max: 1 } }), slot('squat', 6),
-    slot('pulldown', 10, { warmups: { min: 1, usual: 2, max: 2 }, flag: 'Easy on the left elbow' }), slot('teapot', 10)] }] },
+    slot('pulldown', 10, { warmups: { min: 1, usual: 2, max: 2 }, flag: 'Easy on the left elbow' }), slot('teapot', 10), slot('row', 8)] }] },
 });
 
 const tile = page => page.locator('#app .tortile');
@@ -187,4 +187,54 @@ for (const [name, reduce] of [['', false], [', with Reduce Motion', true]]) {
     await expect(tile(page)).toHaveClass(/small/);
     await expect(card(page, 'Lat pulldown').or(page.locator('#app .focus .ex'))).toContainText('Target:');
   });
+}
+
+/* Focus mode: where only last time would stand beside him, the target stands there too (dec31-after-the-week, fix 3).
+   Slots: 4 has no history, 0 has history, 2 has a flag and a note */
+for (const [width, height] of [[390, 844], [320, 693]]) {
+  for (const [size, px, grow] of [['', 17, 1], [', at the largest text', 23, 1.2]]) {
+    test(`in focus mode the target stands beside Tor where the row was half empty, ${width} wide${size}`, async ({ context }) => {
+      const page = await onTrain(context, { viewport: { width, height } });
+      await setText(page, px, grow);
+      const show = async s => {
+        await page.evaluate(s => { ui.focus = { s }; ui.set = null; render(); scrollTo(0, 0); }, s);
+        return page.evaluate(() => {
+          const box = q => document.querySelector('#app .focus ' + q)?.getBoundingClientRect().toJSON();
+          return { tile: box('.tortile'), words: box('.tortext'), target: box('[id^="tg-"]'), sets: box('.trsets'),
+            go: box('.trgo'), bar: box('.fnav'), beside: !!document.querySelector('.focus .tortext > [id^="tg-"]'),
+            text: document.querySelector('#app .focus').textContent, wide: document.documentElement.scrollWidth };
+        });
+      };
+      const beside = (at, name) => {
+        expect(at.beside, name).toBe(true);
+        expect(at.target.right, name).toBeLessThanOrEqual(at.tile.left);
+        expect(at.target.top, name).toBeLessThan(at.tile.bottom);
+        // nothing is under the row but the sets
+        expect(at.sets.top - Math.max(at.tile.bottom, at.words.bottom), name).toBeLessThanOrEqual(12);
+        expect(at.go.bottom, name).toBeLessThanOrEqual(at.bar.top);
+        expect(at.wide, name).toBeLessThanOrEqual(width);
+      };
+
+      const first = await show(4);
+      beside(first, 'no history');
+      expect(first.text).toContain('No history yet.');
+      expect(first.text).not.toContain('none yet');
+
+      const again = await show(0);
+      beside(again, 'with history');
+      expect(again.text).toMatch(/Last time: 95 lb.*Target: /);
+
+      const full = await show(2); // a flag and a note already fill the place
+      expect(full.beside).toBe(false);
+      expect(full.target.top).toBeGreaterThanOrEqual(full.tile.bottom);
+      expect(full.target.width).toBeGreaterThan(full.words.width);
+      expect(full.wide).toBeLessThanOrEqual(width);
+
+      // the card on Train has no target line, and keeps its last time
+      await page.evaluate(() => { ui.focus = null; render(); });
+      await openEx(page, 'Chest-supported dumbbell row');
+      await expect(card(page, 'Chest-supported dumbbell row').locator('.tortext')).toHaveText('Last time: none yet');
+      await expect(card(page, 'Chest-supported dumbbell row')).not.toContainText('No history yet.');
+    });
+  }
 }

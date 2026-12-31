@@ -61,6 +61,11 @@ export async function setUpPhone(context, { at, html, viewport } = {}) {
 
 const navTo = (page, name) => page.locator('nav').getByRole('button', { name }).click();
 // The gear's name carries the count of things to check.
+// Stands in for the iPhone's setting: #textsize is what the page reads it from.
+export async function setText(page, px, grow) {
+  await page.evaluate(px => { document.querySelector('#textsize').style.fontSize = px + 'px'; }, px);
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--grow').trim())).toBe(String(grow));
+}
 export const GEAR = /^Settings(,|$)/;
 // Settings has no tab: it opens from the gear at the top of Today, and of Foods on the website, which has no Today.
 export async function tab(page, name) {

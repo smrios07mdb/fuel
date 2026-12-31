@@ -2,7 +2,7 @@
 // screen at 1.2, on phones 390, 375 and 320 wide, and looks for what larger text breaks. All data here is made up.
 // PICTURES=<folder> also saves a picture of every screen it looks at.
 import { readFileSync } from 'node:fs';
-import { test, expect, setUpPhone, bodyPhone, tab, fill, progressScreen, savedFoods } from './phone.mjs';
+import { test, expect, setUpPhone, bodyPhone, tab, fill, progressScreen, savedFoods, setText } from './phone.mjs';
 import { openEx, openSet, dots, more, dayDots, shut, tickSet, fromDay, warmBox } from './train-page.mjs';
 import { bodyDay, bodyHalf, bodyLoad, bodyMonth, bodyMoved, bodyReading, bodySleep, bodyWeek, bodyWorkout,
   emptyDay, learningDay, liveRecord, loadDay, sleepDay } from './made-up-body.mjs';
@@ -23,12 +23,6 @@ const TOR = JSON.stringify({
 const READINGS = ['hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn', 'wrist', 'vo2max', 'weight'];
 // The phone's body style is 17 px at its usual size. These are sizes iOS draws it at.
 const USUAL = 17, XL = 19, XXXL = 23, LARGEST = 53, SMALLEST = 14;
-
-// Stands in for the iPhone's setting: #textsize is what the page reads it from.
-async function setText(page, px, grow) {
-  await page.evaluate(px => { document.querySelector('#textsize').style.fontSize = px + 'px'; }, px);
-  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--grow').trim())).toBe(String(grow));
-}
 
 // What is wrong with the text and the controls inside `root`.
 const clashes = (page, root) => page.evaluate(root => {

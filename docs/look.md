@@ -206,7 +206,7 @@ The sheets that build a meal or a recipe list each item as a molecule, its name 
 
 ### Set row
 
-Train and focus mode show the same sets (`docs/today-health.md`). Focus mode differs in the set to do now: "Weight (lb)" or "Weight (kg)" and "Reps" stand once above its two fields, which have no units beside them. The target in an empty field of a working set is muted there. An empty field shows only a number that "Done" saves. A rep range or words from the plan stand under the set's name as "Planned: 7-11 reps".
+Train and focus mode show the same sets (`docs/today-health.md`). Focus mode differs in the set to do now: "Weight (lb)" or "Weight (kg)" and "Reps" stand once above its two fields, which have no units beside them. The target in an empty field of a working set is muted there. An empty field shows only a number that "Done" saves. A rep range or words from the plan stand under the set's name as "Planned: 7-11 reps". Focus mode also shows the target, above the sets. It stands beside Tor where only "Last time" would be there, else under him. Where the target says "No history yet.", "Last time: none yet" is left out.
 
 ### Workout done
 

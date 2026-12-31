@@ -158,7 +158,7 @@ A general Tor would be the other choice. It is left out on purpose: the tile is 
 ![Built cards beside the drawings](built/cards.png)
 
 - **Reduce Motion:** the two poses stand side by side in the tile, start then end. The task asked for that. The pictures above stack them.
-- **Focus mode:** the target stands under the tile, across the card. Beside it, the fullest card lost its lime button under Previous and Next.
+- **Focus mode:** the target stands under the tile, across the card. Beside it, the fullest card lost its lime button under Previous and Next. Since Dec 31 it stands beside the tile on a card with nothing there but "Last time" (fix 3 of `docs/design/dec31-after-the-week`).
 - **The fullest card:** where the lime button would still be under the bar below, the tile is 96 wide. That happens in focus mode.
 
 ## Source

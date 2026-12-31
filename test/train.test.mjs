@@ -2088,12 +2088,93 @@ test('a done exercise opened again has Tor flexing, still, and one with no drawi
   assert.doesNotMatch(await openOne(app, 1), /tortile/);
 });
 
-test('a skipped exercise has no tile, and in focus mode the target stands under the tile', async () => {
+test('a skipped exercise has no tile', async () => {
   const app = await torTrain();
-  await focusOn(app);
-  assert.match(app.screen(), /<\/button><\/div>\s*<p id="tg-0">/);
-  await app.tap('focusOff');
   await app.tap('trSheet', { s: '0' });
   await app.tap('trSkip', { s: '0' });
   assert.doesNotMatch(await openOne(app, 0), /tortile/);
+});
+
+/* Where focus mode puts the target: beside Tor where only last time would stand there, under him where a flag, a
+   note, a swap, a superset or a technique line does (docs/design/dec31-after-the-week, fix 3) */
+const FIRST_TIME = 'No history yet. Pick a weight you can lift for the lowest reps.';
+const NONE_YET = 'Last time: none yet';
+const plain = (exercise, more = {}) => ({ exercise, sets: 2, reps: '10', rule: 'steady', ...more });
+const BESIDE_PROGRAM = JSON.stringify({
+  format: 'fuel-program', version: 1, block: 'made-up-beside', name: 'Made-up block', unit: 'lb',
+  exercises: { row: { name: 'Chest-supported dumbbell row', muscles: ['back'] }, cable: { name: 'One-arm dumbbell row', muscles: ['back'] }, flagged: { name: 'Seated leg curl' }, slow: { name: 'Back squat' },
+    bench: { name: 'Bench press' }, press: { name: 'Seated dumbbell shoulder press' }, pulldown: { name: 'Lat pulldown' }, teapot: { name: 'Teapot row' } },
+  rules: { steady: { kind: 'reps', text: 'Add reps only.' } },
+  history: { pulldown: { label: 'Made-up block', sets: [10, 10].map(reps => ({ load: 70, reps })) } },
+  cycles: [{ plan: 'usual' }],
+  plans: { usual: [
+    { name: 'Made-up day', slots: [plain('row'), plain('flagged', { flag: 'Easy on the left knee' }), plain('slow', { technique: 'Slow lowering: three seconds down.' }),
+      plain('bench', { superset: 'A' }), plain('press', { superset: 'A' }), plain('pulldown'), plain('teapot')] },
+    { name: 'Other day', slots: [plain('row')] },
+  ] },
+});
+// what stands beside the tile, and the target wherever it is
+const besideTor = screen => screen.match(/<div class="tortext">([\s\S]*?)<\/div><(?:button|figure) class="tortile"/)?.[1] ?? null;
+const targetOf = screen => screen.match(/<p id="tg-\d+">(.*?)<\/p>/)?.[1];
+const underTor = screen => /<\/(button|figure)><\/div>\s*<p id="tg-\d+">/.test(screen);
+async function besideFocus({ notes } = {}) {
+  const app = openApp();
+  await loadProgram(app, BESIDE_PROGRAM);
+  if (notes) app.run(`S.training.notes = ${JSON.stringify(notes)}; save()`);
+  await onTrain(app);
+  await focusOn(app);
+  const at = async s => { app.run(`ui.focus = { s: ${s} }; render()`); return app.screen(); };
+  return { app, at };
+}
+
+test('focus mode puts the target beside Tor where only last time would be there, and says “none yet” once', async () => {
+  const { app, at } = await besideFocus();
+  // no history: the target is all that stands beside him
+  let screen = await at(0);
+  assert.equal(besideTor(screen), `<p id="tg-0">${FIRST_TIME}</p>`);
+  assert.equal(underTor(screen), false);
+  assert.doesNotMatch(screen, /none yet/);
+
+  // with history: last time, then the target
+  screen = await at(5);
+  assert.match(besideTor(screen), /^<p class="mu">Last time: 70 lb, 10 and 10 reps<\/p><p id="tg-5">Target: [^<]*<\/p>$/);
+  assert.equal(underTor(screen), false);
+
+  // no drawing, so no tile: the target stands where it did, and “none yet” is still left out
+  screen = await at(6);
+  assert.doesNotMatch(screen, /tortile|torrow|none yet/);
+  assert.equal(targetOf(screen), FIRST_TIME);
+
+  // the card on Train has no target line, and keeps its “none yet”
+  await app.tap('focusOff');
+  screen = await openOne(app, 0);
+  assert.equal(besideTor(screen), `<p class="mu">${NONE_YET}</p>`);
+  assert.equal(targetOf(screen), undefined);
+});
+
+test('a flag, a note, a swap, a superset or a technique line keeps the target under Tor', async () => {
+  const { app, at } = await besideFocus({ notes: { bench: 'Feet flat.' } });
+  const under = (screen, words, name) => {
+    assert.match(besideTor(screen), words, name);
+    assert.doesNotMatch(besideTor(screen), /tg-/, name);
+    assert.equal(underTor(screen), true, name);
+    assert.doesNotMatch(screen, /none yet/, name);
+    assert.equal(targetOf(screen), FIRST_TIME, name);
+  };
+  under(await at(1), /^<p><span class="chip sun">Easy on the left knee<\/span><\/p>$/, 'a flag');
+  under(await at(2), /Slow lowering:/, 'a technique line');
+  under(await at(3), /Your note\.[\s\S]*Superset/, 'a note and a superset');
+  under(await at(4), /^<p><b>Superset<\/b>/, 'a superset');
+
+  await at(0);
+  await onExercise(app, '0', 'trSwap');
+  await app.tap('trSwapTo', { id: 'cable' });
+  under(app.screen(), /Swapped in/, 'a swap');
+});
+
+test('a day with no log of its own keeps “Last time: none yet” beside the target that says so', async () => {
+  const { app } = await besideFocus();
+  await app.tap('trTick', { s: '0', i: '0' });
+  app.run(`ui.tr = { b: 'made-up-beside', c: 0, d: 1 }; ui.focus = { s: 0 }; render()`);
+  assert.equal(besideTor(app.screen()), `<p class="mu">${NONE_YET}</p><p id="tg-0">No log for this day yet. Pick a weight you can lift for the lowest reps.</p>`);
 });
