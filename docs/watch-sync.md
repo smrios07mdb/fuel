@@ -126,7 +126,7 @@ After a workout he says how hard it was, 1 to 10, and whether he had caffeine be
 ### Today's Load aim in the pack
 The aim is `from` and `to` of `body.ready` ("Body in the pack" below). They have travelled since the first Body pack, so there is no second field for it: two fields for one range could disagree.
 - It is today's aim only when `ready.day` is today. Then the Body screen marks it on the Load drawing (`docs/body.md`, "Watch"), and says it in words. An earlier day's aim is not shown.
-- No `to` means no aim: too few days of Load. The watch then marks no aim and says none. No `from`, or 0, means the range starts at nothing: "Aim under 8."
+- No `to` means no aim: too few days of Load. The watch then marks no aim and says none. No `from`, or 0, means the range starts at nothing: "Load aim under 8."
 - A pack with no `loadTop` is from an older iPhone app, and its `from` and `to` run to 10.
 
 ### The Load look

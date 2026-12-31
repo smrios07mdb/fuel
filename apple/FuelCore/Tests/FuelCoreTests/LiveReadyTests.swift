@@ -765,7 +765,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         #expect(now?.value == 60 && face.ready.text == "\(Int(now!.shown))" && face.band == .go && face.live == .steady)
         #expect(face.block.title == "Steady")
         #expect(face.morningSays == "This morning 72")
-        #expect(face.aim == .init("Aim", "11.5 to 14.5") && face.block.line == "Aim for Load 11.5 to 14.5")
+        #expect(face.aim == .init("Load aim", "11.5 to 14.5") && face.block.line == "Aim for Load 11.5 to 14.5")
         // The Body screen has no block for a band: Tor says it.
         #expect(face.screenBlock == nil)
         #expect(Tor(face).state == .today(.go) && Tor(face).number == face.ready.text && !Tor(face).flexed && !Tor(face).spark)
@@ -875,8 +875,8 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
 
     /// Each range has a look: three colours, and a spark in the top one.
     @Test(arguments: [
-        (95.0, 3.0, BodyFace.Live.charged, BodyFace.Band.go, Tor.Eyes.open, true, "Aim"),
-        (80, 0, .steady, .go, .open, false, "Aim"), (64, 0, .low, .easeOff, .half, false, "Morning aim"),
+        (95.0, 3.0, BodyFace.Live.charged, BodyFace.Band.go, Tor.Eyes.open, true, "Load aim"),
+        (80, 0, .steady, .go, .open, false, "Load aim"), (64, 0, .low, .easeOff, .half, false, "Morning aim"),
         (60, -3, .empty, .rest, .shut, false, "Morning aim"),
     ])
     func eachRangeHasItsLook(
@@ -905,7 +905,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
     @Test func withNoLiveNumberBothShowTheMorningATP() {
         let face = face(morning(), nil)
         #expect(face.ready.text == "72" && face.band == .go && face.live == nil && face.block.title == "Go")
-        #expect(face.morningSays == nil && face.aim == .init("Aim", "11.5 to 14.5") && face.screenBlock == nil)
+        #expect(face.morningSays == nil && face.aim == .init("Load aim", "11.5 to 14.5") && face.screenBlock == nil)
         #expect(Tor(face).state == .today(.go) && Tor(face).number == "72")
     }
 

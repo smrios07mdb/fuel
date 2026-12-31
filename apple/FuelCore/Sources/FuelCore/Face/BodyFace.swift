@@ -64,9 +64,9 @@ public struct BodyFace: Equatable, Sendable {
         public init(title: String, line: String) { (self.title, self.line) = (title, line) }
     }
 
-    /// The line under the drawings of the Body screen, "Aim 11.5 to 14.5". The screen sets the range bold.
+    /// The line under the drawings of the Body screen, "Load aim 11.5 to 14.5". The screen sets the range bold.
     public struct Aim: Equatable, Sendable {
-        /// "Aim". "Morning aim" once the live band is another one, as the range is the morning's.
+        /// "Load aim". "Morning aim" once the live band is another one, as the range is the morning's.
         public let lead: String
         /// "11.5 to 14.5" or "under 8". Nil when `lead` says that there is no range.
         public let range: String?
@@ -147,7 +147,7 @@ public struct BodyFace: Equatable, Sendable {
         }
         aim =
             if loadAim != nil, let to = now?.to {
-                Aim(moved ? "Morning aim" : "Aim", Self.range(now?.from, to))
+                Aim(moved ? "Morning aim" : "Load aim", Self.range(now?.from, to))
             } else if now != nil, body?.off != true {
                 Aim(Self.noRange, nil)
             } else {
