@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { EXERCISES, GROUPS } from './poses.mjs';
 import { drawingByName, drawingFor, RULE_DRAWINGS } from './match.mjs';
 import { squatBar } from './poses-legs.mjs';
+import { inclineRaise } from './poses-push.mjs';
+import { patch, sweat } from './parts.mjs';
 
 const KNOWN = new Set(Object.keys(EXERCISES));
 const MUSCLES = ['Chest', 'Front delts', 'Side delts', 'Rear delts', 'Triceps', 'Biceps', 'Forearms', 'Lats', 'Upper back', 'Traps', 'Lower back', 'Abs', 'Glutes', 'Quads', 'Hamstrings', 'Adductors', 'Calves'];
@@ -82,6 +84,17 @@ test('the squat bar stays over the middle of the feet, and the thighs end level'
   const { hip, toe } = squatBar(1), gap = Math.hypot(toe[0] - hip[0], toe[1] - hip[1]), along = gap / 2, off = Math.sqrt(13.5 * 13.5 - along * along);
   const knee = [hip[0] + (toe[0] - hip[0]) / gap * along + (toe[1] - hip[1]) / gap * off, hip[1] + (toe[1] - hip[1]) / gap * along - (toe[0] - hip[0]) / gap * off];
   assert.ok(Math.abs(knee[1] - hip[1]) < 3, `the knee is ${(knee[1] - hip[1]).toFixed(1)} from level with the hip`);
+});
+test('the incline lateral raise shows the shoulder muscle from start to end', () => {
+  for (let i = 0; i <= 100; i++) {
+    const t = i / 100, { hand, r, muscle: m } = inclineRaise(t);
+    // the .9 and .8 are half the outline of the dumbbell and of the muscle
+    const gap = Math.hypot(hand[0] - m.at[0], hand[1] - m.at[1]) - (r + .9) - (Math.max(m.rx, m.ry) + .8);
+    assert.ok(gap > 0, `the dumbbell covers the muscle at ${t}`);
+    // only the drop of sweat, well away from it, is painted after the muscle, so the arm does not cross it
+    const [, after] = EXERCISES['lateral-raise-incline'].draw(t).split(patch(m.at, m.rx, m.ry, m.turn));
+    assert.equal(after, (t > .5 ? sweat(20, 20) : '') + '</g>', `something is painted over the muscle at ${t}`);
+  }
 });
 test('every drawing has a name, a start, an end and a real muscle, and draws', () => {
   const names = new Set();
