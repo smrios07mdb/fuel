@@ -214,7 +214,7 @@ for (const [width, height] of [[390, 844], [375, 812], [320, 693]]) {
       for (const [span, reply] of [['week', bodyWeek], ['month', bodyMonth], ['half', bodyHalf]]) {
         await page.evaluate(s => A.bodySpan({ s }), span);
         await phone.answerWeek(reply(TODAY));
-        await look(page, `This week, ${span}`);
+        await look(page, `Last 7 days, ${span}`);
       }
       await page.evaluate(() => A.bodyWeekClose());
 

@@ -28,7 +28,7 @@ This is what was on main on Dec 25, 2026, read from the page's own code. Since D
 | 10 | Each health tile: heart rate variability, resting heart rate, breathing rate, sleep on time, steps, burn | Nothing | New: one shared reading page |
 | 10 | The four tiles behind Edit: wrist temperature, VO2 max, weight, hours of sleep | Nothing | The same reading page. Hours of sleep opens the Sleep page |
 | 11 | Edit | Opens the sheet that chooses and orders the tiles | Stays |
-| 12 | This week | Opens the week, month and 6 months | Stays |
+| 12 | Last 7 days | Opens the week, month and 6 months | Stays |
 | 13 | How ATP is worked out | Opens ATP, the same page as 4 | Stays |
 | | The notice for a wrist temperature or breathing rate far above usual | Nothing | New: that reading's page |
 | | The tabs and the plus | Change the screen, open the add sheet | Stay |
@@ -39,7 +39,7 @@ Seven things open something today and six do not. After this design every one of
 
 ![The arrow, the pressed look, rows, the three drawings and the back button](today-pages/02-tap-and-back.png)
 
-- **One rule: a small arrow means it opens a page.** A tile has it in its top right corner. A row has it at its right end, as "This week" has today. Each of the three drawings has it beside its name.
+- **One rule: a small arrow means it opens a page.** A tile has it in its top right corner. A row has it at its right end, as "Last 7 days" has today. Each of the three drawings has it beside its name.
 - The whole tile, row or column is the button, never the arrow alone. Each is 44 points or more.
 - While a finger is on it, a tile or card sinks into its shadow. In Dark it lightens.
 - A tile with two dashes still has its arrow. Its page says why there is no reading.
@@ -49,7 +49,7 @@ Seven things open something today and six do not. After this design every one of
 
 ### Task 1, as built
 
-Each new card has its arrow and opens a page that so far holds the day, its name and its number. ATP and "This week" also return to the same place on Today. On made-up data:
+Each new card has its arrow and opens a page that so far holds the day, its name and its number. ATP and "Last 7 days" also return to the same place on Today. On made-up data:
 
 ![Today as drawn and as built](today-pages/built/today-arrows.png)
 

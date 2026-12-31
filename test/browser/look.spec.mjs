@@ -290,7 +290,7 @@ test('Today, Ready opened and their states can be read and fit', async ({ contex
     for (const [span, reply] of [['week', bodyWeek], ['month', bodyMonth], ['half', bodyHalf], ['week', k => bodyWeek(k, { habits: none })]]) {
       await page.evaluate(s => A.bodySpan({ s }), span);
       await answerWeek(reply('2030-01-15'));
-      await check(page, `This week, ${span}, ${width} wide`);
+      await check(page, `Last 7 days, ${span}, ${width} wide`);
     }
     await page.evaluate(() => A.bodyWeekClose());
     await page.evaluate(() => A.bodyEdit());

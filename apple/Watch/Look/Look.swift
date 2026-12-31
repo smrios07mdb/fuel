@@ -31,6 +31,7 @@ extension Color {
     static let violet = Color(hex: 0x5B2EFF)
     static let aqua = Color(hex: 0x3DDBCB)
     static let pink = Color(hex: 0xFF9BDD)
+    static let pinkTint = Color(hex: 0xFFE4F5)
     static let sun = Color(hex: 0xFFC736)
     /// The Rest band of Ready.
     static let coral = Color(hex: 0xFF6B5E)

@@ -1,10 +1,12 @@
 # Watch look
 
-The set screen's buttons, the rest screen, the exercise list, More, changing a set, ending a workout, Today's list and Swap now follow `docs/watch-flows.md`. Where the two differ on those screens, that file wins.
+The set screen's buttons, the rest screen, the exercise list, More, changing a set, ending a workout, Train's list and Swap now follow `docs/watch-flows.md`. Where the two differ on those screens, that file wins.
 
 The look of mTOR on the Apple Watch. Sergio approved the five new screens on Dec 23, 2026 at 7:33 AM Eastern: food, meal logged with Undo, log weight, the Look switch with the waiting line, and the watch face. He approved the workout screens earlier (pull request 18). Building tasks copy this file and the pictures in `docs/watch/`. They do not invent a look. Every meal, exercise and number in the pictures is made up.
 
 Screens 4 to 7, the phone-away screens and the other workout screens are the design in `docs/watch-design.md`, unchanged: their pictures are the same files as in `docs/watch-design/`. Screens 1 to 3, 8 and 9 are new and follow the same rules. This file calls the app mTOR. The phone look in `docs/look.md` stays light only.
+
+On Dec 30, 2026 Sergio approved three changes (`docs/design/dec30-one-app`, fixes 5 and 8): the workout page is named Train as on the iPhone, a watch with nothing from the iPhone says "No data yet", and the weight dish is pink. Pictures older than that show the earlier names and a lime dish.
 
 The watch has two looks, Black and Light, with a switch on the Settings screen. Build both until Sergio picks one.
 
@@ -20,8 +22,8 @@ The pictures here were drawn from the app's own views on a Mac, at 211 × 257, w
 | Food, scrolled | ![Food scrolled, black](look-culture/built/watch/food-scrolled-black.png) | ![Food scrolled, light](look-culture/built/watch/food-scrolled-light.png) |
 | Meal logged | ![Meal logged, black](look-culture/built/watch/food-logged-black.png) | ![Meal logged, light](look-culture/built/watch/food-logged-light.png) |
 | Log weight | ![Log weight, black](look-culture/built/watch/weight-black.png) | ![Log weight, light](look-culture/built/watch/weight-light.png) |
-| Today's workout | ![Today, black](look-culture/built/watch/today-black.png) | ![Today, light](look-culture/built/watch/today-light.png) |
-| A workout of 24 sets | ![Today, 24 sets, black](look-culture/built/watch/many-sets-black.png) | ![Today, 24 sets, light](look-culture/built/watch/many-sets-light.png) |
+| Train | ![Train, black](look-culture/built/watch/today-black.png) | ![Train, light](look-culture/built/watch/today-light.png) |
+| A workout of 24 sets | ![Train, 24 sets, black](look-culture/built/watch/many-sets-black.png) | ![Train, 24 sets, light](look-culture/built/watch/many-sets-light.png) |
 | A workout of 24 sets, saved | ![Done, 24 sets, black](look-culture/built/watch/many-sets-done-black.png) | ![Done, 24 sets, light](look-culture/built/watch/many-sets-done-light.png) |
 | One exercise | ![Set, black](look-culture/built/watch/set-black.png) | ![Set, light](look-culture/built/watch/set-light.png) |
 | One exercise, with a note | ![Set with a note, black](look-culture/built/watch/set-note-black.png) | ![Set with a note, light](look-culture/built/watch/set-note-light.png) |
@@ -33,7 +35,7 @@ The pictures here were drawn from the app's own views on a Mac, at 211 × 257, w
 | Rest over (lime in both looks) | ![Rest over](look-culture/built/watch/go.png) | the same |
 | Wrist down (black in both looks) | ![Wrist down](look-culture/built/watch/wrist-down.png) | the same |
 | Finish workout | ![Done, black](look-culture/built/watch/done-black.png) | ![Done, light](look-culture/built/watch/done-light.png) |
-| No program yet | ![No program yet, black](look-culture/built/watch/no-program-black.png) | ![No program yet, light](look-culture/built/watch/no-program-light.png) |
+| No data yet | ![No data yet, black](look-culture/built/watch/no-program-black.png) | ![No data yet, light](look-culture/built/watch/no-program-light.png) |
 | End workout? | ![End workout, black](look-culture/built/watch/end-black.png) | ![End workout, light](look-culture/built/watch/end-light.png) |
 | Don't save | ![Don't save, black](look-culture/built/watch/dont-save-black.png) | ![Don't save, light](look-culture/built/watch/dont-save-light.png) |
 | Workout screen | ![Workout, black](look-culture/built/watch/workout-black.png) | ![Workout, light](look-culture/built/watch/workout-light.png) |
@@ -50,10 +52,10 @@ The pictures here were drawn from the app's own views on a Mac, at 211 × 257, w
 | Cell ring | On Food, a small gauge 50 across, stroke 8: violet for what is left, aqua for eaten kcal, with dots in the screen's colour on it. Nothing is inside it. Beside it: kcal left or over (24), then protein left or over (20; lime on black, ink on Light), each number on one line with its words. So two meals show above the page dots (`docs/design/dec29-calmer`, screen 7). |
 | Meal molecule | 26 across, on each meal row: protein lime at top left, carbs aqua at right, fat sun below. A bigger circle means more grams. |
 | Protein chain | On Meal logged: a bead for each 10 g of the protein target, lime when eaten, violet when not. |
-| Petri dish | The weight box, 124 across: a lime ring in Black, lime fill in Light, with the crown's bar beside it. |
-| Muscle fibre | In place of the set bars, one block a set: lime with ink stripes when done, solid for the set on screen, dashed to do. 10 high, 8 where the set screen is short of room. Today's workout and Done show one for every set of the workout: a block too narrow for more has one stripe in its middle. |
+| Petri dish | The weight box, 124 across: a pink ring in Black, pale pink fill in Light, as on the iPhone, with the crown's bar beside it. |
+| Muscle fibre | In place of the set bars, one block a set: lime with ink stripes when done, solid for the set on screen, dashed to do. 10 high, 8 where the set screen is short of room. Train and Done show one for every set of the workout: a block too narrow for more has one stripe in its middle. |
 | Rest dots | Seven dots round the time, in place of the ring, filled aqua as the rest runs: a circle, or an oval where a next set of two lines or more leaves less height. One line, "Next:" and the set, stands under them. Seven filled dots sit under "Go". |
-| Tor | Asleep beside "No program yet". Tor is on no other screen of the watch app. |
+| Tor | Asleep beside "No data yet". Tor is on no other screen of the watch app. |
 | App icon | The cell of `docs/look-culture/logo/`. |
 
 The lamp round the tick, the signal lines and the switch are not built (`docs/today-health.md`). Nothing moves by itself.
@@ -123,7 +125,8 @@ The bottom edge runs from the foot of the screen to the lowest button. The Light
 | lime | #C6F432 | the next step, done, the focused box |
 | violet | #5B2EFF | what is left, on the cell ring; protein still to eat, on the chain |
 | aqua | #3DDBCB | eaten: the cell ring and the watch face gauge; the rest dots |
-| pink | #FF9BDD | body: heart rate chip, avg bpm, kcal burned, the LAST weight chip |
+| pink | #FF9BDD | body: heart rate chip, avg bpm, kcal burned, the LAST weight chip; in Black, the weight dish's ring and bar |
+| pink tint | #FFE4F5 | in Light, the weight dish |
 | sun | #FFC736 | not synced |
 | ink | #14102B | text on every colour above except violet |
 | ink on colour | #2B2547 | small labels on lime and pink |
@@ -152,6 +155,8 @@ Light look:
 
 The focused box, the one the crown changes: Black gives it a lime border, Light fills it lime. A small bar on its right edge shows the crown is tied to it: lime in Black, ink in Light.
 
+The weight dish is body pink instead, so that Save is the one lime thing on its page. Black gives it a pink ring and a pink bar. Light fills it pink tint and keeps the ink ring and bar.
+
 Border widths: build each screen as its picture shows it. The focused border is 2 pt on the set screens and 3 pt on Log weight. `docs/watch-design.md` writes the set screen's as 4 pt, which is its width in picture pixels. In Light, the workout pictures draw tile and box borders 1 pt and the new pictures 2 pt.
 
 Fibre blocks, one per set, and the circles in the exercise list show where you are:
@@ -174,7 +179,7 @@ Every screen of the watch app follows the reading rules above. The sizes of titl
 
 | Part | Size |
 | --- | --- |
-| Screen title | 23; 24 on Today; 20 on the other workout screens and beside Tor |
+| Screen title | 23; 24 on Train; 20 on the other workout screens and beside Tor |
 | Number in a set box or the weight dish | 40 |
 | Numbers beside the cell ring | 24 and 20; a wide one gets smaller, so that its words stay whole |
 | "Go" | 54 |
@@ -203,9 +208,9 @@ Nothing you tap is under 44 points high, with two exceptions. The exercise list 
 | Lime tick circle (Meal logged) | 34 across; not tapped |
 | Top row | 14 high: label left, heart rate chip in the middle during a workout, time right |
 
-The Today list shows three exercises and "+ 3 more". With the sync chip it shows two and no "more" line.
+The Train list shows three exercises and "+ 3 more". With the sync chip it shows two and no "more" line.
 
-A long name takes a second line rather than smaller text, on every workout screen. Today then shows fewer exercises, as many as fit above the button, and counts the rest in "+ N more". A label in the top row that is a name and does not fit is shown whole right under it: as the first line of what scrolls, or above the tiles on More, on two lines at most.
+A long name takes a second line rather than smaller text, on every workout screen. Train then shows fewer exercises, as many as fit above the button, and counts the rest in "+ N more". A label in the top row that is a name and does not fit is shown whole right under it: as the first line of what scrolls, or above the tiles on More, on two lines at most.
 
 ## Words
 
@@ -216,7 +221,7 @@ Exact text. Numbers and names are examples.
 | Food | FOOD | none; tap a meal row to log it | "KCAL LEFT", "G PROTEIN LEFT", "SAVED", "RECENT"; each row: name, "24 g protein", "310" over "KCAL" |
 | Meal logged | LOGGED | "Undo" | meal name, "310 kcal, 24 g protein", "330 kcal left today" |
 | Log weight | WEIGHT | "Save" | "LB" (or "KG"), chip "LAST", "181.8 lb on Monday" |
-| Today's workout | TODAY | "Start" | day name, "6 exercises, about 55 min", "+ 3 more" |
+| Train | TRAIN | "Start" | day name, "6 exercises, about 55 min", "+ 3 more" |
 | One exercise | SET 2 OF 3 | "Done" with a tick before it | exercise name, "Last 180 × 8", "LB", "REPS"; "Target updates after sync." while the target waits |
 | Rest timer | REST | "+15 s", "Skip rest" | "Next: set 3, 185 × 8" |
 | Finish workout | DONE | "Close" | "TIME", "SETS", "AVG BPM", "KCAL BURNED", "Saved to Apple Health" |
@@ -226,10 +231,10 @@ Exact text. Numbers and names are examples.
 | Note, from a tap on the note under the name | NOTE | "Back to set" | exercise name, the whole note, "Change it on the iPhone." |
 | Superset | SUPERSET A 1/2 | "Done, next" with a tick before it | exercise name, "Then Lateral raise, no rest", "LB", "REPS" |
 | Warm-up | WARM-UP 1/2 | "Done" with a tick before it | exercise name, "Working sets start at 185", "LB", "REPS" |
-| No program yet | mTOR | "Try again" | "No program yet", "Open mTOR on your iPhone once, near the watch. After that the watch works alone." |
+| No data yet | mTOR | "Try again" | "No data yet", "Open mTOR on your iPhone once, near the watch. After that the watch works alone." |
 | Wrist down | REST | none | "1:24", "Next: 185 × 8" |
 | Settings | SETTINGS | "Black", "Light" | title "Look", title "Workout vibration" with the chosen pattern's name under its switch ("One long, three short", "Long, short, long" or "Four even taps"), chip "NOT SYNCED YET", "3 entries wait for your iPhone.", "They send when it is near." With 1 entry: "1 entry waits for your iPhone." |
-| Phone away, today | TODAY | "Start" | chip "NOT SYNCED YET", "2 workouts" |
+| Phone away, today | TRAIN | "Start" | chip "NOT SYNCED YET", "2 workouts" |
 | Phone away, done | DONE | "Close" | chip "NOT SYNCED", "Saved on the watch" |
 | Watch face | none | none | the kcal left number over "KCAL" |
 

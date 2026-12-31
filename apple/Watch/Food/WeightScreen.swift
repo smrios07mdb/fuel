@@ -53,13 +53,13 @@ struct WeightScreen: View {
         }
     }
 
-    /// The number in a petri dish. The dish is the box the crown changes: a lime ring on black, lime fill in Light.
+    /// The number in a petri dish, in body pink as on the iPhone: a pink ring on black, pale pink fill in Light.
     private func dish(tenths: Int, unit: String, start: Int) -> some View {
         let black = look == .black
         return ZStack {
             Circle().fill(black ? Color.black : .white)
-            Circle().strokeBorder(black ? Color.lime : .ink, lineWidth: 3)
-            Circle().inset(by: 7).fill(black ? look.card : .lime)
+            Circle().strokeBorder(black ? Color.pink : .ink, lineWidth: 3)
+            Circle().inset(by: 7).fill(black ? look.card : .pinkTint)
             Circle().inset(by: 7).strokeBorder(look.line, lineWidth: black ? 1 : 2)
             // Two specks in the dish, as in the picture.
             Circle().fill(Color.pink).frame(width: 6, height: 6).offset(x: -34, y: -31)
@@ -79,7 +79,7 @@ struct WeightScreen: View {
         // The bar that says the crown is tied to this dish.
         .overlay(alignment: .trailing) {
             RoundedRectangle(cornerRadius: 2)
-                .fill(black ? Color.lime : .ink)
+                .fill(black ? Color.pink : .ink)
                 .frame(width: 3, height: 22)
                 .offset(x: 9)
         }

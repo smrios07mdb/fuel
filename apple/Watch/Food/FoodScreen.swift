@@ -151,7 +151,7 @@ struct NoPack: View {
             MessageScreen(title: "Update mTOR", text: "Update mTOR on your watch", retry: model.retry)
         } else {
             MessageScreen(
-                title: "No program yet",
+                title: "No data yet",
                 text: "Open mTOR on your iPhone once, near the watch. After that the watch works alone.",
                 tor: true, retry: model.retry)
         }
