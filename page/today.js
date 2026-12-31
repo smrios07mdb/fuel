@@ -520,21 +520,29 @@ function editNumbers(){
   bindRows($('#numlist'));
 }
 function redrawNumbers(){const at=$('#sheet .shb'),top=at&&at.scrollTop;editNumbers();if(top)$('#sheet .shb').scrollTop=top}
-/* after a move without dragging: the focus stays in the row, also when its button is gone or off, and VoiceOver hears the place */
+/* scrolls the sheet just enough to show the whole row */
+function showRow(row){
+  const box=row.closest('.shb');if(!box)return;
+  const r=row.getBoundingClientRect(),b=box.getBoundingClientRect(),over=b.top-r.top,under=r.bottom-Math.min(b.bottom,window.innerHeight);
+  if(over>0)box.scrollTop-=over;else if(under>0)box.scrollTop+=under;
+}
+/* after a move that was saved, without dragging: the focus stays in the row, also when its button is gone or off, the row
+   stays in view, and VoiceOver hears the place */
 function stayOnRow(id,onRow){
   sheetSays(rowPlace(id,bodyRows()));
-  const row=$(`#numlist [data-id="${id}"]`);if(!row||!onRow&&row.contains(document.activeElement))return;
-  const to=onRow?row:row.querySelector('button:not(:disabled)');if(to)focusOn(to);
+  const row=$(`#numlist [data-id="${id}"]`);if(!row)return;
+  const to=onRow?row:row.contains(document.activeElement)?null:row.querySelector('button:not(:disabled)');if(to)focusOn(to);
+  showRow(row);
 }
 function keyRow(ev){
   const row=ev.target,id=row.dataset&&row.dataset.id;if(!id||row.tagName==='BUTTON'||ev.altKey||ev.ctrlKey||ev.metaKey)return;
   const n={ArrowUp:-1,ArrowDown:1}[ev.key],on=bodyRows(),i=on.indexOf(id);
   if(!n&&ev.key!=='Enter'&&ev.key!==' ')return;
   ev.preventDefault();if(drag)return;
-  if(n&&on[i+n]&&i>=0)A.bodyMove({id,n});
-  else if(!n||(i<0?n<0:n>0&&i===on.length-1))A.bodyRow({id}); // the last row goes down over the line, a hidden one up over it
-  else return;
-  stayOnRow(id,true);
+  let saved=false;
+  if(n&&on[i+n]&&i>=0)saved=A.bodyMove({id,n});
+  else if(!n||(i<0?n<0:n>0&&i===on.length-1))saved=A.bodyRow({id}); // the last row goes down over the line, a hidden one up over it
+  if(saved)stayOnRow(id,true);
 }
 /* ---------- dragging a row ---------- */
 /* A finger that rests on a row for HOLD_MS lifts it, and one that moves before that scrolls the sheet. The grip lifts at
@@ -646,16 +654,20 @@ function dropRow(keep){
   if(!d.row.isConnected)return;
   const at=el=>el.getBoundingClientRect().top,top=at(d.row),listTop=at(d.list);
   if(d.slot<=d.line)on.splice(d.slot-1,0,id);
-  if(keep&&d.slot!==d.was)setBodyRows(on);
+  const saved=keep&&d.slot!==d.was&&setBodyRows(on);
   if(d.row.isConnected)redrawNumbers(); // put back, or not saved
+  const list=$('#numlist'),row=list.querySelector(`[data-id="${id}"]`),box=list.closest('.shb');
+  // without the room the old scroll place means nothing: the row comes as near the finger as the list can scroll
+  if(d.roomy){box.scrollTop=0;box.scrollTop=Math.max(0,at(row)-top)}
+  showRow(row);
   // the row goes from the finger to its place, and a list that had room around it goes back to its own
-  const list=$('#numlist'),row=list.querySelector(`[data-id="${id}"]`),far=listTop-at(list),off=top-at(row)-far;
+  const far=listTop-at(list),off=top-at(row)-far;
   const slide=(el,by)=>el.animate([{transform:`translateY(${by}px)`},{transform:'none'}],{duration:180,easing:'ease-out'});
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
     if(far)slide(list,far);
     if(off){row.classList.add('lands');slide(row,off).onfinish=()=>row.classList.remove('lands')}
   }
-  if(keep&&d.slot!==d.was)sheetSays(rowPlace(id,bodyRows()));
+  if(saved)sheetSays(rowPlace(id,bodyRows()));
 }
 /* ---------- the morning note ---------- */
 /* How rested, drinks, ill: asked on Today before the scores show (docs/design/dec29-sleep-causes, section 3). It is asked
@@ -976,8 +988,8 @@ Object.assign(A,{
   noteSkip(){noteStore(bodyKey());window.scrollTo(0,0);render()},
 /* ---------- the chosen readings ---------- */
 /* which readings Today can show and shows, and in what order. The choice is stored on the phone */
-  bodyRow(d){const on=bodyRows();setBodyRows(on.includes(d.id)?on.filter(x=>x!==d.id):[...on,d.id]);stayOnRow(d.id)},
-  bodyMove(d){const on=bodyRows(),i=on.indexOf(d.id),j=i+ +d.n;if(i<0||j<0||j>=on.length)return;[on[i],on[j]]=[on[j],on[i]];setBodyRows(on);stayOnRow(d.id)},
+  bodyRow(d){const on=bodyRows(),saved=setBodyRows(on.includes(d.id)?on.filter(x=>x!==d.id):[...on,d.id]);if(saved)stayOnRow(d.id);return saved},
+  bodyMove(d){const on=bodyRows(),i=on.indexOf(d.id),j=i+ +d.n;if(i<0||j<0||j>=on.length)return;[on[i],on[j]]=[on[j],on[i]];const saved=setBodyRows(on);if(saved)stayOnRow(d.id);return saved},
 });
 const BODY_ROWS='fuel.body.rows';
 /* the readings a cell can show: name, icon, unit */
@@ -989,8 +1001,8 @@ function bodyRows(){
   try{const list=JSON.parse(localStorage.getItem(BODY_ROWS));if(Array.isArray(list))return [...new Set(list)].filter(id=>Object.hasOwn(NUMS,id))}catch(e){}
   return [...NUMS_FIRST];
 }
-function setBodyRows(list){
-  try{localStorage.setItem(BODY_ROWS,JSON.stringify(list))}catch(e){return toast('That could not be saved. Try again.')}
+function setBodyRows(list){ // says whether it was saved. If not, the notice says so and nothing is drawn again
+  try{localStorage.setItem(BODY_ROWS,JSON.stringify(list))}catch(e){toast('That could not be saved. Try again.');return false}
   queuePack(); // the watch's list follows. This choice is not in the saved data, so no save sends it
-  render();redrawNumbers();
+  render();redrawNumbers();return true;
 }

@@ -31,6 +31,12 @@ const finger = (page, type, at) => page.evaluate(([type, { x, y }]) => {
   window.under.dispatchEvent(ev);
   return ev.defaultPrevented;
 }, [type, at]);
+// How far the row sticks out of what the sheet shows, once it is at rest. 0: all of it is seen.
+const cutOff = (page, id) => page.evaluate(async id => {
+  await Promise.all(document.getAnimations().map(a => a.finished.catch(() => {})));
+  const r = document.querySelector(`#numlist [data-id="${id}"].numrow`).getBoundingClientRect(), b = document.querySelector('#sheet .shb').getBoundingClientRect();
+  return Math.round(Math.max(0, b.top - r.top, r.bottom - Math.min(b.bottom, innerHeight)));
+}, id);
 const lifted = page => page.locator('#numlist .lifted');
 
 test('a held row lifts, the others make room, and the drop is saved at once', async ({ context }) => {
@@ -172,4 +178,50 @@ test('a keyboard and the buttons for VoiceOver move, hide and show a row, and st
   await press('Hide Weight');
   expect(await focused()).toBe('Show Weight');
   expect(await saved(page)).toEqual(['hrv', 'resting', 'breathing', 'onTime', 'burn']);
+});
+
+test('a reading held on Today and dropped in any place is in view in the sheet, also with no move', async ({ context }) => {
+  const page = await open(context, false), box = page.locator('#sheet .shb');
+  const hold = async (id, by) => {
+    const at = page.locator(`#app .hread[data-id="${id}"]`);
+    await at.evaluate(el => el.scrollIntoView({ block: 'center' })); // not under the tab bar
+    const from = await middle(at), to = { ...from, y: from.y + by };
+    await finger(page, 'touchstart', from);
+    await expect(lifted(page)).toHaveCount(1);
+    if (by) await finger(page, 'touchmove', to);
+    await finger(page, 'touchend', to);
+    expect(await cutOff(page, id), `${id} moved by ${by}`).toBe(0);
+  };
+  const close = async () => { await page.evaluate(() => closeSheet()); await page.waitForTimeout(450); };
+  await hold('hrv', 0);
+  expect(await box.evaluate(el => el.scrollHeight - el.clientHeight), 'the list is longer than the sheet').toBeGreaterThan(40);
+  await close();
+  await hold('steps', -400);
+  expect((await saved(page))[0]).toBe('steps');
+  await close();
+  await hold('steps', 60);
+  expect((await saved(page))[1]).toBe('steps');
+});
+
+test('a row moved with the keyboard stays in view, and a failed save is what VoiceOver hears', async ({ context }) => {
+  const page = await open(context), said = page.locator('#shsaid');
+  await page.locator('#sheet .shb').evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await row(page, 'burn').focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowUp');
+  expect((await saved(page))[0]).toBe('burn');
+  expect(await cutOff(page, 'burn')).toBe(0);
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown');
+  await expect(said).toHaveText('Burn from your watch, hidden');
+  expect(await cutOff(page, 'burn')).toBe(0);
+
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('full'); }; });
+  await page.keyboard.press('Enter');
+  await expect(said).toHaveText('That could not be saved. Try again.');
+  await page.evaluate(() => sheetSays(''));
+  const from = await middle(row(page, 'steps').locator('.grip'));
+  await finger(page, 'touchstart', from);
+  await finger(page, 'touchmove', { ...from, y: from.y - 120 });
+  await finger(page, 'touchend', { ...from, y: from.y - 120 });
+  await expect(said).toHaveText('That could not be saved. Try again.');
+  expect((await groups(page))[0]).toEqual(['hrv', 'resting', 'breathing', 'onTime', 'steps']);
 });
