@@ -89,6 +89,77 @@ private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: 
         }
     }
 
+    /// `docs/watch-sync.md`, "The two colours in the pack": the Body screen and the round Load face part draw Load in
+    /// the colour of the newest pack. The watch has no card, so the card's choice changes nothing there.
+    @Test func theWatchDrawsLoadInTheColourOfTheNewestPack() throws {
+        try withFolder { folder in
+            let watch = try WatchStore(folder: folder, now: noon)
+            /// What the round face part reads, and what the Body screen makes from the same pack.
+            func drawn() -> [LoadColour] {
+                let part = BodyFace.timeline(folder: folder, now: noon, timeZone: utc)
+                let screen = BodyFace(watch.pack?.body, at: noon, timeZone: utc).coloured(by: watch.pack)
+                return part.map(\.loadColour) + [screen.loadColour]
+            }
+            func send(_ colours: String?) throws {
+                var object = try #require(
+                    JSONSerialization.jsonObject(with: Wire.adding(scores(), to: fixture())) as? [String: Any])
+                object["colours"] = try colours.map { try JSONSerialization.jsonObject(with: Data($0.utf8)) }
+                try watch.receive(.pack(JSONSerialization.data(withJSONObject: object)), now: noon)
+            }
+            // No pack yet.
+            #expect(drawn() == [.grape, .grape, .grape] && BodyFace(nil, at: noon).coloured(by: nil).loadColour == .grape)
+            // Each of the five, with any card. Now and when the day ends have the same colour.
+            for (choice, card) in zip(LoadColour.allCases, ["night", "soft", "sunshine", "violet", "night"]) {
+                try send(#"{"load":"\#(choice.rawValue)","card":"\#(card)"}"#)
+                #expect(drawn() == [choice, choice, choice])
+                // The pack is kept, so the colour is too after the watch restarts.
+                #expect(try WatchStore(folder: folder, now: noon).pack?.loadColour == choice)
+            }
+            // The later pick wins.
+            try send(#"{"load":"sunny","card":"night"}"#)
+            try send(#"{"load":"jade","card":"night"}"#)
+            #expect(drawn() == [.jade, .jade, .jade])
+            // A word this version does not know, something that is no word, no Load in it, and a pack of an older
+            // iPhone app, which has no choices: each is the colour a new install has, and the pack still reads.
+            for colours in [#"{"load":"mint","card":"night"}"#, #"{"card":"violet"}"#, "{}", nil] {
+                try send(#"{"load":"jade"}"#)
+                try send(colours)
+                #expect(drawn() == [.grape, .grape, .grape], "\(colours ?? "none")")
+                #expect(watch.pack?.body == scores() && !watch.needsUpdate)
+            }
+        }
+    }
+
+    /// Red is over the aim and lilac is no aim, in each of the five colours, in both looks of the watch. In one
+    /// colour, as on a tinted face, no choice shows.
+    @Test func overTheAimStaysRedOnTheWatchWhateverTheColour() throws {
+        func face(_ load: Double, aim: Bool = true) -> BodyFace {
+            var body = scores()
+            body.load = .init(day: today, value: load)
+            if !aim { body.ready = .init(day: today, value: 72, band: "Go") }
+            return BodyFace(body, at: noon, timeZone: utc)
+        }
+        var pack = try JSONDecoder().decode(Pack.self, from: fixture())
+        for choice in LoadColour.allCases {
+            pack.colours = .init(load: choice.rawValue, card: "violet")
+            for ground in [CellGround.black, .light] {
+                func paint(_ face: BodyFace) -> CellPaint {
+                    let face = face.coloured(by: pack)
+                    return LoadCell(face).paint(face.loadColour, on: ground)
+                }
+                #expect(paint(face(12.6)).body == choice.colour)
+                // Under the aim: the colour from the foot, and its pale tint above.
+                #expect(paint(face(4.2)).body == choice.colour && paint(face(4.2)).pale == choice.pale)
+                #expect(paint(face(17.3)).body == CellLook.red)
+                #expect(paint(face(6.3, aim: false)).body == CellLook.lilac)
+                // The light edge is for the Violet card only, which the watch does not have.
+                #expect(paint(face(12.6)).edge == nil)
+            }
+            let tinted = face(12.6).coloured(by: pack)
+            #expect(LoadCell(tinted).paint(tinted.loadColour, on: .tint) == LoadCell(tinted).paint(.first, on: .tint))
+        }
+    }
+
     private func rows(_ change: (inout [BodyScores.Row]) -> Void = { _ in }) -> [BodyScores.Row] {
         var rows = (0...30).map { day in
             var row = BodyScores.Row(k: Day.name(noon + Double(day - 30) * 86_400, timeZone: utc))

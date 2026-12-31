@@ -90,7 +90,7 @@ test('every card on Today opens its page, and the way back returns to the same p
     places.push(at);
     await expect(title(page), what).toHaveText(name);
     await expect(page.locator('.pagetop .micro'), what).toHaveText(DATE);
-    // the Load page has its number in the heart (load-page.spec.mjs)
+    // the Load page has its number in the Load cell (load-page.spec.mjs)
     if (heart) await expect(page.locator('.loadhero svg'), what).toHaveAccessibleName(heart);
     else await shows(page, name, number, what);
     await expect(todayTab(page), what).toHaveClass('on');

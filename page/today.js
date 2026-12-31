@@ -166,7 +166,6 @@ function workoutBadge(icon,ground){
   const[own,under,tor,over]=WORKOUT_ICONS[icon]||WORKOUT_ICONS.general;
   return `<span class="bi wk-${ground||own}" data-workout="${WORKOUT_ICONS[icon]?icon:'general'}" aria-hidden="true"><svg viewBox="0 0 32 32">${under}${tor}${over}</svg></span>`;
 }
-const BAND={'Go':'lime','Ease off':'sun','Rest':'coral'};
 const one=n=>(+n).toFixed(1);
 const commas=(n,places=0)=>(+n).toLocaleString('en-US',{minimumFractionDigits:places,maximumFractionDigits:places});
 const hmm=min=>Math.floor(min/60)+':'+z2(min%60);
@@ -196,75 +195,25 @@ function warningsHTML(b,now,opens){ // readings far above usual, which Ready lea
   return list.length?`<div class="status bodywarn">${list.join('')}</div>`:'';
 }
 const needsNights=b=>`${SCORE} needs ${b.nightsNeeded} nights. ${b.nights} ${b.nights===1?'is':'are'} in.`;
-/* Sleep and Load are drawings in a box of 56, as Tor is. Sleep is a mitochondrion, `bean` in
-   docs/cell-looks/source/gen.py: an oval bent into a bean, with nine folds from the top and the foot in turn, short
-   behind the number so that it reads */
-const BEAN=(()=>{
-  const A=26.5,B=17.5,N=2.7,WALL=3.1,lift=x=>4.6*((x/A)**2-.4),at=n=>n.toFixed(2);
-  const outline=inset=>'M'+Array.from({length:96},(_,i)=>{
-    const t=2*Math.PI*i/96,c=Math.cos(t),s=Math.sin(t);
-    const x=Math.sign(c)*(A-inset)*Math.abs(c)**(2/N),y=Math.sign(s)*(B-inset)*Math.abs(s)**(2/N);
-    return at(28+x)+' '+at(28+y+lift(x));
-  }).join('L')+'Z';
-  const folds=Array.from({length:9},(_,i)=>{
-    const x=5*i-20,w=(B-WALL)*Math.max(0,1-Math.abs(x/(A-WALL))**N)**(1/N),long=2*w*(Math.abs(x)>12?.64:.2),y=28+lift(x);
-    return `M${at(28+x)} ${at(i%2?y+w+1:y-w-1)}V${at(i%2?y+w-long:y-w+long)}`;
-  }).join('');
-  return {left:28-A,wide:2*A,outer:outline(0),inner:outline(WALL),folds};
-})();
+/* Sleep and Load are drawings in a box of 56, as Tor is */
 let clips=0; // each drawing names its own clip paths
+const HERO_LINE=2.5; // the line of a cell at the top of its page, where it is larger than on Today
 const bit=(kind,shapes,label)=>`<svg class="bit ${kind}" viewBox="0 0 56 56" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}>${shapes}</svg>`;
-// the number in a drawing, with an ink line round it, as it lies on the drawing
-const bitNumber=(said,x,y,size=19)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" stroke-width="4.600" stroke-linejoin="round" paint-order="stroke" style="fill:var(--white);stroke:var(--ink);font-family:var(--display);font-weight:800;letter-spacing:-.02em">${said}</text>`;
-/* v: 0 to 100, or null for no score. The pink part is the score: from the left end to v parts of the bean's width */
-function beanShapes(v){
-  const k='bit'+ ++clips,part=`<rect x="${BEAN.left}" y="0" width="${(BEAN.wide*Math.min(v||0,100)/100).toFixed(2)}" height="56"`;
-  const folds=(colour,width,more='')=>`<path d="${BEAN.folds}" fill="none" style="stroke:var(--${colour})" stroke-width="${width}" stroke-linecap="round"${more}/>`;
-  return `<defs><clipPath id="${k}o"><path d="${BEAN.outer}"/></clipPath><clipPath id="${k}i"><path d="${BEAN.inner}"/></clipPath><clipPath id="${k}p">${part}/></clipPath></defs><g transform="rotate(-10 28 28)">`
-    +`<g clip-path="url(#${k}o)"><rect width="56" height="56" style="fill:var(--violet-deep)"/>${part} class="lit" style="fill:var(--pink)"/></g>`
-    +`<path d="${BEAN.inner}" style="fill:var(--ink);stroke:var(--ink)" fill-opacity=".2" stroke-width="1.100"/>`
-    +`<g clip-path="url(#${k}i)">${folds('ink',5.4)}${folds('violet-deep',3.2)}<g clip-path="url(#${k}p)">${folds('pink',3.2)}${folds('white',3.2,' stroke-opacity=".55"')}</g></g>`
-    +`<path class="edge" d="${BEAN.outer}" fill="none" style="stroke:var(--ink)" stroke-width="1.500" stroke-linejoin="round"/></g>${bitNumber(v==null?'--':v,28,34.8)}`;
-}
-/* Load is a heart, `heart` in docs/cell-looks/source/heart.py, on its violet ground. Pink rises from the foot, 0, to
-   the top of the body, 21: the two vessels never fill. What is over the aim is coral, and two lime marks on the wall
-   are the aim. The heart is tilted, but the edges of the pink, the coral and the marks are level */
-const HEART_BODY='M27 53C12 45 2.500 33 4.500 22C6 13.500 14 9.500 21 12.500C24 13.500 26 15 28 17.500C31 12.500 38 10.500 44 12.500C52 15.500 53.500 25.500 49.500 33.500C45.500 42.500 36 50 27 53Z';
-const HEART_VESSELS=['M17.500 14.500L15.500 4.500Q15.200 2 17.700 1.700L22 1.200Q24.500 1 24.800 3.500L26 16Z',
-  'M30 16.500L32.500 5Q33 2.600 35.400 3.100L39 3.900Q41.400 4.500 40.800 6.900L38.500 14.500Z'];
-const HEART_CREASE='M36 14.500C40 15 44.500 18 45.500 23';
-/* load: the number as it shows, or null. aim: [from, to] or null. With no score there are no marks and no red */
-function heartShapes(load,aim){
-  const k='bit'+ ++clips,at=n=>n.toFixed(2),yOf=v=>53-42*Math.min(v,LOAD_TOP)/LOAD_TOP,tilt='transform="rotate(8 28 28)"';
-  const marks=load==null?null:aim;
-  const level=(y,high,more='')=>`<rect${more} x="-10" y="${at(y)}" width="76" height="${at(high)}"`;
-  const fill=(cls,colour,y,high)=>level(y,high,cls&&` class="${cls}"`)+` style="fill:var(--${colour})"/>`;
-  const line=(d,colour,width,more='')=>`<path d="${d}" ${tilt} fill="none" style="stroke:var(--${colour})" stroke-width="${width}" stroke-linejoin="round"${more}/>`;
-  let h=[...HEART_VESSELS,HEART_BODY].map((d,i)=>`<defs><clipPath id="${k}-${i}"><path d="${d}" ${tilt}/></clipPath></defs><g clip-path="url(#${k}-${i})">`
-    +fill('','violet-deep',-10,76)+(load?fill('lit','pink',yOf(load),80):'')
-    +(load&&marks&&load>marks[1]?fill('over','coral',yOf(load),yOf(marks[1])-yOf(load)):'')
-    +'</g>'+line(d,'ink',1.5,' class="edge"')).join('')+line(HEART_CREASE,'ink',1.3,' stroke-linecap="round"');
-  if(marks){
-    const[from,to]=marks;
-    h+=`<defs><clipPath id="${k}-aim">${level(yOf(to),yOf(from)-yOf(to))}/></clipPath></defs><g clip-path="url(#${k}-aim)">`
-      +line(HEART_BODY,'ink',5.6)+line(HEART_BODY,'lime',3,' class="aim"')+'</g>';
-  }
-  const said=load==null?'--':one(load);
-  return h+bitNumber(said,27.5,36,said.length>3?18:19);
-}
-/* The three cells of Today's scores card (docs/three-cells.md): Sleep is a bean asleep in its nightcap, ATP is Tor with
-   his arms, and Load a cell like Tor with a barbell across its chest. Each is one flat colour inside its line, and the
+/* The three cells (docs/three-cells.md): Sleep is a bean asleep in its nightcap, ATP is Tor with his arms, and Load a
+   cell like Tor with a barbell across its chest. Today's scores card draws them, and so does the page behind each. Each is one flat colour inside its line, and the
    colour follows the number. Every shape and value is the one of docs/three-cells/source/barbell.py, in a box of 56.
    The card and Load's colour are two choices (docs/three-cells.md, "The two choices"). This is the one place that says
    which pair is drawn: the one chosen in Settings, which a new install has on Night blue and Grape */
 const cellPick={get card(){return colourPick('cardColour',S.settings.cardColour)},get load(){return colourPick('loadColour',S.settings.loadColour)}};
 // line: of a cell, of Tor's arms and of a bar. dark: no score is the dim body. near: the cells with a light edge round them
 const CELL_CARDS={night:{line:'light-line',dark:true},soft:{line:'ink'},sunshine:{line:'ink'},violet:{line:'ink',near:['sleep-blue','load-grape','lilac']}};
+const cardAttr=()=>`data-card="${CELL_CARDS[cellPick.card]?cellPick.card:'night'}"`; // of a card that stands on the chosen ground
 const CELL_LOADS={grape:'load-grape',jade:'load-jade',spring:'load-spring-green',sunny:'load-sunny',turquoise:'load-turquoise'};
 const SLEEP_STEPS={good:67,medium:34,sparks:75}; // `sleep.steps` in scores.json
 const sleepRange=v=>v>=SLEEP_STEPS.good?(v>=SLEEP_STEPS.sparks?'sparks':'good'):v>=SLEEP_STEPS.medium?'medium':'bad';
 const SLEEP_LOOK={sparks:['sleep-blue','shut'],good:['sleep-blue','shut'],medium:['orange','half'],bad:['red','awake']}; // the colour and the eyes
-const TOR_LOOK={'Go':['lime','go'],'Ease off':['orange','ease'],'Rest':['red','rest']}; // Tor's colour on the card, and his pose
+const TOR_LOOK={'Go':['lime','go'],'Ease off':['orange','ease'],'Rest':['red','rest']}; // Tor's colour, and his pose
+const torColour=band=>(TOR_LOOK[band]||TOR_LOOK.Go)[0];
 const CELL_FOOT=54,CELL_EYES=[21.5,34.5],CELL_EYE_Y=14.5;
 const CELL_NS='vector-effect="non-scaling-stroke"',at2=n=>n.toFixed(2),cut=n=>+n.toFixed(3);
 // Sleep's bean: an oval bent and turned, moved to stand from 2 to 54 as Tor does (`BEAN` in set.py beside barbell.py)
@@ -343,17 +292,18 @@ function loadShapes(load,aim,{card=cellPick.card,colour=cellPick.load,line=2}={}
     +cellEyes(where?{under:'open',inside:'happy',over:'strain'}[where]:load==null?'shut':'open',p)+bar+plates+hands+drop+cellNumber(load==null?'--':one(load),p,19);
 }
 const NONE='––'; // two dashes: no number
-/* Tor for a day. The eyes say what the colour says, and are happy once that day's Load is inside its aim, never on Rest.
-   card: on Today's scores card, the chosen one. There he is lime, orange or red, and has his arms all day, in the pose
-   of his colour. Elsewhere he keeps the look's colours, and flexes once Load is inside its aim */
+/* Tor for a day, on a card: Today's, or the one at the top of ATP opened. He is lime, orange or red, and has his arms
+   all day, in the pose of his colour. The eyes say what the colour says, and are happy once that day's Load is inside
+   its aim, never on Rest. In a chart he is 26 wide, too small for arms: there he has his colour and his eyes */
 const TOR_EYES={'Go':'open','Ease off':'half','Rest':'shut'};
 const flexes=b=>b.ready!=null&&b.band!=='Rest'&&b.load!=null&&b.loadTo!=null&&+one(b.load)>=b.loadFrom&&+one(b.load)<=b.loadTo; // the Load as it shows
-function scoreTor(b,label,line,card){
-  const none=b.ready==null,happy=flexes(b),eyes=none?'shut':happy?'happy':TOR_EYES[b.band]||'open',on=card&&(CELL_CARDS[card]||CELL_CARDS.night);
-  const[fill,pose]=on?TOR_LOOK[b.band]||TOR_LOOK.Go:[BAND[b.band]||'lime','go'],arms=none?null:on||happy?pose:null,dim=none&&on&&on.dark; // no score on a dark card is the dim body
+function scoreTor(b,label,line,card=cellPick.card){
+  const none=b.ready==null,eyes=none?'shut':flexes(b)?'happy':TOR_EYES[b.band]||'open',on=CELL_CARDS[card]||CELL_CARDS.night;
+  const[fill,pose]=TOR_LOOK[b.band]||TOR_LOOK.Go,arms=none?null:pose,dim=none&&on.dark; // no score on a dark card is the dim body
   return `<svg class="tor atp" data-eyes="${eyes}"${arms?` data-arms="${arms}"`:''} viewBox="0 0 56 56" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}>${
-    torShapes(none?null:r0(b.ready),none?(dim?'cell-dim':'white'):fill,eyes,{arms,line,edge:dim?'cell-dim-line':on&&!none?on.line:'ink',ink:dim?'cell-dim-ink':'ink'})}</svg>`;
+    torShapes(none?null:r0(b.ready),none?(dim?'cell-dim':'white'):fill,eyes,{arms,line,edge:dim?'cell-dim-line':none?'ink':on.line,ink:dim?'cell-dim-ink':'ink'})}</svg>`;
 }
+const chartTor=(band,x,y)=>`<g class="tor atp" data-band="${torColour(band)}" transform="translate(${x} ${y}) scale(${(26/56).toFixed(4)})">${torShapes('',torColour(band),TOR_EYES[band]||'open',{line:1.8})}</g>`;
 // The aim, in words. None under 7 days of Load
 const aimSaid=b=>b.loadTo==null?'':`aim ${b.loadFrom>0?b.loadFrom+' to':'under'} ${b.loadTo}`;
 /* what stands under a drawing: a bar and its words, which VoiceOver has from the button. Sleep is the hours asleep of
@@ -453,7 +403,7 @@ function cellCard(b,k,workout){ // {html, starts}: starts says the button opens 
     :m.button==='health'?'<button class="btn pri full" data-a="bodyHealth">Connect Apple Health</button>'
     :m.button==='retry'?'<button class="btn pri full" data-a="bodyAsk">Try again</button>':'';
   const under=(m.line&&`<h2 class="msg">${esc(m.line)}</h2>`)+(m.sub&&`<p class="csub">${esc(m.sub)}</p>`)+button;
-  return {html:`<div class="cell" data-card="${CELL_CARDS[cellPick.card]?cellPick.card:'night'}">${cellDials(b)}${under&&`<div class="cright">${under}</div>`}</div>`,starts:m.button==='workout'};
+  return {html:`<div class="cell" ${cardAttr()}>${cellDials(b)}${under&&`<div class="cright">${under}</div>`}</div>`,starts:m.button==='workout'};
 }
 /* the program day whose sets were ticked on day k, those of this workout first */
 function trainedDay(k,w){
@@ -702,7 +652,7 @@ function atpWeek(marks){
   const runs=marks.reduce((all,m,i)=>{if(m.ready==null)all.push([]);else all[all.length-1].push(i);return all},[[]]);
   const line=runs.filter(run=>run.length>1).map(run=>`<polyline points="${run.map(i=>p(x(i))+','+p(y(marks[i].ready))).join(' ')}"/>`).join('');
   const days=marks.map((m,i)=>(m.ready==null?text(x(i),66,NONE)
-      :`<g class="tor atp" data-band="${BAND[m.band]||''}" transform="translate(${p(x(i)-13)} ${p(y(m.ready)-13)}) scale(${(26/56).toFixed(4)})">${torShapes('',BAND[m.band]||'lime',TOR_EYES[m.band]||'open',{line:1.8})}</g>`
+      :chartTor(m.band,p(x(i)-13),p(y(m.ready)-13))
         +text(x(i),y(m.ready)-18,r0(m.ready),'n'))+text(x(i),H-6,wd(m.k)[0]+' '+parseD(m.k).getDate(),i===marks.length-1?'b':'')).join('');
   const said=marks.map(m=>`${wd(m.k)}, ${shortDate(m.k)}: ${m.ready==null?`no ${SCORE}`:`${SCORE} ${r0(m.ready)}, ${esc(String(m.band||'').toLowerCase())}`}`).join('. ');
   return `<div class="chart atpweek"><svg role="img" aria-label="${said}" viewBox="0 0 ${W} ${H}">${line}${days}</svg></div>`;
@@ -734,7 +684,7 @@ function vReady(k,b,now){
     :b.ready==null?noReady(b,now)
     :d==null?`No usual ${SCORE} yet.`:d?`${Math.abs(d)} ${d>0?'above':'below'} your usual of ${b.readyUsual}.`:`The same as your usual of ${b.readyUsual}.`;
   const trend=b.ready!=null&&TREND[b.trend];
-  const hero=`<div class="heroblock readyhero">${scoreTor(b,b.ready==null?'':`${SCORE} ${r0(b.ready)} percent`,2.5)}<div>${b.ready==null?'':`<div class="micro">${now?'This':'That'} morning</div>`}${b.band?`<span class="sr">${esc(cap(b.band.toLowerCase()))}</span>`:b.learning?'<b>Learning your usual</b>':''}<p>${said}</p>${trend?`<p>Heart rate variability over 7 nights: ${trend}.</p>`:''}</div></div>`;
+  const hero=`<div class="cell readyhero" ${cardAttr()}>${scoreTor(b,b.ready==null?'':`${SCORE} ${r0(b.ready)} percent`,HERO_LINE)}<div>${b.ready==null?'':`<div class="micro">${now?'This':'That'} morning</div>`}${b.band?`<span class="sr">${esc(cap(b.band.toLowerCase()))}</span>`:b.learning?'<b>Learning your usual</b>':''}<p>${said}</p>${trend?`<p>Heart rate variability over 7 nights: ${trend}.</p>`:''}</div></div>`;
   const usual=b.parts.some(p=>p.usual!=null),points=b.parts.some(p=>p.points!=null);
   // with no score, and not because it is still learning, there is nothing the readings made
   const why=b.parts.length&&(b.ready!=null||b.learning)?`<div class="card bcard whycard"><div class="micro">${b.ready==null?'What made it':`What made ${now?'this':'that'} morning’s ${r0(b.ready)}`}</div><div class="legend" aria-hidden="true"><span>${tri(false)} ${now?'last night':'that night'}</span>${usual?`<span>${tri(true)} your usual</span><span><i></i>normal range</span>`:''}</div>${
@@ -786,8 +736,8 @@ function weekChart(r){
   const line=runs.filter(run=>run.length>1).map(run=>`<polyline class="trend" points="${run.map(i=>p(x(i))+','+p(y(ms[i].ready))).join(' ')}"/>`).join('');
   const bars=load.map(i=>`<rect x="${p(x(i)-half)}" y="${p(top(ms[i].load))}" width="${p(half*2)}" height="${p(ms[i].load/LOAD_TOP*LH)}" style="stroke-width:${edge}"/>`).join('');
   // a week has room for a Tor, 26 wide, on each day. A month or 6 months has 10 to 12 px a mark: dots
-  const dots=ready.map(i=>wide?`<g class="tor atp" data-band="${BAND[ms[i].band]||''}" transform="translate(${p(x(i)-13)} ${p(y(ms[i].ready)-13)}) scale(${(26/56).toFixed(4)})">${torShapes('',BAND[ms[i].band]||'lime',TOR_EYES[ms[i].band]||'open',{line:1.8})}</g>`
-    :`<circle class="dot ${BAND[ms[i].band]||''}" cx="${p(x(i))}" cy="${p(y(ms[i].ready))}" r="4" stroke-width="${edge}"/>`).join('');
+  const dots=ready.map(i=>wide?chartTor(ms[i].band,p(x(i)-13),p(y(ms[i].ready)-13))
+    :`<circle class="dot ${torColour(ms[i].band)}" cx="${p(x(i))}" cy="${p(y(ms[i].ready))}" r="4" stroke-width="${edge}"/>`).join('');
   const wd=k=>parseD(k).toLocaleDateString('en-US',{weekday:'short'}),axis=ms.map((m,i)=>{
     if(wide)return text(x(i),B+18*chartGrow(),wd(m.k)[0]+' '+parseD(m.k).getDate(),i===last?'b':'')+(m.lift?text(x(i),B+38*chartGrow()-2,'Lift'):'');
     const lift=m.lift?`<rect class="lifted" x="${p(x(i)-2.5)}" y="${B+4}" width="5" height="5" style="stroke:none"/>`:'';
@@ -834,7 +784,7 @@ function vBodyWeek(){
   const key=(cls,t)=>`<span><i class="${cls}"></i>${t}</span>`;
   const any=r.marks.some(m=>m.ready!=null||m.load!=null),lift=span==='month'&&r.marks.some(m=>m.lift);
   return head+`<div class="card bcard">${fig(4)}<div class="micro">Load and ${SCORE}</div><h2>${esc(r.title)}</h2>${any?weekChart(r)
-    +`<div class="legend">${key('sq','Load')}${key('round lime','go')}${key('round sun','ease off')}${key('round coral','rest')}${lift?key('lifted','lift'):''}</div>`
+    +`<div class="legend">${key('sq','Load')}${key('round lime','go')}${key('round orange','ease off')}${key('round red','rest')}${lift?key('lifted','lift'):''}</div>`
     +(span==='week'?'':`<p class="note">${span==='month'?'One mark a day.':'One mark for each 7 days, their mean.'} Touch the chart for values.</p>`):''}</div>`+habitCards(r.habits);
 }
 

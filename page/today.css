@@ -2,17 +2,20 @@
 /* Today (docs/today-health.md) and, one tap from it, Ready opened and the week view (docs/body.md) */
 .readytop svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .readytop{display:flex;align-items:center;gap:12px;margin-bottom:16px}
-.heroblock.readyhero{padding:16px}
 .heroblock .micro{color:var(--white)}
-.readyhero{display:flex;align-items:center;gap:18px}
+/* ATP opened starts on the chosen card, with Tor as on Today, larger. His arms reach 15 out of his box on each side */
+.readyhero{display:flex;align-items:center;gap:18px;margin-bottom:16px}
+.readyhero>div{position:relative;min-width:0}
+.readyhero .micro{color:inherit}
 .readyhero p{margin:8px 0 0;font-weight:500;line-height:1.35}
 /* the gear, with the count of things to check */
 .btn.gear{position:relative}
 .gear svg,.foodtop .btn.gear svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .badge{position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;padding:0 4px;display:flex;align-items:center;justify-content:center;background:var(--sun);border:var(--line);border-radius:var(--r-pill);font-size:var(--f-note);font-weight:700;line-height:1}
-/* the cell: a violet card with an uneven wall and a dotted membrane just inside it */
+/* the cell: a card with an uneven wall and a dotted membrane just inside it */
 .cell{position:relative;background:var(--violet);color:var(--white);border:var(--line);border-radius:34px 28px 36px 30px/30px 36px 28px 34px;box-shadow:var(--shadow-card);padding:22px 20px}
-/* Today's scores card stands on the chosen card (docs/three-cells.md, "The card"): its ground, its text, its edge, the
+/* Today's scores card, and the card at the top of the Sleep, ATP and Load pages, stand on the chosen card
+   (docs/three-cells.md, "The card"): its ground, its text, its edge, the
    line and the empty part of a bar, the 1 px line at the ends of a colour on a white bar, and the ring round what the
    keyboard is on: light on the dark grounds, where the app's ink ring cannot be seen */
 .cell[data-card]{background:var(--ground);color:var(--text);border-color:var(--wall)}
@@ -39,12 +42,13 @@
 .reads .cell .msg{position:relative;display:block;min-height:0;margin:18px 0 0;font-size:var(--f-sheet);line-height:1.15;text-wrap:balance}
 .tor{flex:none;width:60px;height:56px}
 /* Sleep, Tor and Load: 96 wide, on one line, in a row 104 high. A narrow phone gives them less, so that they stay
-   apart. Tor's arms reach out of its box. Tor is 124 wide on ATP opened */
+   apart. Tor's arms reach out of its box. At the top of its page a cell is 112 wide, and 96 on a narrow phone */
 .cdraw{display:flex;align-items:center;justify-content:center;width:100%;height:104px}
 .cdraw>svg{width:min(96px,calc(100% - 12px));height:auto;overflow:visible}
 .bit{display:block;aspect-ratio:1}
 .tor.atp{height:auto;overflow:visible}
-.readyhero>.tor.atp{width:124px}
+.readyhero>.tor.atp,.loadhero>.bit,.sleephero>.bit{flex:none;width:min(112px,30vw);height:auto;overflow:visible}
+.readyhero>.tor.atp{margin:0 6px 0 8px}
 .csub{position:relative;margin:8px 0 0}
 .cell .btn{margin-top:16px}
 .cell .btn.full{min-height:52px;padding-top:6px;padding-bottom:6px;overflow-wrap:anywhere;text-wrap:balance}
@@ -124,9 +128,8 @@ button.ccol:active{transform:translate(3px,3px)}
 .rchart polyline.usual{stroke:var(--muted);stroke-width:1.5}
 .rchart text.m{fill:var(--muted)}
 .rchart rect.over,.legend i.over{fill:var(--coral);background:var(--coral)}
-/* the Load page: the heart and the aim on the violet cell, the day by the hour, and each workout's share */
+/* the Load page: the Load cell and the aim on the chosen card, the day by the hour, and each workout's share */
 .loadhero{display:flex;align-items:center;gap:18px;margin-bottom:16px}
-.loadhero>.bit{flex:none;width:112px;height:112px;overflow:visible}
 .loadhero>div{position:relative;min-width:0}
 .loadhero p{margin:8px 0 0;font-weight:500;line-height:1.35}
 .loadhero p b{font-weight:700}
@@ -156,7 +159,6 @@ button.ccol:active{transform:translate(3px,3px)}
 .openrow p:last-child{margin-bottom:0}
 .bcard h2+.rsum,.bcard h2+.seg{margin-top:10px}
 .sleephero{display:flex;align-items:center;gap:16px;margin-bottom:16px}
-.sleephero>.bit{flex:none;width:112px;overflow:visible}
 .sleephero>div{position:relative;min-width:0;line-height:1.4}
 .sleephero p{margin:6px 0 0}
 .spart{padding:12px 0 0;border-top:2px solid var(--violet-tint);line-height:1.35}
@@ -249,8 +251,8 @@ button.why:active{background:var(--press);box-shadow:-10px 0 0 var(--press),10px
 .wkchart .lifted{fill:var(--ink)}
 .wkchart .dot{stroke:var(--ink);fill:var(--card)}
 .wkchart .dot.lime,.legend .lime{fill:var(--lime);background:var(--lime)}
-.wkchart .dot.sun,.legend .sun{fill:var(--sun);background:var(--sun)}
-.wkchart .dot.coral,.legend .coral{fill:var(--coral);background:var(--coral)}
+.wkchart .dot.orange,.legend .orange{fill:var(--orange);background:var(--orange)}
+.wkchart .dot.red,.legend .red{fill:var(--red);background:var(--red)}
 .legend i.sq{width:12px;height:12px}
 .legend i.round{width:12px;height:12px;border-radius:var(--r-pill)}
 .legend i.lifted{width:7px;height:7px;background:var(--ink)}

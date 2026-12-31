@@ -23,10 +23,12 @@ test('Tor opens what made ATP, today’s Load range and tonight’s bedtime', as
   const { page } = await openBody(context);
   await page.getByRole('button', { name: circle }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('ATP');
-  // Tor, 124 wide, where the circle was, flexing since Load 12.6 is inside 11.5 to 14.5
+  // Tor, 112 wide, on the chosen card as on Today: flexing on Go, with happy eyes since Load 12.6 is inside 11.5 to 14.5
   const hero = page.locator('.readyhero').getByRole('img', { name: 'ATP 72 percent' });
   await expect(hero).toHaveAttribute('data-eyes', 'happy');
-  expect((await hero.boundingBox()).width).toBeCloseTo(124, 0);
+  await expect(hero).toHaveAttribute('data-arms', 'go');
+  await expect(page.locator('.readyhero')).toHaveAttribute('data-card', 'night');
+  expect((await hero.boundingBox()).width).toBeCloseTo(112, 0);
   await expect(page.locator('.readyhero .chip')).toHaveCount(0); // Tor says the band
   await page.screenshot({ path: test.info().outputPath('atp-opened.png') });
   await expect(page.locator('.readyhero')).toContainText('9 above your usual of 63.');

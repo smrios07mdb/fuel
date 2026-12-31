@@ -425,13 +425,17 @@ test('Tor has his arms all day, and happy eyes once that day’s Load is inside 
   // the arms do not wait for the aim: the pose follows his colour
   for (const load of [0, 4.2, 12.6, 17.3, undefined]) assert.equal(show({ load }).arms, 'go', `Go, Load ${load}`);
   assert.deepEqual(show({ load: 12.6, ready: 48, band: 'Ease off' }), { eyes: 'happy', fill: 'orange', says: '48', arms: 'ease', dashed: false });
-  // ATP opened keeps the look's colours, and flexes only once Load is inside its aim
-  await app.tap('readyOpen');
-  assert.deepEqual((({ fill, arms }) => ({ fill, arms }))(torOn(app)), { fill: 'sun', arms: 'go' });
-  await app.tap('readyClose');
-  show({ load: 4.2, ready: 48, band: 'Ease off' });
-  await app.tap('readyOpen');
-  assert.deepEqual((({ fill, arms }) => ({ fill, arms }))(torOn(app)), { fill: 'sun', arms: null });
+  // ATP opened draws the same Tor: his colour, and his arms in its pose, whatever the Load
+  for (const [more, tor] of [[{ load: 12.6, ready: 48, band: 'Ease off' }, { eyes: 'happy', fill: 'orange', says: '48', arms: 'ease', dashed: false }],
+    [{ load: 4.2, ready: 48, band: 'Ease off' }, { eyes: 'half', fill: 'orange', says: '48', arms: 'ease', dashed: false }],
+    [{ load: 4.2, ready: 30, band: 'Rest' }, { eyes: 'shut', fill: 'red', says: '30', arms: 'rest', dashed: false }],
+    [{ load: 4.2 }, { eyes: 'open', fill: 'lime', says: '72', arms: 'go', dashed: false }]]) {
+    assert.deepEqual(show(more), tor);
+    await app.tap('readyOpen');
+    const { svg, ...opened } = torOn(app);
+    assert.deepEqual(opened, tor, 'ATP opened');
+    await app.tap('readyClose');
+  }
 });
 
 test('a past day has its own Tor', async () => {
@@ -915,7 +919,10 @@ test('ATP opened keeps what it had, in order, with the live card and the last 7 
 test('the last 7 days have a Tor a day in its band, two dashes for a day with none, and the title of the app', async () => {
   const { app, k } = await atpPage({}, { day: (k, more) => bodyDay(k, { ...more, week: atpDays(k, [58, 66, 44, 31, null, 77, 72]) }) });
   const card = app.screen().match(/<div class="card bcard weekcard">[\s\S]*?(?=<div class="card bcard whycard">)/)[0];
-  assert.deepEqual([...card.matchAll(/<g class="tor atp" data-band="(\w*)"/g)].map(m => m[1]), ['lime', 'lime', 'sun', 'coral', 'lime', 'lime']);
+  assert.deepEqual([...card.matchAll(/<g class="tor atp" data-band="(\w*)"/g)].map(m => m[1]), ['lime', 'lime', 'orange', 'red', 'lime', 'lime']);
+  // each Tor is painted in that colour, and at 26 wide has no arms
+  assert.deepEqual([...card.matchAll(/class="blob"[^>]*?style="fill:var\(--([\w-]+)\)/g)].map(m => m[1]), ['lime', 'lime', 'orange', 'red', 'lime', 'lime']);
+  assert.doesNotMatch(card, /class="arms"/);
   assert.match(words(card), /Last 7 days ATP dipped after two hard days and was back by Tuesday\./);
   assert.match(card, />––<\/text><text[^>]*>S 13</);
   assert.equal(card.match(/<polyline/g).length, 2, 'the day with none breaks the line');
@@ -1055,7 +1062,9 @@ test('the week view opens from Today with its title, each value, Lift and today 
   assert.match(seen, /This week Week Month 6 months Fig\. 4 Load and ATP ATP dipped after two hard days and was back by Tuesday\. /);
   const chart = app.screen().split('wkchart')[1].split('</svg>')[0];
   assert.match(words(chart.slice(chart.indexOf('>') + 1)), /8\.6 14\.8 16\.2 4\.6 6\.8 11\.1 12\.6 58 66 44 31 64 77 72/);
-  assert.deepEqual([...chart.matchAll(/class="tor atp" data-band="(\w+)"/g)].map(m => m[1]), ['lime', 'lime', 'sun', 'coral', 'lime', 'lime', 'lime']);
+  assert.deepEqual([...chart.matchAll(/class="tor atp" data-band="(\w+)"/g)].map(m => m[1]), ['lime', 'lime', 'orange', 'red', 'lime', 'lime', 'lime']);
+  assert.doesNotMatch(chart, /class="arms"/);
+  assert.match(app.screen(), /<i class="round lime"><\/i>go<\/span><span><i class="round orange"><\/i>ease off<\/span><span><i class="round red"><\/i>rest</);
   assert.doesNotMatch(chart, /class="dot/);
   assert.equal(chart.match(/>Lift</g).length, 4);
   assert.equal(chart.match(/<polyline/g).length, 1);
@@ -1280,29 +1289,6 @@ test('the three Load looks have their own colours on a light watch face', () => 
   }
 });
 
-// docs/today-health.md, "Sleep is a mitochondrion" and "Load is a heart": the page's shapes are the ones of the scripts
-// that drew the approved pictures, `bean` in docs/cell-looks/source/gen.py and `heart` in heart.py beside it.
-const CELL_LOADS = [0, 2.4, 4.2, 9.8, 11.5, 12.6, 14.5, 14.6, 15.4, 17.3, 20.9, 21, null], CELL_SLEEPS = [48, 84, 100, null];
-const CELL_AIMS = [[11.5, 14.5], [0, 10.5], null];
-function drawCells() {
-  const dir = mkdtempSync(join(tmpdir(), 'cell-looks-'));
-  const run = `
-import json, runpy, sys
-script, repo, out = sys.argv[1], sys.argv[2], sys.argv[3]
-sys.argv = [script, repo, out]
-g = runpy.run_path(script)
-loads, sleeps, aims = json.loads(${JSON.stringify(JSON.stringify([CELL_LOADS, CELL_SLEEPS, CELL_AIMS]))})
-print(json.dumps({'sleep': [g['sleep'](v, 96) for v in sleeps],
-    'load': [g['heart'](v, 'violet', aim=aim and tuple(aim)) for v in loads for aim in aims]}))`;
-  try {
-    const script = fileURLToPath(new URL('../docs/cell-looks/source/heart.py', import.meta.url));
-    // -B and TMPDIR: it imports other drawing scripts, and nothing it writes on the way may stay behind.
-    return JSON.parse(execFileSync('python3', ['-I', '-B', '-c', run, script, fileURLToPath(new URL('..', import.meta.url)), dir],
-      { env: { ...process.env, TMPDIR: dir }, maxBuffer: 1 << 26 }));
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
 // Each shape of a drawing with its place, size and paint. The page paints with the look's colours by name, in a style,
 // and the script by their hex: both come out as the hex.
 function shapes(svg) {
@@ -1330,19 +1316,23 @@ function shapes(svg) {
   });
 }
 
-test('the mitochondrion and the heart of the Sleep and Load pages have the shapes and colours of the approved pictures, in every state', () => {
-  const app = openApp(), python = drawCells();
-  CELL_SLEEPS.forEach((v, i) => {
-    assert.deepEqual(shapes(app.run(`beanShapes(${v})`)), shapes(sized(python.sleep[i])), `Sleep ${v}`);
-  });
-  let i = 0;
-  for (const load of CELL_LOADS) for (const aim of CELL_AIMS) {
-    const page = app.run(`heartShapes(${load},${JSON.stringify(aim)})`), drawn = python.load[i++];
-    assert.deepEqual(shapes(page), shapes(sized(drawn)), `Load ${load}, aim ${aim}`);
-    // the tilt, which the shapes above leave out: of the walls, never of the pink, the red or the stretch of the marks
-    const tilts = svg => tags(svg, '(?:path|rect)').map(t => attr(t, 'transform') || '');
-    assert.deepEqual(tilts(page), tilts(drawn), `Load ${load}, aim ${aim}: the tilt`);
+// docs/three-cells.md, "The pages behind the cells": ATP opened starts with Tor as Today has him, on the chosen card.
+// What differs is the width of his line, since he is larger there.
+test('ATP opened starts on the chosen card with Today’s Tor, on every card and in every band', async () => {
+  const { app, k } = await openBody();
+  const tor = () => app.screen().match(/<svg class="tor atp"[\s\S]*?<\/svg>/)[0].replace(/ (role|aria-\w+)="[^"]*"/g, '').replace(/stroke-width="2(\.5)?"/g, '');
+  for (const card of THREE_CARDS) for (const more of [{}, { ready: 48, band: 'Ease off' }, { ready: 30, band: 'Rest' }, { load: 4.2 }, { ready: undefined, band: undefined }]) {
+    const at = `${card}, ${JSON.stringify(more)}`;
+    app.run(`S.settings.cardColour='${card}'`);
+    app.context.window.fuelBody(JSON.stringify(bodyDay(k, more)));
+    const today = tor();
+    assert.match(app.screen(), new RegExp(`<div class="cell" data-card="${card}">`), at);
+    app.run("ui.ready=true;render()");
+    assert.match(app.screen(), new RegExp(`<div class="cell readyhero" data-card="${card}">`), at);
+    assert.equal(tor(), today, at);
+    app.run("ui.ready=false;render()");
   }
+  assert.doesNotMatch(app.screen() + read('page/today.js') + read('page/readings.js'), /beanShapes|heartShapes|heroblock readyhero/, 'the old drawings are gone');
 });
 
 // docs/three-cells.md: the three cells of Today's scores card. docs/three-cells/source/barbell.py drew the settled sheets
@@ -1738,6 +1728,31 @@ test('the Body widget keeps what there is when a score is missing, and writes no
   assert.equal(swift.split('armsInOneColour: true').length, 2);
   const sizes = [...(swift + read('apple/PhoneWidget/Parts.swift')).matchAll(/(?:Type\.sans|\.display)\((\d+)/g)].map(m => Number(m[1]));
   assert.ok(sizes.length > 20 && Math.min(...sizes) >= 14, 'a widget writes under 14');
+});
+
+// docs/watch-sync.md, "The two colours in the pack": the watch draws Load in the colour the iPhone chose.
+test('the watch takes Load\u2019s colour from the pack, on the Body screen and in the round Load part, and one colour shows no choice', () => {
+  const page = read('apple/Watch/Body/BodyPage.swift'), parts = read('apple/Widget/BodyWidgets.swift');
+  const face = read('apple/FuelCore/Sources/FuelCore/Face/BodyFace.swift'), model = read('apple/Watch/WatchModel.swift');
+  // One place reads the pack, and it is the first choice with no pack or none in it.
+  assert.match(face, /public func coloured\(by pack: Pack\?\) -> BodyFace \{\s+var face = self\s+face\.loadColour = pack\?\.loadColour \?\? \.first/);
+  assert.match(read('apple/FuelCore/Sources/FuelCore/Pack.swift'), /public var loadColour: LoadColour \{ LoadColour\(saved: colours\?\.load\) \}/);
+  // The Body screen, each time it is drawn, and the face parts, from the pack the watch keeps.
+  assert.match(page, /BodyFace\(pack\.body, live: model\.ready, slept: model\.slept, at: \.now\)\.coloured\(by: pack\)/);
+  assert.match(face, /BodyFace\(body, live: live, slept: slept, at: \$0, timeZone: timeZone\)\.coloured\(by: pack\)/);
+  assert.match(page, /LoadCellPart\(cell: LoadCell\(face\), choice: face\.loadColour, ground: ground/);
+  assert.match(parts, /LoadCellPart\(cell: cell, choice: face\.loadColour, ground: ground/);
+  // No watch file fixes a colour of Load or a card.
+  assert.doesNotMatch(page + parts + read('apple/Widget/CellParts.swift'), /\.(grape|jade|spring|sunny|turquoise|night|soft|sunshine)\b|ScoreCard/);
+  // A pack that changes only the colour has the round Load part drawn again. Other scores draw all three again.
+  assert.match(model, /let \(before, colour\) = \(store\?\.pack\?\.body, store\?\.pack\?\.loadColour\)/);
+  assert.match(model, /\} else if store\?\.pack\?\.loadColour != colour \{[^}]*reloadTimelines\(ofKind: BodyFace\.loadKind\)/);
+  // One colour: a tinted watch face and the Lock Screen draw on `.tint`, where no choice shows.
+  assert.match(parts, /let ground: CellGround = mode != \.fullColor \? \.tint : scheme == \.light \? \.light : \.black/);
+  const lock = read('apple/PhoneWidget/Views.swift').split('struct LoadCircleView')[1];
+  assert.match(lock, /LoadCellPart\(cell: LoadCell\(face\), ground: \.tint\)/);
+  assert.doesNotMatch(lock, /loadColour|card/);
+  assert.doesNotMatch(read('apple/PhoneWidget/PhoneWidgets.swift').split('struct LockWidget')[1], /CardGround|LargeGround|\.card\b/);
 });
 
 // docs/three-cells.md, "The two choices" and "Every colour, in one place".

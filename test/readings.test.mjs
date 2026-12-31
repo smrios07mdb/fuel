@@ -25,7 +25,7 @@ test('every card on Today opens a page with the day, its name and its number, an
     await app.tap('cardOpen', { id });
     assert.ok(shellOf(app).startsWith(`${day} ${says}`), `${id}: ${shellOf(app)}`);
     assert.match(app.screen(), /data-a="cardClose" data-back aria-label="Back to Today"/);
-    // the Load page has its number in the heart
+    // the Load page has its number in the Load cell
     if (id === 'load') assert.match(app.screen(), /aria-label="Load 12\.6, aim 11\.5 to 14\.5"/);
     await app.tap('cardClose');
     assert.match(app.screen(), /class="cell"/);
@@ -1402,4 +1402,34 @@ test('an earlier day shows its note and cannot be changed; with no note, with th
   await none.app.tap('cardOpen', { id: 'sleep' });
   assert.match(words(none.app.screen()), /No sleep was recorded last night\./);
   assert.doesNotMatch(words(none.app.screen()), /morning note/);
+});
+
+// docs/three-cells.md, "The pages behind the cells": the Sleep and Load pages start on the chosen card with the cell
+// Today draws. What differs is the width of a line, since the cell is larger there.
+test('the Sleep and Load pages start on the chosen card with Today’s cell, on every card, in every range and in each of Load’s colours', async () => {
+  const { app, k } = await openBody();
+  const drawing = kind => app.screen().match(new RegExp(`<svg class="bit ${kind}"[\\s\\S]*?</svg>`))[0]
+    .replace(/ (role|aria-\w+)="[^"]*"/g, '').replace(/bit\d+/g, 'bit').replace(/stroke-width="(2|2\.5|4|4\.5)"/g, ''); // the line, and the light edge on Violet
+  const days = [{}, { sleep: 70 }, { sleep: 52, load: 4.2 }, { sleep: 28, load: 17.3 }, { sleep: undefined, load: undefined }, { loadFrom: undefined, loadTo: undefined }, { load: 0, loadFrom: 0, loadTo: 5.5 }];
+  for (const [card, colour] of [['night', 'grape'], ['soft', 'jade'], ['sunshine', 'sunny'], ['violet', 'grape'], ['violet', 'turquoise'], ['night', 'spring']]) for (const more of days) {
+    const at = `${colour} on ${card}, ${JSON.stringify(more)}`, day = bodyDay(k, more);
+    app.run(`S.settings.cardColour='${card}';S.settings.loadColour='${colour}'`);
+    app.context.window.fuelBody(JSON.stringify(day));
+    for (const [id, hero] of [['sleep', 'sleephero'], ['load', 'loadhero']]) {
+      const today = drawing(id);
+      await app.tap('cardOpen', { id });
+      if (id === 'sleep') app.context.window.fuelBodySleep(JSON.stringify(bodySleep(k, day)));
+      else app.context.window.fuelBodyLoad(JSON.stringify(bodyLoad(k, day)));
+      assert.match(app.screen(), new RegExp(`<div class="cell ${hero}" data-card="${card}"><svg class="bit ${id}"`), at);
+      assert.equal(drawing(id), today, `${id}: ${at}`);
+      await app.tap('cardClose');
+    }
+  }
+  // what the page says of the drawing did not change
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k)));
+  await app.tap('cardOpen', { id: 'sleep' });
+  assert.match(app.screen(), /<svg class="bit sleep" viewBox="0 0 56 56" role="img" aria-label="Sleep 84 of 100">/);
+  await app.tap('cardClose');
+  await app.tap('cardOpen', { id: 'load' });
+  assert.match(app.screen(), /<svg class="bit load" viewBox="0 0 56 56" role="img" aria-label="Load 12\.6, aim 11\.5 to 14\.5">/);
 });

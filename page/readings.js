@@ -375,7 +375,7 @@ function vReading(k,from,fresh){
   if(!has)return head+pageCols(top+(data?newsLine('These days could not be worked out. Unlock the phone, then tap Try again.','readingAsk'):newsLine('Working out these days…')),'',what);
   return head+pageCols(top+normalCard(id,n,r,data,fresh),trendCard(id,n,r,data,fresh)+(r.usual==null?'':causeCard(id,k,b)),(r.usual==null&&value!=null&&!grows?'':doCard(id,r,data,b,fresh,k))+what);
 }
-/* The page behind the Load heart (docs/today-pages.md): the heart and the aim, the day's Load by the hour, what made
+/* The page behind the Load cell (docs/today-pages.md): the cell and the aim, the day's Load by the hour, what made
    it, why the aim is what it is, how it has moved and what to do. The number and the aim are Today's own. The app works
    out the hours, the shares and the titles of the days (BodyLoad.swift in apple/FuelCore), and this page draws them
    and picks the words */
@@ -396,7 +396,7 @@ const sessionName=(k,w)=>workoutName(k,w); // a session of the app's answer: a w
 /* inside a sentence: the program day's own name, or "your walk", "your jump rope session". To begin one: startWords */
 const inWords=(k,w)=>ours(w)&&trainedName(k,w)||'your '+kindSaid(kindOf(w));
 const startWords=(k,w)=>ours(w)&&trainedName(k,w)||cap('your '+kindSaid(kindOf(w)));
-/* the heart and the aim */
+/* the Load cell and the aim, on the chosen card */
 function loadHero(b,data,now){
   const load=b.load==null?null:+one(b.load),aim=b.loadTo==null?null:[b.loadFrom||0,b.loadTo];
   const label=load==null?'No Load':`Load ${one(load)}${aim?`, aim ${aimRange(b)}`:''}`;
@@ -416,7 +416,7 @@ function loadHero(b,data,now){
     else if(b.ready==null)h+=line(now?`The aim comes from this morning’s ${SCORE}, and today has none.`:`The aim comes from that morning’s ${SCORE}, and that day had none.`);
   }
   if(data&&data.usual!=null&&load!=null)h+=line(`Your usual full day ${now?'is':'was'} ${one(data.usual)}.`);
-  return `<div class="cell loadhero">${bit('heart',heartShapes(load,aim),label)}<div>${h}</div></div>`;
+  return `<div class="cell loadhero" ${cardAttr()}>${bit('load',loadShapes(load,aim,{line:HERO_LINE}),label)}<div>${h}</div></div>`;
 }
 /* a usual day at a time of the day, between the hours it is known at */
 function usualAt(line,at){
@@ -870,7 +870,7 @@ function sleepMoved(k,data,b){
   const r=bodyMoves[readingKey('sleep',k)];
   return data.usual==null||r&&r.ok&&!r.rows.length?'':causeCard('sleep',k,b);
 }
-/* the bean and what the night came to */
+/* the Sleep cell and what the night came to, on the chosen card */
 function sleepHero(data,b,now){
   const score=b.sleep==null?null:r0(b.sleep),night=now?'last night':'that night';
   let lines;
@@ -882,7 +882,7 @@ function sleepHero(data,b,now){
     const against=!has?'':data.usual!=null?data.diff?`${r0(Math.abs(data.diff))} ${data.diff>0?'above':'below'} your usual of ${r0(data.usual)}.`:`Same as your usual of ${r0(data.usual)}.`:data.nightsNeeded!=null?`Learning your usual. ${data.nights} of ${data.nightsNeeded} earlier nights ${data.nights===1?'is':'are'} in.`:'';
     lines=[said,against];
   }
-  return `<div class="cell sleephero">${bit('sleep',beanShapes(score),score==null?'No Sleep score':`Sleep ${score} of 100`)}<div><b>${lines[0]}</b>${lines[1]?`<p>${lines[1]}</p>`:''}</div></div>`;
+  return `<div class="cell sleephero" ${cardAttr()}>${bit('sleep',sleepShapes(score,cellPick.card,HERO_LINE),score==null?'No Sleep score':`Sleep ${score} of 100`)}<div><b>${lines[0]}</b>${lines[1]?`<p>${lines[1]}</p>`:''}</div></div>`;
 }
 /* the morning note on the Sleep page (docs/design/dec29-sleep-causes, "Fixing it later that day"): what he answered and
    what he left open. On the day itself it can be changed, or added after a skip. An earlier day shows its note and
