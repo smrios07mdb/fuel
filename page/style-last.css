@@ -188,6 +188,9 @@ body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transp
   .tgrid>.tday{grid-column:1;grid-row:4}
   .tgrid>.tlinks{grid-column:1;grid-row:5}
   .tgrid>.tcells{grid-column:2;grid-row:4/-1}
+  /* the morning note is the top of the first column, with My day beside it */
+  .tgrid>.mnote{grid-column:1;grid-row:2/-1}
+  .tgrid>.mnote~.tday{grid-column:2;grid-row:2}
 
   /* Foods: what is left, then the rest beside it */
   .reads.fday{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,auto) 1fr;column-gap:20px;align-items:start}
@@ -236,13 +239,16 @@ body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transp
   .reads .cell .cright>.msg{margin-top:0}
   .cright>.btn:first-child{margin-top:0}
   .tgrid>.cell:not(:has(>.cright)){grid-template-columns:minmax(0,420px);justify-content:center}
+  /* the morning note's column is as narrow as a small phone here: Yes and No go under their question */
+  .tgrid>.mnote .q.two{display:block}
+  .tgrid>.mnote .q.two .seg{width:auto;margin-top:8px}
 }
 @media (min-width:1040px){
   .reads.tgrid{grid-template-columns:minmax(0,380fr) minmax(0,300fr) minmax(0,357fr);grid-template-rows:repeat(4,auto) 1fr}
   .tgrid>.bodywarn{grid-column:1/-1;grid-row:2}
-  .tgrid>.cell,.tgrid>.tsay{grid-column:1;grid-row:3/-1}
+  .tgrid>.cell,.tgrid>.tsay,.tgrid>.mnote{grid-column:1;grid-row:3/-1}
   .tgrid>.tsay:has(+.cell){grid-column:1/-1;grid-row:1}
-  .tgrid>.tday{grid-column:2;grid-row:3}
+  .tgrid>.tday,.tgrid>.mnote~.tday{grid-column:2;grid-row:3}
   .tgrid>.tlinks{grid-column:2;grid-row:4}
   .tgrid>.tcells{grid-column:3;grid-row:3/-1}
 

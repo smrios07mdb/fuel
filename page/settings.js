@@ -1123,6 +1123,8 @@ function fileText(){
   return 'Your last backup was '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+(ba?plural(ba,'day')+' ago.':'today.');
 }
 /* a round icon for each page of Settings, from docs/look-culture/screens/source/screens.py */
+// the morning note's switch (docs/design/dec29-sleep-causes): a sheet of paper with three lines
+const NOTE_ICON='<rect x="5.500" y="3.500" width="13" height="17" rx="2.500"/><path d="M9 8.500h6M9 12h6M9 15.500h3.500"/>';
 const SP_ICONS={
   targets:'<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4.500"/><circle cx="12" cy="12" r="1"/>',
   profile:'<path d="M12 3.500c4.500 0 7.500 2.800 7.500 7 0 4.500-3.200 8-7.600 8-4.400 0-7.400-3.400-7.400-7.800C4.500 6.500 7.500 3.500 12 3.500z"/><path d="M9 10.500h.010M15 10.500h.010M9.500 14c1.500 1.200 3.500 1.200 5 0"/>',
@@ -1171,6 +1173,7 @@ function vSettings(){
   <div class="sec">${sech('You')}<div class="card list inset">
     ${row('targets',gname+' · '+fmt(aimFor(false).kcal)+' kcal '+(restPays()?'on rest days':'a day')+(trainSays()?' · '+fmt(aimFor(true).kcal)+' on training days':'')+' · '+r0(T.p)+' g protein'+(T.goalKg?' · goal '+r1(toDisp(T.goalKg))+' '+u:''))}
     ${row('profile',(P.sex==='f'?'Female':'Male')+' · '+P.age+' years · '+P.heightCm+' cm · weight in '+u)}
+    ${hasToday()?`<button class="row switch" data-a="morningNote" role="switch" aria-checked="${morningNoteOn()}"><span class="ricon" aria-hidden="true"><svg viewBox="0 0 24 24">${NOTE_ICON}</svg></span><span class="nm">Morning note<small>${morningNoteOn()?'Asks how you woke up before your scores show.':'Off. Your scores show as mTOR opens.'}</small></span><i aria-hidden="true"></i></button>`:''}
   </div></div>
   ${hasToday()?`<div class="sec" id="colours">${coloursSec()}</div>`:''}
   <div class="sec">${sech('Data in')}<div class="card list inset">
@@ -1220,6 +1223,8 @@ Object.assign(A,{
     else delete S.goalReached; // not there now, as after a wrong weigh-in: the real arrival is still to be noted
   }))},
   goalSeen(){S.goalReached.seen=true;save();render()},
+  // only false turns the note off. Turned off while it waits, the scores show at once
+  morningNote(){S.settings.morningNote=!morningNoteOn();ui.note=null;save();render()},
   trainOn(){
     const T=S.targets;
     // Kcal may have been lowered while it was off: rest days do not pay into too little until that is chosen again
