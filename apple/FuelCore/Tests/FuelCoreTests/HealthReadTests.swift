@@ -648,3 +648,40 @@ private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async
         #expect(days.map(\.steps) == (0..<167).map { 4000 + Double($0) })
     }
 }
+
+// The heart rate zones of a workout's page.
+@Suite struct ZonesReadTests {
+    private let start = at("2030-06-20", 17)
+    private func zones(_ health: MadeUpHealth, name: String = "Running") async -> [Double]? {
+        await HealthReads(health, calendar: calendar)
+            .zones(start: (start.timeIntervalSince1970 * 1000).rounded(), name: name)
+    }
+    private func health(saved: HealthRead.Zones?, now: HealthRead.Zones?) -> MadeUpHealth {
+        let health = made("2030-06-20", 1)
+        var held = health.held
+        (held.sessions[0].zones, held.zones) = (saved, now)
+        health.held = held
+        return health
+    }
+    private let then = [130.0, 140, 150, 160]
+    private let now = [131.0, 141, 151, 161]
+
+    @Test func theOnesSavedOnTheWorkoutComeBeforeTheOnesHeHasNow() async {
+        let both = health(saved: .init(limits: then), now: .init(limits: now))
+        #expect(await zones(both) == then)
+        #expect(await zones(both, name: "Walking") == now, "another workout's are not taken")
+        #expect(both.asks == 0, "no permission is asked for")
+    }
+
+    @Test func aWorkoutWithNoneOrWithAnAppsOwnHasTheOnesHeHasNow() async {
+        #expect(await zones(health(saved: nil, now: .init(limits: now))) == now)
+        #expect(await zones(health(saved: .init(limits: then, ofAnApp: true), now: .init(limits: now))) == now)
+    }
+
+    @Test func withNoneInHealthOrALockedPhoneThereAreNone() async {
+        #expect(await zones(health(saved: nil, now: nil)) == nil)
+        let locked = health(saved: .init(limits: then), now: nil)
+        locked.locksAfter = 0
+        #expect(await zones(locked) == nil)
+    }
+}

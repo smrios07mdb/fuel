@@ -245,6 +245,7 @@ On a card, over a faint violet tint grid, with a 2px ink baseline and axis label
 
 - Trend: a 2px ink line. Daily body readings: pink dots with an ink edge.
 - Bars have an ink border and rounded corners. Eaten so far is aqua, a complete day lime, a past day still open sun, the part over target coral. A day ahead is empty, parted from the next by a dashed line.
+- Heart rate zones: five tones from nearly white to the full Load color he chose, mixed from that color and its pale one, with ink numbers and a thin ink line between bands.
 - Meters for protein, carbs and fat: card track, ink border, aqua fill, coral when over.
 - The value under a finger shows in a small card: ink border, corners 14, no shadow.
 - The ranges of the weight chart are a pill each. The chosen one is ink with white text.

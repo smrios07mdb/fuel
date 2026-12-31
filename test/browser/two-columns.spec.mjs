@@ -163,7 +163,7 @@ const STATES = {
   'Load with no aim': ['load', { day: day(noScore), answer: p => p.answerLoad(bodyLoad(TODAY, day(noScore))) }],
   'no Load': ['load', { day: day({ load: undefined, workouts: [] }), answer: p => p.answerLoad(bodyLoad(TODAY, day({ load: undefined, workouts: [] }))) }],
   'a workout not answered yet': ['walk', { answer: none }],
-  'a workout with no heart rate': ['walk', { answer: p => p.answerWorkout(bodyWorkout(day(), 'Walking', { covered: 0, beats: undefined, mean: undefined, top: undefined, easy: 0, steady: 0, hard: 0, heartLoad: undefined, load: undefined })) }],
+  'a workout with no heart rate': ['walk', { answer: p => p.answerWorkout(bodyWorkout(day(), 'Walking', { covered: 0, beats: undefined, mean: undefined, top: undefined, zones: undefined, hard: 0, heartLoad: undefined, load: undefined })) }],
   'ATP still learning': ['atp', { day: learningDay(TODAY) }],
   'ATP with no score': ['atp', { day: day({ ...noScore, week: atpDays(TODAY, [58, 66, 44, 31, 64, 77, null]) }) }],
   'ATP with two warnings': ['atp', { day: { ...atpDay, ...warned } }],

@@ -931,12 +931,12 @@ test('a walk opens a page with its Load, its usual, its heart rate, what made it
   const { app, k, phone } = await openBody(), date = app.run(`niceDate('${k}')`), day = bodyDay(k);
   const said = await openWorkout(app, day, 'Walk', 'Walking');
   assert.deepEqual(phone.workouts.at(-1), [k, day.workouts[0].start, 'Walking'], 'the app is asked by the name in Health');
-  assert.ok(said.startsWith(`${date} Walk 3.4 Load 7:30 to 8:05 AM, 35 minutes 0.3 above your usual walk, 3.1. Heart rate Mostly steady: mean 100 bpm, top 111.`), said);
-  assert.match(said, /What made 3\.4 Steady minutes made all of it\. Easy ones count nothing\. Easy, counts nothing 6 min Steady, all of the Load 29 min Hard 0 min The last three /);
+  assert.ok(said.startsWith(`${date} Walk 3.4 Load 7:30 to 8:05 AM, 35 minutes 0.3 above your usual walk, 3.1. Heart rate Mostly Zone 3: mean 100 bpm, top 111.`), said);
+  assert.match(said, /What made 3\.4 Zone 3 made most of it\. 1 2 3 Zone 1, under 84 bpm 6 min Zone 2, 84 to 102 bpm 8 min Zone 3, 103 to 128 bpm 21 min Zone 4, 129 to 153 bpm 0 min Zone 5, 154 bpm and up 0 min Zone 1 counts nothing for Load\. The higher the zone, the more a minute counts: Zone 5 counts most\. The zones are mTOR’s own, because mTOR could not get five from Apple Health\. The last three /);
   assert.match(said, /The last three About the same each time\. \w{3}, \w{3} \d+ 3\.1 Load \w{3}, \w{3} \d+ 2\.9 Load \w{3}, \w{3} \d+ 3\.3 Load/);
-  assert.match(said, /What you can do Nothing to change\. A walk with no hard minutes fits every day, also on Rest\.$/);
-  assert.match(app.screen(), /<svg role="img" aria-label="Heart rate from 7:30 to 8:05 AM\. Mean 100 bpm, top 111\. 6 minutes easy, 29 steady, 0 hard\."/);
-  assert.match(app.screen(), /<rect class="steady"[\s\S]*<rect class="hard"[\s\S]*<polyline/);
+  assert.match(said, /What you can do Nothing to change\. This one stayed under 129 bpm\. A walk like that fits every day, also on Rest\.$/);
+  assert.match(app.screen(), /<svg role="img" aria-label="Heart rate from 7:30 to 8:05 AM\. Mean 100 bpm, top 111\. 6 minutes in Zone 1, 8 minutes in Zone 2, 21 minutes in Zone 3\."/);
+  assert.match(app.screen(), /<rect class="z1"[\s\S]*<rect class="z5"[\s\S]*<polyline/);
   assert.doesNotMatch(said, /kcal|Train|undefined|NaN|null/);
 });
 
@@ -962,23 +962,77 @@ test('a workout from another app shows its kcal, and one done in mTOR shows none
   assert.equal(two.app.run('ui.tab'), 'train');
 });
 
+// The answer for minutes at these heart rates: [how many, bpm], and null for minutes with none.
+const beatsOf = (...runs) => runs.flatMap(([n, bpm]) => Array(n).fill(bpm));
+
 test('the words match the minutes', async () => {
   const { app, k } = await openBody(), day = bodyDay(k);
-  const said = async more => { const page = await openWorkout(app, day, 'Walk', 'Walking', more); await app.tap('cardClose'); return page; };
-  const minutes = (easy, steady, hard, more) => ({ easy, steady, hard, minutes: easy + steady + hard, covered: easy + steady + hard, ...more });
-  assert.match(await said(minutes(30, 5, 0)), /Mostly easy: mean.*Steady minutes made all of it\. Easy ones count nothing\./);
-  assert.match(await said(minutes(0, 35, 0)), /Mostly steady: mean.*Steady minutes made all of it\. Easy, counts nothing 0 min/);
-  assert.match(await said(minutes(0, 0, 35, { steadyPoints: 0, hardPoints: 60 })), /Mostly hard: mean.*Hard minutes made all of it\./);
-  assert.match(await said(minutes(0, 20, 15, { steadyPoints: 9, hardPoints: 25 })), /Mostly steady.*Hard minutes made most of it, though there were fewer of them\./);
-  assert.match(await said(minutes(13, 12, 10, { steadyPoints: 20, hardPoints: 14 })), /Part easy, part steady: mean.*Steady minutes made most of it\./);
-  const easy = await said(minutes(35, 0, 0));
-  assert.match(easy, /Mostly easy.*Every minute was easy, and easy minutes count nothing\./);
-  assert.doesNotMatch(easy, /all of the Load|fits every day.*hard minutes made/);
-  const hard = await said(minutes(5, 25, 5, { steadyPoints: 12, hardPoints: 8 }));
-  assert.doesNotMatch(hard, /A walk with no hard minutes/);
-  const part = await said({ ...minutes(4, 20, 0), minutes: 35, covered: 24 });
-  assert.match(part, /Easy, counts nothing 4 min Steady, all of the Load 20 min Hard 0 min No heart rate 11 min Load came from heart rate, which covered 24 of the 35 minutes\./);
-  assert.doesNotMatch(part, /A walk with no hard minutes/, 'not all of it was seen');
+  const said = async (runs, more) => { const page = await openWorkout(app, day, 'Walk', 'Walking', { beats: beatsOf(...runs), ...more }); await app.tap('cardClose'); return page; };
+  assert.match(await said([[30, 80], [5, 90]]), /Mostly Zone 1: mean.*What made 3\.4 Zone 2 made all of it\. 1 2 Zone 1, under 84 bpm 30 min Zone 2, 84 to 102 bpm 5 min Zone 3, 103 to 128 bpm 0 min Zone 4, 129 to 153 bpm 0 min Zone 5, 154 bpm and up 0 min /);
+  assert.match(await said([[35, 160]]), /Mostly Zone 5: mean.*Zone 5 made all of it\./);
+  assert.match(await said([[20, 90], [15, 160]]), /Mostly Zone 2.*Zone 5 made most of it, though it had fewer minutes\./);
+  assert.match(await said([[10, 90], [25, 110]]), /Mostly Zone 3.*Zone 3 made most of it\. /);
+  assert.match(await said([[13, 80], [12, 100], [10, 110]]), /Part Zone 1, part Zone 2: mean/);
+  assert.match(await said([[60, 100], [25, 110], [9, 135]]), /made more of it than any other zone/);
+  const easy = await said([[35, 80]]);
+  assert.match(easy, /Mostly Zone 1.*Every minute was under 84 bpm, too easy to count\./);
+  assert.match(await said([[5, 80], [25, 110], [5, 140]]), /What you can do Nothing to change\.$/, 'a walk with hard minutes');
+});
+
+test('minutes with no heart rate keep their own row, and the zones add up to the rest', async () => {
+  const { app, k } = await openBody();
+  const beats = beatsOf([4, 80], [11, null], [20, 110]);
+  const said = await openWorkout(app, bodyDay(k), 'Walk', 'Walking', { beats });
+  assert.match(said, /Zone 1, under 84 bpm 4 min Zone 2, 84 to 102 bpm 0 min Zone 3, 103 to 128 bpm 20 min Zone 4, 129 to 153 bpm 0 min Zone 5, 154 bpm and up 0 min No heart rate 11 min /);
+  assert.match(said, /Load came from heart rate, which covered 24 of the 35 minutes\./);
+  assert.doesNotMatch(said, /A walk like that/, 'not all of it was seen');
+  assert.equal(app.screen().match(/<polyline/g).length, 2, 'the line has a gap');
+  const widths = [...app.screen().match(/class="wbar"[\s\S]*?<\/div>/)[0].matchAll(/class="(\w+)" style="width:([\d.]+)%">(\d?)</g)];
+  assert.deepEqual(widths.map(m => [m[1], m[3]]), [['z1', '1'], ['z3', '3'], ['gap', '']]);
+  assert.ok(Math.abs(widths.reduce((sum, m) => sum + +m[2], 0) - 100) < .5);
+});
+
+test('with Apple’s zones the card says where inside a zone Load starts to count', async () => {
+  const { app, k } = await openBody(), day = bodyDay(k), limits = [129, 142, 154, 167];
+  const said = async (beats, more) => { const page = await openWorkout(app, day, 'Walk', 'Walking', { beats, limits, ...more }); await app.tap('cardClose'); return page; };
+  const most = 'The higher the zone, the more a minute counts: Zone 5 counts most. The zones are yours from Apple Health.';
+  const walk = await said(beatsOf([6, 80], [29, 100]));
+  assert.ok(walk.includes('Zone 1 made all of it. 1 Zone 1, under 129 bpm 35 min Zone 2, 129 to 141 bpm 0 min'), walk);
+  assert.ok(walk.includes(`Zone 1 counts only from 84 bpm, as 29 of its 35 minutes did. ${most}`), walk);
+  assert.doesNotMatch(walk, /mTOR’s own/);
+  assert.ok((await said(beatsOf([35, 100]))).includes('as all 35 of its minutes did.'));
+  assert.ok((await said(beatsOf([35, 70]))).includes('Zone 1 counts only from 84 bpm, and none of its minutes got there.'));
+  assert.ok((await said(beatsOf([35, 135]))).includes('Zone 1 counts only from 84 bpm. The higher'));
+  // limits he set himself, low enough that counting starts in the third or in the last
+  assert.ok((await said(beatsOf([35, 90]), { limits: [60, 80, 100, 120] })).includes('Zones 1 to 2 count nothing for Load. Zone 3 counts only from 84 bpm, as all 35 of its minutes did.'));
+  const last = await said(beatsOf([35, 90]), { limits: [50, 60, 70, 71] });
+  assert.ok(last.includes('Zone 4, 70 bpm 0 min Zone 5, 71 bpm and up 35 min') && !last.includes('The higher the zone'), last);
+});
+
+test('mTOR’s own zones never claim that Apple Health has none', async () => {
+  // The app sends the same answer when Health has no zones, when its limits do not make five and when the read failed.
+  const { app, k } = await openBody();
+  const said = await openWorkout(app, bodyDay(k), 'Walk', 'Walking');
+  assert.match(said, /The zones are mTOR’s own, because mTOR could not get five from Apple Health\./);
+  assert.doesNotMatch(said, /gave none|has none|yours from Apple Health/);
+});
+
+test('a lift says its zones, and that the low one still has its lifting', async () => {
+  const two = await twoWorkouts();
+  const said = await openWorkout(two.app, two.day, two.lift, 'Strength training');
+  assert.match(said, /Zone 1, under 84 bpm 14 min Zone 2, 84 to 102 bpm 21 min Zone 3, 103 to 128 bpm 28 min Zone 4, 129 to 153 bpm 7 min Zone 5, 154 bpm and up 0 min Zone 1 adds no heart rate points\./);
+  await two.app.tap('cardClose');
+  const low = await openWorkout(two.app, two.day, two.lift, 'Strength training', { beats: beatsOf([70, 75]), heartLoad: 0 });
+  assert.match(low, /Lifting made it\. Every minute of heart rate was under 84 bpm, too easy to count\./);
+});
+
+test('the zones take the chosen Load color', async () => {
+  const { app, k } = await openBody();
+  await openWorkout(app, bodyDay(k), 'Walk', 'Walking');
+  for (const [pick, name] of [['grape', 'grape'], ['jade', 'jade'], ['spring', 'spring-green'], ['sunny', 'sunny'], ['turquoise', 'turquoise']]) {
+    app.run(`(S.settings.loadColour='${pick}',render())`);
+    assert.equal(app.screen().split(`<div class="zoned" style="--zone:var(--load-${name});--zone-pale:var(--load-${name}-pale)">`).length, 3, 'the chart and the card');
+  }
 });
 
 test('the usual, the last three and the day\'s Load say what they can, and repeat nothing above them', async () => {
@@ -1001,7 +1055,7 @@ test('the usual, the last three and the day\'s Load say what they can, and repea
 
 test('a workout with no heart rate takes its Load from the effort score and says so, with no line', async () => {
   const { app, k } = await openBody(), day = bodyDay(k, onlyWalk(k));
-  const bare = { covered: 0, beats: undefined, mean: undefined, top: undefined, easy: 0, steady: 0, hard: 0, heartLoad: undefined, effort: 4, estimated: false };
+  const bare = { covered: 0, beats: undefined, mean: undefined, top: undefined, zones: undefined, hard: 0, heartLoad: undefined, effort: 4, estimated: false };
   const said = await openWorkout(app, day, 'Walk', 'Walking', bare);
   assert.match(said, /Heart rate No heart rate for this walk\. The watch may have been off\. What made 3\.4 Its effort score did\. 4 of 10, for all 35 minutes\./);
   assert.match(said, /Nothing to change\. Wear your watch on the walk, so heart rate can set its Load\./);
@@ -1009,14 +1063,14 @@ test('a workout with no heart rate takes its Load from the effort score and says
   await app.tap('cardClose');
   assert.match(await openWorkout(app, day, 'Walk', 'Walking', { ...bare, estimated: true }), /Apple’s estimate, 4 of 10/);
   await app.tap('cardClose');
-  const thin = await openWorkout(app, day, 'Walk', 'Walking', { effort: 4, covered: 9, beats: [90], easy: 0, steady: 9, hard: 0 });
+  const thin = await openWorkout(app, day, 'Walk', 'Walking', { effort: 4, covered: 9, beats: beatsOf([9, 90], [26, null]) });
   assert.match(thin, /Too little heart rate to draw\. It covers 9 of the 35 minutes\. The watch may have been off\./);
   assert.doesNotMatch(app.screen(), /hrchart/);
 });
 
 test('with no heart rate and no effort score there is no Load, which is not zero', async () => {
   const { app, k } = await openBody(), day = bodyDay(k, onlyWalk(k, { load: undefined }));
-  const bare = { load: undefined, covered: 0, beats: undefined, mean: undefined, top: undefined, easy: 0, steady: 0, hard: 0, heartLoad: undefined };
+  const bare = { load: undefined, covered: 0, beats: undefined, mean: undefined, top: undefined, zones: undefined, hard: 0, heartLoad: undefined };
   const said = await openWorkout(app, day, 'Walk', 'Walking', bare);
   assert.match(said, /Walk –– Load 7:30 to 8:05 AM, 35 minutes No Load for this walk\. That is not zero\. Heart rate No heart rate and no effort score\. So there is nothing to work its Load out from\. What you can do Give it an effort score\. Set one in Apple’s Fitness app\. mTOR then gives the walk a Load\.$/);
   assert.doesNotMatch(said, /What made|The last|\b0 Load/);
@@ -1024,7 +1078,7 @@ test('with no heart rate and no effort score there is no Load, which is not zero
 
 test('a lift with no heart rate still has its lifting, and one with no length says why it has no Load', async () => {
   const two = await twoWorkouts();
-  const bare = { covered: 0, beats: undefined, mean: undefined, top: undefined, easy: 0, steady: 0, hard: 0, heartLoad: undefined };
+  const bare = { covered: 0, beats: undefined, mean: undefined, top: undefined, zones: undefined, hard: 0, heartLoad: undefined };
   const said = await openWorkout(two.app, two.day, two.lift, 'Strength training', bare);
   assert.match(said, /Heart rate No heart rate for this workout\..*What made 11\.2 Lifting made it: there is no heart rate to add\. Load came from lifting time alone, 2\.4 points a minute\./);
   await two.app.tap('cardClose');
@@ -1058,7 +1112,7 @@ test('a workout known only from its ticks is not read yet until Apple Health is 
   const walk = bodyDay(k).workouts[0], health = bodyDay(k).workouts[1];
   const ticked = { name: 'Sets in mTOR', start: health.start, end: health.end, load: 4.1, sets: 18, fuel: true };
   const day = bodyDay(k, { workouts: [walk, ticked] });
-  const bare = { beats: undefined, covered: 0, easy: 0, steady: 0, hard: 0, mean: undefined, top: undefined, heartLoad: undefined, lifting: 70 };
+  const bare = { beats: undefined, covered: 0, zones: undefined, hard: 0, mean: undefined, top: undefined, heartLoad: undefined, lifting: 70 };
   let at = ticked.end - 6e5;
   phone.last = () => ({ at });
   app.run('S.healthRead=null');
@@ -1111,8 +1165,8 @@ test('the page of a workout done in mTOR has how it felt under its Load, and a w
 
 test('an easy walk with a gap says its minutes with a heart rate were easy', async () => {
   const { app, k } = await openBody();
-  const said = await openWorkout(app, bodyDay(k), 'Walk', 'Walking', { minutes: 35, covered: 20, easy: 20, steady: 0, hard: 0 });
-  assert.match(said, /Every minute with a heart rate was easy, and easy minutes count nothing\./);
+  const said = await openWorkout(app, bodyDay(k), 'Walk', 'Walking', { beats: beatsOf([20, 80], [15, null]) });
+  assert.match(said, /Every minute with a heart rate was under 84 bpm, too easy to count\./);
 });
 
 test('sets with no workout around them have no time and no Load', async () => {

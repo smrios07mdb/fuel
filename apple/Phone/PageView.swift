@@ -339,10 +339,11 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
     private func readBodyWorkout(_ day: String, start: Double, name: String) {
         Task {
             let folder = folder
+            let apple = await BodyReads.shared.zones(start: start, name: name)
             let reply = await Task.detached {
                 let (now, calendar) = Self.clock(folder)
                 return (try? BodyWorkout.reply(
-                    folder: folder, day: day, start: start, name: name, now: now, calendar: calendar))
+                    folder: folder, day: day, start: start, name: name, apple: apple, now: now, calendar: calendar))
                     ?? .failed(day, start, name)
             }.value
             await tell("fuelBodyWorkout", reply)

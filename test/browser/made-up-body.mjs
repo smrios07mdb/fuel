@@ -320,28 +320,34 @@ export const bodyLoad = (k, day = loadDay(k), more = {}) => {
 
 // One workout's page, as apple/FuelCore/Sources/FuelCore/BodyWorkout.swift hands it to the page, for a workout of
 // `day` itself: the walk and the lifting of the pictures in docs/today-pages/. A made-up person, whose heart rate
-// counts from 84 bpm and is hard from 129.
+// counts from 84 bpm and is hard from 129. `limits` in `more` stands for Apple's zones: without it they are mTOR's own.
+const OWN_LIMITS = [84, 103, 129, 154];
 const WORKOUTS = {
   Walking: {
     beats: [76, 79, 82, ...Array.from({ length: 29 }, (_, i) => i === 17 ? 111 : 101 + (i * 3) % 8), 83, 80, 78],
-    steady: 29, hard: 0, steadyPoints: 13, hardPoints: 0, heartLoad: 3.4, lifting: 0, usual: 3.1, last: [3.1, 2.9, 3.3],
+    heartLoad: 3.4, lifting: 0, usual: 3.1, last: [3.1, 2.9, 3.3],
   },
   'Strength training': {
     // ten minutes of sets and rests, seven times over
     beats: Array.from({ length: 70 }, (_, i) => [78, 90, 106, 122, 108, 82, 100, 133 + i % 6, 116, 94][i % 10]),
-    steadyPoints: 58, hardPoints: 31, heartLoad: 9.6, lifting: 48, usual: 10.9, last: [10.4, 11.8, 10.9],
+    heartLoad: 9.6, lifting: 48, usual: 10.9, last: [10.4, 11.8, 10.9],
   },
 };
-export const bodyWorkout = (day, name, more = {}) => {
+// The zones of these minutes, as the app sorts them. Resting is 54 and top 179, by the two limits above.
+export const zonesOf = (beats, limits = OWN_LIMITS) => [undefined, ...limits].map((from, i) => {
+  const inside = beats.filter(v => v != null && limits.filter(at => Math.round(v) >= at).length === i), counted = inside.filter(v => v >= 84);
+  const points = counted.reduce((sum, v) => { const x = (v - 54) / 125; return sum + x * .64 * Math.exp(4 * x); }, 0);
+  return { from, minutes: inside.length, counted: counted.length, points: Math.round(points * 10) / 10 };
+});
+export const bodyWorkout = (day, name, { limits, ...more } = {}) => {
   const workout = day.workouts.find(w => w.name === name), shape = WORKOUTS[name] || WORKOUTS.Walking;
-  const known = shape.beats.filter(v => v != null), easy = known.filter(v => v < 84).length;
-  const hard = known.filter(v => v >= 129).length;
+  const beats = more.beats || shape.beats, known = beats.filter(v => v != null);
   return {
     ok: true, k: day.k, start: workout.start, name, load: workout.load,
-    minutes: shape.beats.length, covered: known.length, beats: shape.beats,
+    minutes: beats.length, covered: known.length, beats,
     mean: Math.round(known.reduce((a, b) => a + b, 0) / known.length), top: Math.max(...known),
-    steadyFrom: 84, hardFrom: 129, easy, steady: known.length - easy - hard, hard,
-    steadyPoints: shape.steadyPoints, hardPoints: shape.hardPoints, heartLoad: shape.heartLoad,
+    countsFrom: 84, zones: zonesOf(beats, limits), ...(limits && { appleZones: true }), hard: known.filter(v => v >= 129).length, hardFrom: 129,
+    heartLoad: shape.heartLoad,
     lifting: shape.lifting, liftingPoints: 2.4,
     usual: shape.usual, usualCount: 6, usualNeeded: 3, usualDays: 30,
     last: shape.last.map((load, i) => ({ k: addDays(day.k, [-3, -7, -10][i]), load })), lastDays: 90,

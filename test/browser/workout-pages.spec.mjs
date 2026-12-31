@@ -10,7 +10,7 @@ const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), '
 const DAY = bodyDay(TODAY);
 const [WALK, LIFT] = DAY.workouts;
 // no heart rate at all, as the app answers it
-const NO_HEART = { covered: 0, beats: undefined, mean: undefined, top: undefined, easy: 0, steady: 0, hard: 0, heartLoad: undefined };
+const NO_HEART = { covered: 0, beats: undefined, mean: undefined, top: undefined, zones: undefined, hard: 0, heartLoad: undefined };
 
 const title = page => page.getByRole('heading', { level: 1 });
 const first = page => page.locator('.rnow');
@@ -81,11 +81,13 @@ test('a walk: its Load, its heart rate, what made it, the last three and what to
   await expect(first(page).locator('.pnum p')).toHaveText('3.4 Load');
   await expect(first(page)).toContainText('7:30 to 8:05 AM, 35 minutes');
   await expect(first(page)).toContainText('0.3 above your usual walk, 3.1.');
-  expect(await headings(page)).toEqual(['Mostly steady: mean 100 bpm, top 111.', 'Steady minutes made all of it. Easy ones count nothing.', 'About the same each time.', 'Nothing to change.']);
-  // the line is drawn over both bands
-  for (const band of ['steady', 'hard']) expect((await page.locator(`.hrchart rect.${band}`).boundingBox()).height).toBeGreaterThan(8);
+  expect(await headings(page)).toEqual(['Mostly Zone 3: mean 100 bpm, top 111.', 'Zone 3 made most of it.', 'About the same each time.', 'Nothing to change.']);
+  // the line is drawn over the five bands, each with its number, and the key under it has the same five
+  for (const n of [1, 2, 3, 4, 5]) expect((await page.locator(`.hrchart rect.z${n}`).boundingBox()).height).toBeGreaterThan(8);
+  await expect(page.locator('.hrchart text.v')).toHaveText(['1', '2', '3', '4', '5']);
+  await expect(page.locator('.zkey i')).toHaveText(['1', '2', '3', '4', '5']);
   expect((await page.locator('.hrchart polyline').boundingBox()).width).toBeGreaterThan(250);
-  expect((await page.locator('.wbar i.steady').boundingBox()).width).toBeGreaterThan((await page.locator('.wbar i.easy').boundingBox()).width);
+  expect((await page.locator('.wbar i.z3').boundingBox()).width).toBeGreaterThan((await page.locator('.wbar i.z1').boundingBox()).width);
   await expect(page.locator('#app .btn.pri')).toHaveCount(0);
   await fits(page, 'walk');
 });
@@ -95,11 +97,10 @@ test('a workout from another app shows its kcal', async ({ context }) => {
   const phone = await openToday(context, { day, ticked: false }), { page } = phone;
   await page.evaluate(() => { S.workouts[today()] = [{ name: 'Running', min: 35, kcal: 310 }]; });
   await open(phone, 'Run', 'Running', {
-    beats: Array.from({ length: 35 }, (_, i) => 118 + (i * 7) % 34), easy: 0, steady: 15, hard: 20, mean: 135, top: 151,
-    steadyPoints: 12, hardPoints: 47, usual: 9.9, last: [{ k: '2030-01-12', load: 10.4 }, { k: '2030-01-08', load: 9.1 }],
+    beats: Array.from({ length: 35 }, (_, i) => 118 + (i * 7) % 34), limits: [129, 142, 154, 167], usual: 9.9, last: [{ k: '2030-01-12', load: 10.4 }, { k: '2030-01-08', load: 9.1 }],
   }, day);
   await expect(first(page)).toContainText('35 minutes, 310 kcal');
-  await expect(page.locator('#app')).toContainText('Hard minutes made most of it.');
+  await expect(page.locator('#app')).toContainText('Zone 1 counts only from 84 bpm, as all 12 of its minutes did.');
   await expect(page.getByRole('button', { name: 'Open the sets in Train' })).toHaveCount(0);
   await fits(page, 'other-app');
 });
@@ -170,4 +171,24 @@ test('the way back returns to the row the page was opened from', async ({ contex
     expect(await place(page)).toBe(at);
     expect((await row(page, name).boundingBox()).y).toBeCloseTo(box.y, 0);
   }
+});
+
+test('the five tones differ in every Load color, and the chart, the bar, the key and the rows share them', async ({ context }) => {
+  const phone = await openToday(context), { page } = phone;
+  // a made-up run through all five of Apple's zones, with ten minutes the watch missed
+  const beats = [80, 96, 118, 127, 131, 136, 139, 143, 147, 150, null, null, null, null, null, 146, 150, 153, 156, 158, 161, 164, 166, 168, 171, 173, 170, 165, 158, 151, 144, 137, 130, 121, 108];
+  await open(phone, 'Walk', 'Walking', { beats, limits: [129, 142, 154, 167] });
+  const colour = selector => page.locator(selector).first().evaluate(el => getComputedStyle(el).fill === 'none' || el.tagName !== 'rect' ? getComputedStyle(el).backgroundColor : getComputedStyle(el).fill);
+  for (const pick of ['jade', 'spring', 'sunny', 'turquoise', 'grape']) {
+    await page.evaluate(pick => { S.settings.loadColour = pick; render(); }, pick);
+    const tones = [];
+    for (const n of [1, 2, 3, 4, 5]) {
+      const tone = await colour(`.zkey .z${n}`);
+      for (const at of ['.hrchart rect', '.wbar i', '.sw']) expect(await colour(`${at}.z${n}`), `${pick} ${at} ${n}`).toBe(tone);
+      tones.push(tone);
+    }
+    expect(new Set(tones).size, `${pick}: ${tones}`).toBe(5);
+    await shot(page, `zones-${pick}`);
+  }
+  await fits(page, 'zones');
 });

@@ -602,26 +602,35 @@ function workoutKcal(k,b,w){
 }
 const wsum=(cls,name,value)=>rsum(`<i class="sw ${cls}"></i>${name}`,value);
 const minSaid=n=>n+' min';
-/* heart rate through it, a mark a minute, with steady and hard as bands. A minute with none leaves a gap */
+/* the five heart rate zones: Zone 1 is the first, and each ends where the next one starts */
+const zoneName=i=>'Zone '+(i+1);
+const zoneRange=(z,i)=>!i?`under ${z[1].from} bpm`:i===z.length-1?`${z[i].from} bpm and up`:z[i+1].from-z[i].from===1?`${z[i].from} bpm`:`${z[i].from} to ${z[i+1].from-1} bpm`;
+/* their tones, light to strong, are made of the chosen Load color (page/today.css) */
+function zoned(html){const own=CELL_LOADS[cellPick.load]||CELL_LOADS.grape;return `<div class="zoned" style="--zone:var(--${own});--zone-pale:var(--${own}-pale)">${html}</div>`}
+/* heart rate through it, a mark a minute, over the zones as bands. A minute with none leaves a gap */
 function heartChart(d,x){
-  const W=chartW,H=150,T=10,B=H-30,beats=d.beats,n=beats.length,known=beats.filter(v=>v!=null);
-  const lo=Math.floor(Math.min(d.steadyFrom-25,Math.min(...known)-5)/10)*10,hi=Math.ceil(Math.max(d.hardFrom+25,d.top+5)/10)*10;
-  const px=i=>n>1?i/(n-1)*W:W/2,y=v=>B-(v-lo)/(hi-lo)*(B-T),p=v=>v.toFixed(1);
+  const W=chartW,H=200,T=10,B=H-30,R=W-20,beats=d.beats,n=beats.length,known=beats.filter(v=>v!=null),z=d.zones,top=z.length-1;
+  const lo=Math.floor(Math.min(z[1].from-10,Math.min(...known)-5)/10)*10,hi=Math.ceil(Math.max(z[top].from+15,d.top+5)/10)*10;
+  const px=i=>n>1?i/(n-1)*R:R/2,y=v=>B-(v-lo)/(hi-lo)*(B-T),p=v=>v.toFixed(1);
   const runs=beats.reduce((list,v,i)=>{if(v==null)return list;const run=list[list.length-1];if(run&&run[run.length-1]===i-1)run.push(i);else list.push([i]);return list},[]);
-  const band=(cls,from,to)=>`<rect class="${cls}" x="0" y="${p(y(to))}" width="${W}" height="${p(y(from)-y(to))}"/>`;
+  // each band has its number in the gutter at the right, unless it is too low to hold one
+  const bands=z.map((one,i)=>{
+    const up=y(i<top?z[i+1].from:hi),down=y(i?one.from:lo);
+    return `<rect class="z${i+1}" x="0" y="${p(up)}" width="${W}" height="${p(down-up)}"/>`+(i?`<path class="zline" d="M0 ${p(down)}H${W}"/>`:'')
+      +(down-up>=13?`<text class="v" x="${W-6}" y="${p((up+down)/2+5.5)}" text-anchor="end">${i+1}</text>`:'');
+  }).join('');
   const line=runs.map(run=>run.length>1?`<polyline points="${run.map(i=>p(px(i))+','+p(y(beats[i]))).join(' ')}"/>`
     :`<circle cx="${p(px(run[0]))}" cy="${p(y(beats[run[0]]))}" r="2.500"/>`).join('');
   const[from,to]=[clockOf(new Date(x.start),x.zone),clockOf(new Date(x.end),x.zone)];
   const says=`Heart rate from ${span(x.start,x.end,x.zone)}. Mean ${r0(d.mean)} bpm, top ${r0(d.top)}. ${minutesSaid(d)}.`;
-  return `<div class="chart rchart hrchart"><svg role="img" aria-label="${says}" viewBox="0 0 ${W} ${H}">${
-    band('steady',d.steadyFrom,d.hardFrom)+band('hard',d.hardFrom,hi)}${line}<path class="base" d="M0 ${B}H${W}"/><text x="0" y="${H-6}">${
-    from.slice(-2)===to.slice(-2)?from.slice(0,-3):from}</text><text x="${W}" y="${H-6}" text-anchor="end">${to}</text></svg></div>
-    <div class="legend" aria-hidden="true"><span><i class="steady"></i>steady</span><span><i></i>hard</span></div>`;
+  return zoned(`<div class="chart rchart hrchart"><svg role="img" aria-label="${says}" viewBox="0 0 ${W} ${H}">${bands}${line}<path class="base" d="M0 ${B}H${W}"/><text x="0" y="${H-6}">${
+    from.slice(-2)===to.slice(-2)?from.slice(0,-3):from}</text><text x="${R}" y="${H-6}" text-anchor="end">${to}</text></svg></div>
+    <div class="legend zkey" aria-hidden="true"><span>Zone</span>${z.map((_,i)=>`<i class="z${i+1}">${i+1}</i>`).join('')}</div>`);
 }
-const minutesSaid=d=>`${plural(d.easy,'minute')} easy, ${d.steady} steady, ${d.hard} hard`;
+const minutesSaid=d=>d.zones.map((z,i)=>z.minutes&&`${plural(z.minutes,'minute')} in ${zoneName(i)}`).filter(Boolean).join(', ');
 /* what the minutes were, most of them first: a title that claims no more than they show */
 function mostly(d){
-  const list=[['easy',d.easy],['steady',d.steady],['hard',d.hard]].filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
+  const list=d.zones.map((z,i)=>[zoneName(i),z.minutes]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
   return list[0][1]*2>d.covered?'Mostly '+list[0][0]:`Part ${list[0][0]}, part ${list[1][0]}`;
 }
 /* noun: "walk" or "workout". A lift can also be without a Load for having no length to go by */
@@ -633,18 +642,29 @@ function heartCard(d,x,noun,lifts){
   if(d.effort!=null)return card('Too little heart rate to draw.',`It covers ${d.covered} of the ${plural(d.minutes,'minute')}. The watch may have been off.`);
   return rcard('Heart rate',`${mostly(d)}: mean ${r0(d.mean)} bpm, top ${r0(d.top)}.`,heartChart(d,x));
 }
-/* the title of "What made it" when heart rate set the Load: which minutes did */
+/* the title of "What made it" when heart rate set the Load: which zone's minutes did */
 function madeBy(d){
-  const free=d.easy?' Easy ones count nothing.':'';
-  if(d.lifting){
-    if(!d.covered)return 'Lifting made it: there is no heart rate to add.';
-    if(!d.steady&&!d.hard)return 'Lifting made it. Every minute of heart rate was too easy to count.';
-    if(d.load>d.heartLoad)return `Heart rate gave ${one(d.heartLoad)}. Lifting added the rest, because heart rate undercounts lifting.`;
+  if(d.lifting&&!d.covered)return 'Lifting made it: there is no heart rate to add.';
+  const did=d.zones.map((z,i)=>({...z,name:zoneName(i)})).filter(z=>z.counted).sort((a,b)=>b.points-a.points),[most]=did;
+  if(!most)return d.lifting?`Lifting made it. Every minute of heart rate was under ${d.countsFrom} bpm, too easy to count.`
+    :`Every minute${d.covered<d.minutes?' with a heart rate':''} was under ${d.countsFrom} bpm, too easy to count.`;
+  if(d.lifting&&d.load>d.heartLoad)return `Heart rate gave ${one(d.heartLoad)}. Lifting added the rest, because heart rate undercounts lifting.`;
+  if(did.length===1)return `${most.name} made all of it.`;
+  const all=did.reduce((sum,z)=>sum+z.points,0),fewer=did.some(z=>z.minutes>most.minutes);
+  if(did.every(z=>z.points===most.points))return `${andList(did.map(z=>z.name))} made the same share of it.`;
+  return `${most.name} made ${most.points*2>all?'most of it':'more of it than any other zone'}${fewer?', though it had fewer minutes':''}.`;
+}
+/* which zones count for Load. Load starts to count at a heart rate of its own, which can fall inside a zone of Apple's */
+function zonesCount(d){
+  const z=d.zones,at=d.countsFrom,n=z.length,k=z.filter((one,i)=>i&&one.from<=at).length,whole=k>0&&z[k].from===at;
+  const under=k===1?'Zone 1':`Zones 1 to ${k}`,s=k===1?'s':''; // the zones under the one where counting starts
+  const parts=[k&&(d.lifting?`${under} add${s} no heart rate points.`:`${under} count${s} nothing for Load.`)];
+  if(!whole){
+    const {minutes,counted}=z[k];
+    parts.push(`${zoneName(k)} counts only from ${at} bpm${!minutes?'':counted===minutes?`, as ${minutes===1?'its minute':`all ${minutes} of its minutes`} did`:counted?`, as ${counted} of its ${minutes} minutes did`:', and none of its minutes got there'}.`);
   }
-  if(!d.steady&&!d.hard)return `Every minute${d.covered<d.minutes?' with a heart rate':''} was easy, and easy minutes count nothing.`;
-  if(!d.hard)return 'Steady minutes made all of it.'+free;
-  if(!d.steady)return 'Hard minutes made all of it.'+free;
-  return d.hardPoints>d.steadyPoints?`Hard minutes made most of it${d.hard<d.steady?', though there were fewer of them':''}.`:'Steady minutes made most of it.';
+  if(k<n-1)parts.push('The higher the zone, the more a minute counts: Zone 5 counts most.');
+  return parts.filter(Boolean).join(' ');
 }
 /* what made its Load, and whether that came from heart rate or from the effort score */
 function workoutMadeCard(d){
@@ -653,13 +673,13 @@ function workoutMadeCard(d){
   if(d.effort!=null)return rcard(kicker,d.lifting?'Its effort score and the lifting did.':'Its effort score did.',
     `<p class="rline">${d.estimated?'Apple’s estimate, ':''}${r0(d.effort)} of 10, for all ${plural(d.minutes,'minute')}${d.lifting?`, plus ${lifted}`:''}.</p>`);
   if(!d.covered)return d.lifting?rcard(kicker,madeBy(d),rnote(`Load came from lifting time alone, ${d.liftingPoints} points a minute.`)):'';
-  const gap=d.minutes-d.covered,parts=[['easy',d.easy],['steady',d.steady],['hard',d.hard],['gap',gap]].filter(x=>x[1]>0);
-  const bar=`<div class="wbar" aria-hidden="true">${parts.map(([c,n])=>`<i class="${c}" style="width:${r1(n/d.minutes*100)}%"></i>`).join('')}</div>`;
-  const rows=wsum('easy',d.lifting?'Easy, no heart rate points':'Easy, counts nothing',minSaid(d.easy))
-    +wsum('steady',!d.lifting&&!d.hard&&d.steady?'Steady, all of the Load':'Steady',minSaid(d.steady))
-    +wsum('hard',d.hard?'Hard, counts most per minute':'Hard',minSaid(d.hard))+(gap>0?wsum('gap','No heart rate',minSaid(gap)):'');
+  const gap=d.minutes-d.covered,parts=[...d.zones.map((z,i)=>['z'+(i+1),z.minutes,i+1]),['gap',gap,'']].filter(x=>x[1]>0);
+  // a number where the part is wide enough for one. The rows under it are in the same order
+  const bar=`<div class="wbar" aria-hidden="true">${parts.map(([c,n,name])=>`<i class="${c}" style="width:${r1(n/d.minutes*100)}%">${n/d.minutes>=.08?name:''}</i>`).join('')}</div>`;
+  const rows=d.zones.map((z,i)=>wsum('z'+(i+1),`${zoneName(i)}, ${zoneRange(d.zones,i)}`,minSaid(z.minutes))).join('')+(gap>0?wsum('gap','No heart rate',minSaid(gap)):'');
   const from=gap>0&&`Load came from heart rate, which covered ${d.covered} of the ${plural(d.minutes,'minute')}${d.lifting?`, plus ${lifted}`:''}.`;
-  return rcard(kicker,madeBy(d),bar+rows+rnote(from));
+  const whose=d.appleZones?'The zones are yours from Apple Health.':'The zones are mTOR’s own, because mTOR could not get five from Apple Health.';
+  return rcard(kicker,madeBy(d),zoned(bar+rows)+rnote(zonesCount(d)+' '+whose)+rnote(from));
 }
 /* the last of its name. said: the name as it goes in a sentence */
 function lastCard(d,said){
@@ -683,7 +703,7 @@ function workoutDo(k,x,d,{mine,noun,sets}){
     return card('Food is done for today.');
   }
   if(d.effort!=null)return card('Nothing to change.',`Wear your watch on the ${noun}, so heart rate can set its Load.`);
-  return card('Nothing to change.',noun==='walk'&&d.covered===d.minutes&&!d.hard?'A walk with no hard minutes fits every day, also on Rest.':'');
+  return card('Nothing to change.',noun==='walk'&&d.covered===d.minutes&&!d.hard&&d.top<d.hardFrom?`This one stayed under ${d.hardFrom} bpm. A walk like that fits every day, also on Rest.`:'');
 }
 /* the top of the page: the Load, when it was and how it compares */
 function workoutTop(icon,load,lines){

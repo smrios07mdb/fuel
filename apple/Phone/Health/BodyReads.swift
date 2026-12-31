@@ -34,6 +34,11 @@ import UIKit
         await HealthReads(health, calendar: HealthDays.calendar()).kinds(since: since, in: folder)
     }
 
+    /// The limits of his heart rate zones for one workout, as Apple Health has them.
+    func zones(start: Double, name: String) async -> [Double]? {
+        await HealthReads(health, calendar: HealthDays.calendar()).zones(start: start, name: name)
+    }
+
     func update() { runs.update() }
 
     /// Whether Today waits for a read, or for one that failed.
