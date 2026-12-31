@@ -327,8 +327,9 @@ Sergio, Dec 30, 2026: "This should have hr zones", and no drawings first. Zones 
 
 ![A made-up run in Apple's zones, and a walk in mTOR's own](today-pages/built/workout-zones.png)
 
-- Each of the five has a row: its name, its range in bpm and its minutes, also when they are 0. "No heart rate" keeps a row of its own. The bar has the same parts in the same order.
-- The chart has the zones as bands, each with its number and a line where it starts, and a key.
+- A zone with minutes has a row: its name, its range in bpm and its minutes. "No heart rate" keeps a row of its own. The bar has the same parts in the same order.
+- A zone with no minutes has no row. One muted line under the rows names them, as "No minutes in Zones 4 and 5" (Dec 31, 2026, `docs/design/dec31-after-the-week`, fix 1). The picture above is from before that.
+- The chart has the zones as bands, each with its number and a line where it starts. A band under 13 points high has no number. The chart then keeps a key under it.
 - The tones go from nearly white to the full Load color he chose. No zone is told by its tone alone: the number or the name is beside it. A part of the bar too narrow for its number is known by its place, which is the order of the rows.
 - The title names the zone that made most of the Load, by the points its minutes earned.
 - One note says which zones count nothing, or from what heart rate the first one counts, that Zone 5 counts most, and whose zones these are. `docs/body.md`, "What a workout's page is given", has where they come from.

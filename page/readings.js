@@ -614,18 +614,21 @@ function heartChart(d,x){
   const px=i=>n>1?i/(n-1)*R:R/2,y=v=>B-(v-lo)/(hi-lo)*(B-T),p=v=>v.toFixed(1);
   const runs=beats.reduce((list,v,i)=>{if(v==null)return list;const run=list[list.length-1];if(run&&run[run.length-1]===i-1)run.push(i);else list.push([i]);return list},[]);
   // each band has its number in the gutter at the right, unless it is too low to hold one
+  let unnumbered=false;
   const bands=z.map((one,i)=>{
-    const up=y(i<top?z[i+1].from:hi),down=y(i?one.from:lo);
+    const up=y(i<top?z[i+1].from:hi),down=y(i?one.from:lo),room=down-up>=13;
+    unnumbered||=!room;
     return `<rect class="z${i+1}" x="0" y="${p(up)}" width="${W}" height="${p(down-up)}"/>`+(i?`<path class="zline" d="M0 ${p(down)}H${W}"/>`:'')
-      +(down-up>=13?`<text class="v" x="${W-6}" y="${p((up+down)/2+5.5)}" text-anchor="end">${i+1}</text>`:'');
+      +(room?`<text class="v" x="${W-6}" y="${p((up+down)/2+5.5)}" text-anchor="end">${i+1}</text>`:'');
   }).join('');
   const line=runs.map(run=>run.length>1?`<polyline points="${run.map(i=>p(px(i))+','+p(y(beats[i]))).join(' ')}"/>`
     :`<circle cx="${p(px(run[0]))}" cy="${p(y(beats[run[0]]))}" r="2.500"/>`).join('');
   const[from,to]=[clockOf(new Date(x.start),x.zone),clockOf(new Date(x.end),x.zone)];
   const says=`Heart rate from ${span(x.start,x.end,x.zone)}. Mean ${r0(d.mean)} bpm, top ${r0(d.top)}. ${minutesSaid(d)}.`;
+  // the key only when a band has no number: nothing else would name that band's tone
+  const key=unnumbered?`<div class="legend zkey" aria-hidden="true"><span>Zone</span>${z.map((_,i)=>`<i class="z${i+1}">${i+1}</i>`).join('')}</div>`:'';
   return zoned(`<div class="chart rchart hrchart"><svg role="img" aria-label="${says}" viewBox="0 0 ${W} ${H}">${bands}${line}<path class="base" d="M0 ${B}H${W}"/><text x="0" y="${H-6}">${
-    from.slice(-2)===to.slice(-2)?from.slice(0,-3):from}</text><text x="${R}" y="${H-6}" text-anchor="end">${to}</text></svg></div>
-    <div class="legend zkey" aria-hidden="true"><span>Zone</span>${z.map((_,i)=>`<i class="z${i+1}">${i+1}</i>`).join('')}</div>`);
+    from.slice(-2)===to.slice(-2)?from.slice(0,-3):from}</text><text x="${R}" y="${H-6}" text-anchor="end">${to}</text></svg></div>${key}`);
 }
 const minutesSaid=d=>d.zones.map((z,i)=>z.minutes&&`${plural(z.minutes,'minute')} in ${zoneName(i)}`).filter(Boolean).join(', ');
 /* what the minutes were, most of them first: a title that claims no more than they show */
@@ -676,7 +679,10 @@ function workoutMadeCard(d){
   const gap=d.minutes-d.covered,parts=[...d.zones.map((z,i)=>['z'+(i+1),z.minutes,i+1]),['gap',gap,'']].filter(x=>x[1]>0);
   // a number where the part is wide enough for one. The rows under it are in the same order
   const bar=`<div class="wbar" aria-hidden="true">${parts.map(([c,n,name])=>`<i class="${c}" style="width:${r1(n/d.minutes*100)}%">${n/d.minutes>=.08?name:''}</i>`).join('')}</div>`;
-  const rows=d.zones.map((z,i)=>wsum('z'+(i+1),`${zoneName(i)}, ${zoneRange(d.zones,i)}`,minSaid(z.minutes))).join('')+(gap>0?wsum('gap','No heart rate',minSaid(gap)):'');
+  // a row for each zone with minutes, and one line that names the others
+  const none=d.zones.map((z,i)=>z.minutes?0:i+1).filter(Boolean);
+  const rows=d.zones.map((z,i)=>z.minutes?wsum('z'+(i+1),`${zoneName(i)}, ${zoneRange(d.zones,i)}`,minSaid(z.minutes)):'').join('')+(gap>0?wsum('gap','No heart rate',minSaid(gap)):'')
+    +(none.length?`<div class="rsum nomin"><span>No minutes in ${none.length>1?'Zones':'Zone'} ${andList(none)}</span></div>`:'');
   const from=gap>0&&`Load came from heart rate, which covered ${d.covered} of the ${plural(d.minutes,'minute')}${d.lifting?`, plus ${lifted}`:''}.`;
   const whose=d.appleZones?'The zones are yours from Apple Health.':'The zones are mTOR’s own, because mTOR could not get five from Apple Health.';
   return rcard(kicker,madeBy(d),zoned(bar+rows)+rnote(zonesCount(d)+' '+whose)+rnote(from));

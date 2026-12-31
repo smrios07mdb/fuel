@@ -82,10 +82,13 @@ test('a walk: its Load, its heart rate, what made it, the last three and what to
   await expect(first(page)).toContainText('7:30 to 8:05 AM, 35 minutes');
   await expect(first(page)).toContainText('0.3 above your usual walk, 3.1.');
   expect(await headings(page)).toEqual(['Mostly Zone 3: mean 100 bpm, top 111.', 'Zone 3 made most of it.', 'About the same each time.', 'Nothing to change.']);
-  // the line is drawn over the five bands, each with its number, and the key under it has the same five
+  // the line is drawn over the five bands, each with its number, so there is no key under it
   for (const n of [1, 2, 3, 4, 5]) expect((await page.locator(`.hrchart rect.z${n}`).boundingBox()).height).toBeGreaterThan(8);
   await expect(page.locator('.hrchart text.v')).toHaveText(['1', '2', '3', '4', '5']);
-  await expect(page.locator('.zkey i')).toHaveText(['1', '2', '3', '4', '5']);
+  await expect(page.locator('.zkey')).toHaveCount(0);
+  // a row for each zone with minutes, and one line for the rest
+  await expect(page.locator('.zoned .rsum b')).toHaveText(['6 min', '8 min', '21 min']);
+  await expect(page.locator('.zoned .nomin')).toHaveText('No minutes in Zones 4 and 5');
   expect((await page.locator('.hrchart polyline').boundingBox()).width).toBeGreaterThan(250);
   expect((await page.locator('.wbar i.z3').boundingBox()).width).toBeGreaterThan((await page.locator('.wbar i.z1').boundingBox()).width);
   await expect(page.locator('#app .btn.pri')).toHaveCount(0);
@@ -173,7 +176,20 @@ test('the way back returns to the row the page was opened from', async ({ contex
   }
 });
 
-test('the five tones differ in every Load color, and the chart, the bar, the key and the rows share them', async ({ context }) => {
+test('a zone too narrow for its number keeps the whole key, in the tones of the chart', async ({ context }) => {
+  const phone = await openToday(context), { page } = phone;
+  // a 3 bpm zone under a top of 190
+  await open(phone, 'Walk', 'Walking', { beats: [...Array(34).fill(100), 190], limits: [129, 132, 154, 167] });
+  await expect(page.locator('.hrchart text.v')).toHaveText(['1', '3', '4', '5']);
+  await expect(page.locator('.zkey i')).toHaveText(['1', '2', '3', '4', '5']);
+  for (const n of [1, 2, 3, 4, 5]) {
+    const band = await page.locator(`.hrchart rect.z${n}`).evaluate(el => getComputedStyle(el).fill);
+    expect(await page.locator(`.zkey .z${n}`).evaluate(el => getComputedStyle(el).backgroundColor), `zone ${n}`).toBe(band);
+  }
+  await fits(page, 'narrow-zone');
+});
+
+test('the five tones differ in every Load color, and the chart, the bar and the rows share them', async ({ context }) => {
   const phone = await openToday(context), { page } = phone;
   // a made-up run through all five of Apple's zones, with ten minutes the watch missed
   const beats = [80, 96, 118, 127, 131, 136, 139, 143, 147, 150, null, null, null, null, null, 146, 150, 153, 156, 158, 161, 164, 166, 168, 171, 173, 170, 165, 158, 151, 144, 137, 130, 121, 108];
@@ -183,8 +199,8 @@ test('the five tones differ in every Load color, and the chart, the bar, the key
     await page.evaluate(pick => { S.settings.loadColour = pick; render(); }, pick);
     const tones = [];
     for (const n of [1, 2, 3, 4, 5]) {
-      const tone = await colour(`.zkey .z${n}`);
-      for (const at of ['.hrchart rect', '.wbar i', '.sw']) expect(await colour(`${at}.z${n}`), `${pick} ${at} ${n}`).toBe(tone);
+      const tone = await colour(`.hrchart rect.z${n}`);
+      for (const at of ['.wbar i', '.sw']) expect(await colour(`${at}.z${n}`), `${pick} ${at} ${n}`).toBe(tone);
       tones.push(tone);
     }
     expect(new Set(tones).size, `${pick}: ${tones}`).toBe(5);
