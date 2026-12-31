@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replaceOff, replace, pickFile, importFile, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, PROGRAM_B, loadProgram, training, logSets, withTwoBlocks, eraseAll, setClock, block, phoneInbox, watchApp, arrive, tapTime, entryOf, setEntry, writePhone, connected, openBody, words, eatDays, moveTo, meal, addProgramTo, onTrain, onExercise } from './helpers.mjs';
+import { flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replaceOff, replace, pickFile, importFile, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, PROGRAM_B, loadProgram, training, logSets, withTwoBlocks, eraseAll, setClock, block, phoneInbox, watchApp, arrive, tapTime, entryOf, setEntry, writePhone, connected, openBody, words, eatDays, moveTo, meal, addProgramTo, onTrain, onExercise, openNote } from './helpers.mjs';
 
 // Back up now, on Settings, Backup, and back to Foods.
 async function backUp(app) {
@@ -2981,4 +2981,36 @@ test('Settings has a row of named swatches for Load\'s colour and for the card, 
   const web = openApp();
   web.run("ui.tab='settings';ui.sp=null;render()");
   assert.doesNotMatch(web.screen(), /id="colours"/);
+});
+
+// The switch of the morning note (docs/design/dec29-sleep-causes, "A switch"): Settings, under "You", on at first.
+test('Settings has the "Morning note" switch under "You", on at first; turned off, the scores show at once and nothing asks', async () => {
+  const { app, k } = await openNote('08:00');
+  assert.match(app.screen(), /id="mnote"/);
+  await app.tap('tab', { t: 'settings' });
+  const row = () => app.screen().match(/<button class="row switch" data-a="morningNote" role="switch" aria-checked="(true|false)">.*?<\/button>/)[0];
+  assert.match(words(app.screen()), /You Daily targets .* Profile .* Morning note Asks how you woke up before your scores show\. /);
+  assert.match(row(), /aria-checked="true"/);
+  assert.ok(app.screen().indexOf('data-a="morningNote"') < app.screen().indexOf('Data in'), 'under "You"');
+  await app.tap('morningNote');
+  assert.match(row(), /aria-checked="false"/);
+  assert.match(words(row()), /Morning note Off\. Your scores show as mTOR opens\./);
+  assert.equal(JSON.parse(app.localStorage.getItem('fuel.v1')).settings.morningNote, false);
+  await app.tap('home');
+  assert.doesNotMatch(app.screen(), /id="mnote"/);
+  assert.match(words(app.screen()), /Sleep .* ATP .* Health today, against usual .* This week/);
+  assert.equal(app.json(`S.mornings['${k}'] || null`), null, 'turning it off answers nothing');
+  // on again the same morning, it asks
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('morningNote');
+  assert.equal(JSON.parse(app.localStorage.getItem('fuel.v1')).settings.morningNote, true);
+  await app.tap('home');
+  assert.match(app.screen(), /id="mnote"/);
+});
+
+test('the website has no Today, so its Settings has no switch for the note', async () => {
+  const app = openApp();
+  await app.tap('tab', { t: 'settings' });
+  assert.match(words(app.screen()), /You Daily targets /);
+  assert.doesNotMatch(app.screen(), /morningNote|Morning note/);
 });

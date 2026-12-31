@@ -498,16 +498,51 @@ function editNumbers(){ // chosen rows first, in their order, then the rest
   sheet('Health today',`<p class="note" style="margin-bottom:8px">Ticked readings show on Today, in this order.</p>${on.map(row).join('')}${Object.keys(NUMS).filter(id=>!on.includes(id)).map(id=>row(id,-1)).join('')}
     <button class="btn pri full" style="margin-top:16px" data-a="close">Done</button>`,'Today',true);
 }
+/* ---------- the morning note ---------- */
+/* How rested, drinks, ill: asked on Today before the scores show (docs/design/dec29-sleep-causes, section 3). It is asked
+   once a day, on the day itself, once the night is in and for NOTE_HOURS after he woke. While it waits, Today holds back
+   what the night gave: the three scores, the readings and the week. Skipping stores the day with `at` alone, so it is
+   never asked again. S.mornings and the switch are in page/data.js.
+   ui.note: {k, a, sheet} the answers chosen and not yet stored, on Today's card or in the Sleep page's sheet */
+const NOTE_HOURS=4;
+const NOTE_QS=[['rested','How rested do you feel?'],['drinks','Drinks last night?'],['ill','Ill today?']];
+const noteDraft=(k,inSheet)=>ui.note&&ui.note.k===k&&!!ui.note.sheet===!!inSheet?ui.note.a:null;
+function noteDue(k,b){
+  if(!morningNoteOn()||!healthOn()||k!==bodyToday()||S.mornings[k])return false;
+  if(!b||!b.ok||(b.of||k)!==k||b.asleep==null||!isNum(b.wake))return false; // no night yet, or the scores of a day before
+  const since=Date.now()-b.wake;
+  return since>=0&&(since<NOTE_HOURS*36e5||!!noteDraft(k)); // one he is answering stays until he is done
+}
+/* the three questions. Nothing is chosen at the start, and a tap on a chosen answer clears it */
+function noteQuestions(a){
+  const seg=(q,label,list)=>`<div class="seg" role="group" aria-label="${label}">${list.map(([v,text,said])=>{const on=a[q]===v;
+    return `<button data-a="noteSet" data-q="${q}" data-v="${+v}" class="${on?'on':''}" aria-pressed="${on}"${said?` aria-label="${said}"`:''}>${text}</button>`}).join('')}</div>`;
+  const two=q=>seg(q,NOTE_QS.find(x=>x[0]===q)[1],[[true,'Yes'],[false,'No']]);
+  return `<div class="q"><b>${NOTE_QS[0][1]}</b>${seg('rested',NOTE_QS[0][1],[1,2,3,4,5].map(n=>[n,n,n===1?'1, worn out':n===5?'5, fully rested':'']))}<div class="ends" aria-hidden="true"><span>1 worn out</span><span>5 fully rested</span></div></div>
+    <div class="q two"><b>${NOTE_QS[1][1]}</b>${two('drinks')}</div><div class="q two"><b>${NOTE_QS[2][1]}</b>${two('ill')}</div>`;
+}
+/* Skip is at the top, so it is on the first screen of every phone at every text size */
+const noteCard=k=>`<div class="card bcard mnote" id="mnote"><div class="nhead"><div><div class="micro">Before your scores</div><h2>How did you wake up?</h2></div><button class="btn skip" data-a="noteSkip">Skip</button></div>
+  ${noteQuestions(noteDraft(k)||{})}<button class="btn pri full" data-a="noteDone">Show my scores</button></div>`;
+/* a question left open has no field, and a day with none answered is `at` alone: asked and skipped */
+function noteStore(k,a={}){
+  const m={at:Date.now()};
+  if([1,2,3,4,5].includes(a.rested))m.rested=a.rested;
+  for(const q of ['drinks','ill'])if(typeof a[q]==='boolean')m[q]=a[q];
+  S.mornings[k]=m;ui.note=null;save();
+}
 const chevron=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d<0?'M15 5l-7 7 7 7':'M9 5l7 7-7 7'}"/></svg>`;
 /* the week view. ATP opened is behind Tor */
 const todayLinks=()=>window.fuelHealth.bodyWeek?`<div class="card tlinks">${linkRow(bicon('week','vtint'),'This week','data-a="bodyWeekOpen"')}</div>`:'';
 function vToday(){
   const k=bodyKey(),now=k===bodyToday(),b=bodyDays[k];
-  if(ui.span&&healthOn())return vBodyWeek();
+  // the note waits: a page of scores left open the day before is held back too. A workout's page opens from My day, which stays
+  const due=noteDue(k,b),page=!due||!!ui.card&&ui.card.id==='workout';
+  if(ui.span&&healthOn()&&!due)return vBodyWeek();
   // while an update has the readings read again these are the last scores, maybe those of a day before
   const from=b&&b.of||k,fresh=now&&from===k,any=b&&(b.ready!=null||b.sleep!=null||b.load!=null);
-  if(ui.ready&&b&&b.ok&&b.readings)return vReady(from,b,fresh); // also from a reading's page, which it goes back to
-  if(ui.card&&healthOn())return vCard(k,from,b&&b.ok?b:null,fresh);
+  if(ui.ready&&b&&b.ok&&b.readings&&!due)return vReady(from,b,fresh); // also from a reading's page, which it goes back to
+  if(ui.card&&healthOn()&&page)return vCard(k,from,b&&b.ok?b:null,fresh);
   const nav=(n,label,sign)=>`<button class="btn round" data-a="bodyStep" data-n="${n}" aria-label="${label}">${sign}</button>`;
   // the large title has no room for a year beside the buttons, so the line under it says it
   const head=`<div class="top foodtop"><div><h1>${now?'Today':monthDay(k)}</h1><p>${now?niceDate(k)+(k===today()?'':', until you sleep'):dayDiff(k,bodyToday())===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})+(oldDay(k)?', '+k.slice(0,4):'')}</p></div><div class="datenav">${nav(-1,'Previous day',BACK)}${now?'':nav(1,'Next day',NEXT)}${gearBtn()}</div></div>${recoverNote()}${now?goalNotice():''}`;
@@ -515,6 +550,8 @@ function vToday(){
   const wait=(b,more='')=>say(rereadLine(b),more+(b.waits==='failed'?`<div class="btns" style="margin:12px 0 8px">${btn(['Try again','data-a="bodyReread"'])}</div>`:''));
   const rest=myDay(k,b&&b.ok?b:null,workout)+todayLinks();
   let h;
+  // My day stays, and what the night gave is held back until the note is answered or skipped
+  if(due)return head+`<div class="reads tgrid broad">${noteCard(k)+myDay(k,b,workout)}</div>`;
   const empty=()=>({numbers:bodyRows().map(id=>({id}))}); // every row with two dashes
   if(!healthOn())h=cellCard({state:'unlinked'},k,workout).html+myDay(k,null,workout);
   else if(!b)h=say(rereadLine(bodyRead())||'Reading this day…')+rest;
@@ -765,6 +802,16 @@ Object.assign(A,{
   bodyWeekClose(){ui.span=null;if(ui.ready){render();window.scrollTo(0,ui.spanAt||0)}else backToToday();askBody()},
   bodySpan(d){if(!Object.hasOwn(SPANS,d.s))return;ui.span=d.s;render();askBodyWeek()},
   bodyWeekAsk(){delete bodyWeeks[ui.span];render();askBodyWeek()},
+  // the morning note. On Today the day is the one it shows; in the sheet, the one it was opened for
+  noteSet(d){
+    const inSheet=!!(ui.note&&ui.note.sheet&&sheetOpen()),k=inSheet?ui.note.k:bodyKey(),v=d.q==='rested'?+d.v:d.v==='1';
+    if(!NOTE_QS.some(q=>q[0]===d.q)||d.q==='rested'&&![1,2,3,4,5].includes(v))return;
+    if(!inSheet&&!noteDraft(k))ui.note={k,a:{}};
+    const a=ui.note.a;if(a[d.q]===v)delete a[d.q];else a[d.q]=v;
+    if(inSheet)noteSheet();else render();
+  },
+  noteDone(){const k=bodyKey();noteStore(k,noteDraft(k)||{});window.scrollTo(0,0);render()},
+  noteSkip(){noteStore(bodyKey());window.scrollTo(0,0);render()},
 /* ---------- the chosen readings ---------- */
 /* which readings Today can show and shows, and in what order. The choice is stored on the phone */
   bodyRow(d){const on=bodyRows();setBodyRows(on.includes(d.id)?on.filter(x=>x!==d.id):[...on,d.id])},
