@@ -8,7 +8,7 @@ One size: Apple Watch Ultra, 211 by 257 points. Light first, then Black. No text
 
 | Picture | Shows |
 | --- | --- |
-| [1-main-screen.png](1-main-screen.png) | The first screen with all ten numbers, and how the crown scrolls it |
+| [1-main-screen.png](1-main-screen.png) | The first screen with all ten numbers, how the crown scrolls it, and how it opens by day |
 | [2-states.png](2-states.png) | A number that is missing, old, not fresh, or not here yet |
 | [3-watch-face.png](3-watch-face.png) | The numbers as watch face parts, on his face |
 
@@ -39,7 +39,18 @@ Good is lime. Worth a look is sun. Neither is the card colour. These are the iPh
 
 **What changes.** The two tiles, "HRV" and "Rest HR", become the list. It shows the numbers ticked in Edit on the iPhone, in his order. A change in Edit shows on the watch at the next sync.
 
-**The crown.** The screen scrolls as it does now, and the top row stays in place. With ten numbers it is 858 points long, a little over four screens. With the first six it is about 630. As it opens, the cells, the aim and the first number show.
+**The crown.** The screen scrolls as it does now, and the top row stays in place. With ten numbers it is 858 points long, a little over three screens of 257. With the first six it is about 630, two and a half screens.
+
+**What shows as it opens.** It depends on what stands above the list.
+
+| State | Before the crown is turned |
+| --- | --- |
+| A morning before the live ATP | The cells, the aim and the first number |
+| By day, with a live ATP: "This morning 72" and its line of why stand above the list | The heading "Against usual" and no number. A small turn shows three numbers |
+| By day, with a warning too | Neither the heading nor a number. The warning and the two lines fill the screen. One turn shows the numbers |
+| A day with no ATP: the block stands above the list | The heading and no number, as in picture 2 |
+
+So by day, which is most of the time, no number shows until the crown is turned. The picture draws these states in its second row.
 
 **A row.** Two lines, and a light line between rows.
 
@@ -57,8 +68,9 @@ Good is lime. Worth a look is sun. Neither is the card colour. These are the iPh
 
 - The chip says the number alone, "4", or "Same" with no arrow, as the iPhone's rows do. The heading says what it is against.
 - When the number, its unit and the chip do not fit on one line, the chip goes under them, at the right.
-- A day or a time goes on a third line, in the unit's size and colour: "on Dec 12".
-- VoiceOver reads a row as one: "Heart rate variability, 62 milliseconds, 4 above usual".
+- A day, a time or a note goes on a third line, in the unit's size and colour: "on Dec 12", "by 2:10 PM", "today".
+- Resting heart rate has the third line "Apple’s value for the day" when there was none from sleep, as the iPhone's row does. The pack already says so for the tile.
+- VoiceOver reads a row as one, with its third line last: "Resting heart rate, 54 beats a minute, 1 above usual, Apple’s value for the day".
 
 ## 2. When a number is missing, old or not here yet
 
@@ -71,7 +83,9 @@ Good is lime. Worth a look is sun. Neither is the card colour. These are the iPh
 | Not taken daily, VO2 max | The last one, with its day under it: "on Dec 12" |
 | Steps and burn, sent in the last hour | "so far" |
 | Steps and burn, sent over an hour ago | The time in place of "so far": "by 2:10 PM" |
-| Nothing new from the iPhone today | Yesterday's numbers in the old colour, chips with no colour, and the heading "Yesterday, against usual". Older still: the day's name, "Monday, against usual" |
+| Resting heart rate with none from sleep | The number and its chip, with "Apple’s value for the day" under them |
+| Nothing new from the iPhone today | Yesterday's numbers in the old colour, chips with no colour, and the heading "Yesterday, against usual". Steps and burn say the time they were counted to. Older still: the day's name, "Monday, against usual" |
+| Weight logged on the watch today, nothing else new | In that list, the weight row alone is at full strength, with "today" under it and no chip. Yesterday's weight and its chip are not shown |
 | Too few days for a usual | The number, and a plain chip "No usual yet" |
 | None ticked in Edit | "No readings are chosen. Choose some on your iPhone: Today, then Edit." |
 | An iPhone app from before this | It sends no list. The two tiles show, as now |
@@ -91,16 +105,23 @@ His face is drawn as in `docs/body/ready-face/1-on-your-face.png`: six round pla
 - **How many at once.** Five numbers and ATP is a sensible face: two in the wide place and three round. Eight is the most, with every place given to mTOR.
 - **The Smart Stack.** The wide part is also a card there, one turn of the crown from the face.
 - **Colours.** On a dark face the arrow is lime, sun or white. On a light face it is ink, because lime and sun cannot be read there.
-- **Missing and old.** No number is two dashes. A number from an earlier day is dim with no arrow. No usual yet is the number with no arrow.
+- **Missing and old.** No number is two dashes. No usual yet is the number with no arrow.
+- **Nothing new today.** A number taken daily that is from an earlier day is dim with no arrow. That is eight of the ten: all but VO2 max and weight.
+- **VO2 max.** It is not taken daily, so its last one counts as current. It shows at full strength with its arrow, whatever day it was measured on. The face has no room for the day: the screen's row and VoiceOver say it.
+- **Weight.** Two dashes until it is logged today, as on the screen.
+- **Steps and burn, counted over an hour ago.** The round part is dim with no arrow. In the wide part the number is dim and the time stands where the arrow was: "2:10 PM". So an old count never looks current. A part can change to this by itself when the hour is up, with no word from the iPhone.
+- **Apple’s value for the day.** The face parts show resting heart rate the same either way. VoiceOver adds the words.
 
 Short names on the face: HRV, Resting HR, Breathing, On time, Steps, Burn, Sleep, Weight, Wrist temp, VO2 max.
+
+**What a tap does.** Apple lets each part open mTOR at a place of its own. mTOR's parts do this now: they open Food or Body. So a round part could open its own number's page. The watch has no page for a single number today. One could be built, and opened from that number's round part. Until then a tap opens Body, where the list is.
 
 **What Apple does not allow.**
 
 1. mTOR cannot put a part on the face. He adds each one by hand, in the face's own editing.
 2. The face decides how many places there are, and their shapes. mTOR cannot add a place or make one larger.
 3. A part cannot scroll, and the crown does nothing to it. So a list of ten on the face itself is not possible.
-4. A tap on a part only opens mTOR. It cannot open a number's own page from the face.
+4. A part is one thing to tap. The wide part cannot open one page for its first number and another for its second.
 5. A part is not live. The system decides when it is drawn again. mTOR asks every 20 minutes, and the app's own note is that a part gets some 40 to 70 redraws a day.
 6. On a face set to one colour, the system takes the colours. Lime against sun is lost there. The arrow still says up or down.
 7. A part reads nothing while the watch is locked off the wrist. It shows the last number it had.
@@ -147,13 +168,16 @@ The numbers for the live ATP use a usual over 49 days. The list uses 30 days, as
 
 Sergio has not been asked these.
 
-1. The list takes the place of the two tiles. The "HRV" tile shows the newest reading of the day. The list's row shows last night's number, as the iPhone does, so the two devices agree. The newest reading stays on the heart rate variability face part.
-2. The screen has the iPhone's full names. The face has short ones.
-3. The heading is "Against usual", shorter than the iPhone's.
-4. Steps and burn say the time after an hour, in place of "so far".
-5. A row is not tapped.
-6. The wide face part shows the first two numbers of his order, with no units.
-7. A round face part has the number's icon in place of a name.
+1. The list stays under "This morning 72" and its line of why. So by day no number shows before the crown is turned. The other way is the list above those two lines.
+2. The list takes the place of the two tiles. The "HRV" tile shows the newest reading of the day. The list's row shows last night's number, as the iPhone does, so the two devices agree. The newest reading stays on the heart rate variability face part.
+3. The screen has the iPhone's full names. The face has short ones.
+4. The heading is "Against usual", shorter than the iPhone's.
+5. Steps and burn say the time after an hour, in place of "so far".
+6. A row is not tapped, and a tap on a face part opens Body. A page for one number on the watch is not in the build tasks.
+7. The wide face part shows the first two numbers of his order, with no units.
+8. A round face part has the number's icon in place of a name.
+9. On the face, steps and burn over an hour old are dim with no arrow, and the wide part says their time.
+10. On the face, VO2 max keeps its arrow whatever day it was measured on.
 
 ## Build tasks, in order
 
@@ -169,11 +193,10 @@ One pull request each. S is under half a day, M about a day.
 
 ## Not drawn
 
-- The list under "This morning 72" and its line of why. The first number then starts lower as the screen opens.
-- The list under a warning, and under the block on a day with no ATP but with numbers.
 - The corner place and the one line of text. His face has neither.
 - A real watch. The top of each screen is the app's own view drawn on a Mac. The list and the face are drawings.
 - The clock in the Light pictures is the Mac's at the time of drawing.
+- In the pictures by day, Tor says 60 and the line says "This morning 72": the live ATP has moved since the morning.
 
 ## Drawing them again
 

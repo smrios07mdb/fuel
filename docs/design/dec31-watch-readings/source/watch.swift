@@ -156,6 +156,24 @@ let lbPerKg = 2.204_622_621_8
             picture("body-whole-\(name)", look: look, tall: 330) { BodyPage(model: good, shown: true) {} }
             let old = watch(scored(page, scores(before, sleep: 84, atp: 72, load: 12.6)))
             picture("old-whole-\(name)", look: look, tall: 330) { BodyPage(model: old, shown: true) {} }
+            // A day with a live ATP, the usual state by day: "This morning 72" and the line of why stand above the list.
+            var body = scores(today, sleep: 84, atp: 72, load: 12.6)
+            var usuals = PackBody.Live()
+            usuals.wake = (Date().timeIntervalSince1970 - 3600) * 1000
+            // His usual Sleep and Load, so that the live number has something to go by.
+            (usuals.sleep, usuals.recentSleep, usuals.load, usuals.recentLoad) = (80, 80, 10, 10)
+            body.live = usuals
+            let rules = try JSONDecoder().decode(
+                ScoreSettings.self, from: Data(contentsOf: URL(fileURLWithPath: "apple/FuelCore/Sources/FuelCore/scores.json")))
+            let live = watch(scored(page, body))
+            live.ready = LiveReady(body, nil, now: .now, settings: rules, calendar: .current)
+            live.why = LiveWhy.Line(words: "Weights saved. 7 spent", spoken: "Weights saved. 7 points spent")
+            picture("live-whole-\(name)", look: look, tall: 330) { BodyPage(model: live, shown: true) {} }
+            // The same day with a warning, which stands under the aim.
+            body.warnings = [BodyScores.Warning(id: "wrist", diff: 0.8)]
+            let warned = watch(scored(page, body))
+            (warned.ready, warned.why) = (live.ready, live.why)
+            picture("warned-whole-\(name)", look: look, tall: 360) { BodyPage(model: warned, shown: true) {} }
             let none = watch(nil)
             picture("none-\(name)", look: look, dots: 0) { BodyPage(model: none, shown: true) {} }
         }

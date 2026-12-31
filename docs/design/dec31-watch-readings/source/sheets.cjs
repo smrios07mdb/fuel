@@ -33,9 +33,9 @@ h1+p{font-size:20px;margin:6px 0 4px;max-width:1300px}
 h2{font:800 28px/1.1 "Bricolage Grotesque";letter-spacing:-.02em;margin:34px 0 4px}
 h2+p{margin-bottom:14px;color:#4A4563;max-width:1300px}
 .row{display:flex;flex-wrap:wrap;gap:22px 20px;align-items:flex-start}
-figcaption{font-weight:700;font-size:15px;margin-bottom:6px;max-width:var(--w,211px);height:64px}
+figcaption{font-weight:700;font-size:15px;margin-bottom:6px;max-width:var(--w,211px);height:88px}
 figcaption small{display:block;font-weight:400;font-size:14px;color:#4A4563}
-.turn{margin-top:150px;font:700 14px "DM Sans";color:#4A4563;text-align:center;width:54px}
+.turn{margin-top:176px;font:700 14px "DM Sans";color:#4A4563;text-align:center;width:54px}
 .turn b{display:block;font-size:26px;line-height:1;color:#14102B}
 
 /* one watch screen, 211 by 257 points */
@@ -106,6 +106,7 @@ figcaption small{display:block;font-weight:400;font-size:14px;color:#4A4563}
 .wr .n{font:800 18px/20px "Bricolage Grotesque";letter-spacing:-.02em}
 .wr .d{color:var(--tone,#fff);min-width:36px;text-align:right}
 .lightface .wr .d{color:#14102B}
+.wr.stale .n,.wr.stale .d{color:#8C84B8}
 .wr svg{width:9px;height:8px;fill:var(--tone,#fff);margin-right:3px}
 .mono .k{stroke:var(--tint)}
 .mono [style*="fill:var"]{fill:color-mix(in srgb,var(--tint) 36%,transparent)!important}
@@ -113,7 +114,7 @@ figcaption small{display:block;font-weight:400;font-size:14px;color:#4A4563}
 .mono .rd .i svg.ar,.mono .wr svg{fill:var(--tint)}
 .mono .wr .d,.mono .wr .nm,.mono .wr .x{color:var(--tint)}
 .mono .tor{filter:grayscale(1) sepia(1) saturate(4) hue-rotate(-12deg)}
-.big{display:flex;flex-direction:column;align-items:center;gap:6px;font:700 14px "DM Sans";width:132px;text-align:center}
+.big{display:flex;flex-direction:column;align-items:center;gap:6px;font:700 14px "DM Sans";width:150px;text-align:center}
 .big small{font-weight:400;color:#4A4563}
 .big .hold{width:120px;height:120px;background:#000;border-radius:24px;display:flex;align-items:center;justify-content:center}
 .big .hold>*{transform:scale(2.5)}
@@ -171,12 +172,17 @@ function main() {
     ${fig('2.', 'Each row: name, number, unit, arrow', screen(look, { under, at: 196 }))}${turn}
     ${fig('3.', 'Steps and burn say "so far"', screen(look, { under, at: 380 }))}${turn}
     ${fig('4. The end', '"What does Apple say?" stays last', screen(look, { under, at: 'end' }))}
-    ${fig('All of it', 'Four screens long, top to foot', screen(look, { under, whole: true }))}
+    ${fig('All of it', '858 points: a little over three screens', screen(look, { under, whole: true }))}
+  </div>
+  <div class="row" style="margin-top:26px">
+    ${fig('By day, as it opens', 'With a live ATP, two more lines stand above the list. Only its heading shows', screen(look, { pic: 'live-whole', cut: 202, under }))}${turn}
+    ${fig('By day, after a small turn', 'Three numbers', screen(look, { pic: 'live-whole', cut: 202, under, at: 176 }))}
+    ${fig('By day, with a warning', 'The warning pushes the heading off too. One turn shows the numbers', screen(look, { pic: 'warned-whole', cut: 226, under }))}
   </div>`;
   return `<h1>Every health number on the watch's first screen</h1>
   <p>A drawing, not built. Made-up numbers. Apple Watch Ultra, 211 by 257 points. The rows are the iPhone's "Health today, against usual", in the order and with the choices of Edit there. Lime is good, sun is worth a look, plain means neither.</p>
-  <h2>Light</h2><p>The two tiles under the cells become the list. Nothing else on the screen moves.</p>${part('light')}
-  <h2>Black</h2><p>The same screen in the Black look.</p>${part('black')}`;
+  <h2>Light</h2><p>The two tiles under the cells become the list. Nothing else on the screen moves. The first row is a morning before the live ATP. The second row is the usual state by day.</p>${part('light')}
+  <h2>Black</h2><p>The same screens in the Black look.</p>${part('black')}`;
 }
 
 // ---------- 2. the states ----------
@@ -188,9 +194,11 @@ function states() {
     ${fig('No number today', 'Weight was not logged: two dashes, no unit, no arrow', screen(look, { cut: 32, under: list('Against usual', [row('asleep'), row('weight'), row('wrist')]) + ASK }))}
     ${fig('Weight, once logged', 'On the watch or the iPhone', screen(look, { cut: 32, under: list('Against usual', [row('asleep'), row('weight', { n: '181.4', diff: [-1, '0.6'] }), row('wrist')]) + ASK }))}
     ${fig('An old number', 'VO2 max is not taken daily: it says its day', screen(look, { cut: 32, under: list('Against usual', [row('wrist'), row('vo2max', { on: 'on Dec 12' })]) + ASK }))}
-    ${fig('Steps and burn, not fresh', 'Sent over an hour ago: the time, not "so far"', screen(look, { under: six({ steps: { u: '', on: 'by 2:10 PM' }, burn: { u: 'kcal', on: 'by 2:10 PM' } }), at: 300 }))}
+    ${fig('Steps and burn, not fresh', 'Sent over an hour ago: the time, not "so far"', screen(look, { cut: 32, under: list('Against usual', [row('steps', { u: '', on: 'by 2:10 PM' }), row('burn', { u: 'kcal', on: 'by 2:10 PM' })]) }))}
+    ${fig('Resting heart rate, none from sleep', 'Apple\'s value for the day, said as on the iPhone', screen(look, { cut: 32, under: list('Against usual', [row('hrv'), row('resting', { n: '54', diff: [1, '1'], tone: 'sun', on: 'Apple’s value for the day' }), row('breathing')]) }))}
     ${fig('Nothing new today', 'Yesterday\'s numbers, dim, no colour, with their time', screen(look, { pic: 'old-whole', cut: 204, under: six(oldAll, 'Yesterday, against usual') }))}
-    ${fig('The same, turned', '', screen(look, { pic: 'old-whole', cut: 204, under: six(oldAll, 'Yesterday, against usual'), at: 176 }))}
+    ${fig('The same, turned', 'Steps and burn keep the time they were counted to', screen(look, { cut: 32, under: list('Yesterday, against usual', ['steps', 'burn'].map(id => row(id, oldAll[id]))) }))}
+    ${fig('Weight logged today, nothing else new', 'Today\'s weight at full strength, with "today" and no chip', screen(look, { cut: 32, under: list('Yesterday, against usual', [row('asleep', { old: true }), row('weight', { n: '181.4', diff: null, on: 'today' }), row('wrist', { old: true })]) }))}
     ${fig('The first weeks', 'Too few days for a usual', screen(look, { cut: 32, under: list('Against usual', [row('hrv', { chip: 'No usual yet' }), row('resting', { chip: 'No usual yet' }), row('onTime', { chip: 'No usual yet' })]) }))}
     ${fig('None chosen in Edit', 'The iPhone\'s list is empty too', screen(look, { under: '<p class="note">No readings are chosen. Choose some on your iPhone: Today, then Edit.</p>' + ASK }))}
     ${fig('An older iPhone app', 'It sends no list: the two tiles, as now', built(look, 'body'))}
@@ -208,9 +216,10 @@ function round(id, o = {}) {
   const n = 'n' in o ? o.n : short || n0 || '181', diff = 'diff' in o ? o.diff : d0 || [-1, ''], tone = { lime: '#C6F432', sun: '#FFC736' }[o.tone ?? t0] || '#fff';
   return `<div class="rd${o.dim ? ' dimmed' : ''}" style="--tone:${o.dim ? '#8C84B8' : tone}"><div class="i">${icon(ic)}${diff && !o.dim ? ARROW(diff[0] > 0) : ''}</div><div class="n${String(n).length > 3 ? ' long' : ''}">${n}</div></div>`;
 }
-function wide(ids) {
+/* `at`: the time steps and burn were counted to, when that is over an hour ago: it stands where the arrow was */
+function wide(ids, at) {
   return `<div class="wd">${ids.map(id => { const [, nm, , n, , d, t] = READ[id]; const tone = { lime: '#C6F432', sun: '#FFC736' }[t] || '#fff';
-    return `<div class="wr" style="--tone:${tone}"><span class="nm">${nm}</span><span class="n">${n}</span><span class="d">${ARROW(d[0] > 0)}${d[1]}</span></div>`; }).join('')}</div>`;
+    return `<div class="wr${at ? ' stale' : ''}" style="--tone:${tone}"><span class="nm">${nm}</span><span class="n">${n}</span><span class="d">${at || ARROW(d[0] > 0) + d[1]}</span></div>`; }).join('')}</div>`;
 }
 const tor = look => `<div class="tor" style="background-image:url('file://${WATCH}body-${look}.png')"></div>`;
 const TOR = tor('black');
@@ -239,11 +248,14 @@ function faces() {
   <div class="row">${ORDER.map(id => `<div class="big"><div class="hold">${round(id, id === 'weight' ? { n: '181', diff: [-1, ''] } : {})}</div>${READ[id][0]}</div>`).join('')}</div>
   <div class="row" style="margin-top:18px">
     <div class="big"><div class="hold">${round('weight', { n: '––', diff: null })}</div>No number today<small>two dashes</small></div>
-    <div class="big"><div class="hold">${round('hrv', { dim: true })}</div>From an earlier day<small>dim, no arrow</small></div>
+    <div class="big"><div class="hold">${round('hrv', { dim: true })}</div>Nothing new today<small>a daily number from yesterday: dim, no arrow</small></div>
+    <div class="big"><div class="hold">${round('steps', { dim: true })}</div>Steps or burn, over an hour old<small>dim, no arrow</small></div>
+    <div class="big"><div class="hold">${round('vo2max')}</div>VO2 max, measured Dec 12<small>not taken daily: full, with its arrow</small></div>
     <div class="big"><div class="hold">${round('resting', { diff: null })}</div>No usual yet<small>no arrow</small></div>
   </div>
   <h2>The wide part</h2><p>The first two numbers of your order in Edit. About 160 by 46 points on your face, drawn here 2.5 times larger. The same part is a card in the Smart Stack, one turn of the crown from the face.</p>
-  <div class="row"><div class="bigwide"><div>${two}</div></div><div class="bigwide"><div>${wide(['steps', 'burn'])}</div></div></div>`;
+  <div class="row"><div class="bigwide"><div>${two}</div></div><div class="bigwide"><div>${wide(['steps', 'burn'])}</div></div><div class="bigwide"><div>${wide(['steps', 'burn'], '2:10 PM')}</div></div></div>
+  <p style="margin-top:8px;color:#4A4563">Right: steps and burn counted over an hour ago. They are dim, and the time stands where the arrow was.</p>`;
 }
 
 (async () => {
