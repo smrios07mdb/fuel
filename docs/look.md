@@ -30,7 +30,7 @@ Every screen follows them. The biology look comes from `docs/look-culture.md`, `
 | ink on colour | #2B2547 | second lines on a colour or a tint |
 | muted | #4A4563 | second lines on page, card or a tint |
 | violet | #5B2EFF | the hero block, the wordmark's nucleus and the app icon's ground |
-| violet deep | #4520D6 | what is not lit of a drawing on violet: Sleep's mitochondrion and Load's heart |
+| violet deep | #4520D6 | not used since Dec 30, 2026. It was what is not lit of Sleep's mitochondrion and Load's heart, which the three cells replaced |
 | lime | #C6F432 | go or done; the cell of the wordmark; a molecule's protein |
 | sun | #FFC736 | look again; the lab sticker; a molecule's fat |
 | coral | #FF6B5E | over or failed |
@@ -75,7 +75,7 @@ The Sleep, ATP and Load cells, Today's scores card and the iPhone widgets have t
 - The cells are plain: one flat colour inside the line, with no gradient. The number, the eyes and the barbell are ink on every cell colour.
 - Tor on Go is the look's lime. Load with no aim is the look's lilac. The cells do not use sun, coral, aqua or the look's pink.
 - The card is one of four: Night blue, Soft light, Sunshine, or the look's own violet with white text. On Violet a cell near violet gets a thin light edge, 1 px wide: `docs/three-cells.md` has which.
-- Nothing else uses these colours. Tor outside the scores card keeps sun on Ease off and coral on Rest.
+- The card at the top of the Sleep, ATP and Load pages takes the chosen card and the same cell, and Tor in the charts is lime, orange or red, as are the dots of a month and their key (`docs/three-cells.md`, "The pages behind the cells"). Nothing else uses these colours.
 
 ## Text pairs
 
@@ -167,7 +167,7 @@ The browser chrome is light too: `theme-color` and both manifest colours are the
 
 ### Hero block
 
-One per screen at most: what the screen is about. That is one number, except on Today, where it is the cell: an uneven violet wall with a dotted white membrane just inside it, holding Sleep as a cell asleep, Tor with the ATP score, Load as a cell with a barbell (picked Dec 29 and 30, 2026, `docs/three-cells.md`; until it is built, a mitochondrion and a heart), their names above them, a bar under Sleep and Load, and at most one button (`docs/today-health.md`, "The circles"). The numbers in the three drawings grow with them, so they are not among the six sizes. Today's aim for Load is lime, and what is over it is coral. With the three cells the card is the one chosen in Settings: Night blue `#141B4D` with white text, Soft light `#F3EEFF` or Sunshine `#FFE680` with ink text, or Violet with white text. A new install has Night blue. Sleep is blue on a good night, orange on a medium one and red on a bad one, and the bar under it takes that colour. Load has the colour chosen in Settings inside its aim, red over it, a pale tint filling with the colour under it and lilac with no aim, and its aim on the bar has Load's colour. Tor is lime, orange or red, with his arms. The cells are plain: one flat colour inside the line, with no gradient (`docs/three-cells.md`). Until then: violet, ink border, corners 20, card shadow. Text sitting directly on violet is white. A meter inside it has a violet tint track, an ink border and a fill in the colour of what it counts: aqua for food eaten, lime for work done. Over target, the block stays violet and gains a coral chip that says "over", in ink text.
+One per screen at most: what the screen is about. That is one number, except on Today, where it is the cell: an uneven violet wall with a dotted white membrane just inside it, holding Sleep as a cell asleep, Tor with the ATP score, Load as a cell with a barbell (picked Dec 29 and 30, 2026, `docs/three-cells.md`), their names above them, a bar under Sleep and Load, and at most one button (`docs/today-health.md`, "The circles"). The numbers in the three drawings grow with them, so they are not among the six sizes. Today's aim for Load is lime, and what is over it is coral. With the three cells the card is the one chosen in Settings: Night blue `#141B4D` with white text, Soft light `#F3EEFF` or Sunshine `#FFE680` with ink text, or Violet with white text. A new install has Night blue. Sleep is blue on a good night, orange on a medium one and red on a bad one, and the bar under it takes that colour. Load has the colour chosen in Settings inside its aim, red over it, a pale tint filling with the colour under it and lilac with no aim, and its aim on the bar has Load's colour. Tor is lime, orange or red, with his arms. The cells are plain: one flat colour inside the line, with no gradient (`docs/three-cells.md`). The Sleep, ATP and Load pages start with the same card, holding that page's cell at 112 wide beside its words. Any other hero: violet, ink border, corners 20, card shadow. Text sitting directly on violet is white. A meter inside it has a violet tint track, an ink border and a fill in the colour of what it counts: aqua for food eaten, lime for work done. Over target, the block stays violet and gains a coral chip that says "over", in ink text.
 
 ### Buttons and chips
 
