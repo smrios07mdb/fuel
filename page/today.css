@@ -100,7 +100,8 @@ button.ccol:active{transform:translate(3px,3px)}
 .legend i.uline{width:18px;height:2px;border:0;background:var(--muted)}
 .legend i.band{background:var(--pink-tint)}
 .legend i.dashed{border-style:dashed}
-/* a workout's page: minutes by heart rate zone as one bar and its rows, and heart rate over the zones as bands. The
+/* a workout's page: minutes by heart rate zone as one bar and its rows, and heart rate over the zones as bands, with a
+   key only when a band is too low for its number. The
    five tones go from nearly white to the full Load color he chose, which .zoned gets from the page */
 .zoned{--z1:color-mix(in srgb,var(--zone-pale) 35%,var(--card));--z2:var(--zone-pale);--z3:color-mix(in srgb,var(--zone) 35%,var(--zone-pale));--z4:color-mix(in srgb,var(--zone) 68%,var(--zone-pale));--z5:var(--zone)}
 .zoned .z1{--tone:var(--z1)}
@@ -118,6 +119,7 @@ button.ccol:active{transform:translate(3px,3px)}
 .wbar i{display:grid;place-items:center;min-width:4px;border-right:var(--line);font-style:normal;font-weight:700}
 .wbar i:last-child{border-right:0}
 .zoned .sw.gap,.wbar .gap{background:var(--locked);border-style:dashed}
+.zoned .nomin{color:var(--muted)}
 .hrchart circle{fill:var(--ink)}
 /* its chart: a line for a reading of a night, bars for steps and burn */
 .rchart{margin-top:12px}
