@@ -977,20 +977,22 @@ function trTechnique(t){
   return m?`<b>${esc(m[1])}</b>${esc(m[2]||'')}`:esc(t);
 }
 /* the open exercise, on Train and in focus mode. There it is the screen: the name is the title, and the target stands
-   under last time */
+   under last time. Beside Tor, where nothing but last time is there, the target joins it (dec31-after-the-week, fix 3) */
 function trCard(b,list,q){
   const {s,slot,ex}=q,name=esc(ex.name),partners=trPartners(b,list,s),h=ui.focus?'h1':'h2',cls=ui.focus?'ex trx':'card ex trx';
   const head=`<div class="exhead"><${h}>${name}</${h}><button class="btn round" data-a="trSheet" data-s="${s}" aria-label="More for ${name}">${DOTS}</button></div>`;
   if(q.skip)return `<div class="${cls}" id="ex-${s}">${head}<p>${q.done?`Skipped today, after ${plural(q.done,'set')}.`:'Skipped today. Its sets do not count.'}</p><button class="btn full" data-a="trBack" data-s="${s}">Bring back</button></div>`;
-  const look=trLook(b,q),tile=torTile(b,q);
+  const look=trLook(b,q),tile=torTile(b,q),aim=ui.focus?targetText(b,q,look.t,true):'',target=ui.focus?`<p id="tg-${s}">${esc(aim)}</p>`:'';
   // what stands between the name and the sets. Tor's tile, where there is one, stands beside it
-  const about=`${slot.flag?`<p><span class="chip sun">${esc(slot.flag)}</span></p>`:''}${noteHTML(q)}
+  const notes=`${slot.flag?`<p><span class="chip sun">${esc(slot.flag)}</span></p>`:''}${noteHTML(q)}
   ${q.id!==slot.exercise?`<p><b>Swapped in</b> for ${esc(b.program.exercises[slot.exercise].name)}, this workout only. <button class="trlk" data-a="trOriginal" data-s="${s}">Use original</button></p>`:''}
-  ${partners.length?`<p><b>Superset</b> with ${esc(andList(partners))}. They take turns.</p>`:''}${slot.technique?`<p>${trTechnique(slot.technique)}</p>`:''}
-  <p class="mu">${esc(look.last?trLastShort(b,look.last):'Last time: none yet')}</p>`;
+  ${partners.length?`<p><b>Superset</b> with ${esc(andList(partners))}. They take turns.</p>`:''}${slot.technique?`<p>${trTechnique(slot.technique)}</p>`:''}`.trim();
+  // focus mode's target says "No history yet." itself, so last time is not there to say it again
+  const last=aim.startsWith('No history yet.')?'':`<p class="mu">${esc(look.last?trLastShort(b,look.last):'Last time: none yet')}</p>`;
+  const beside=!!tile&&!notes,about=notes+last+(beside?target:'');
   return `<div class="${cls}" id="ex-${s}">${head}
   ${tile?`<div class="torrow"><div class="tortext">${about}</div>${tile}</div>`:about}
-  ${ui.focus?`<p id="tg-${s}">${esc(targetText(b,q,look.t,true))}</p>`:''}
+  ${beside?'':target}
   <div class="trsets"><div class="trwu" id="wu-${s}">${trWarmRows(b,q,look)}</div>${trSetsHTML(b,q,look)}</div></div>`;
 }
 /* an exercise still to come, as one line */

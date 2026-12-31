@@ -1,6 +1,6 @@
 // Focus mode: one exercise fills the screen. The program here is made up.
 import { readFileSync } from 'node:fs';
-import { test, expect, setUpPhone, tab } from './phone.mjs';
+import { test, expect, setUpPhone, tab, setText } from './phone.mjs';
 import { card, openEx, dots, shut, fromDay, weight, ticked, tick, tickSet } from './train-page.mjs';
 
 // The shared made-up program, with a superset of two in the middle of its first day.
@@ -17,8 +17,8 @@ function program() {
 
 const NOON = new Date('2030-01-15T12:00:00').getTime();
 
-async function onTrain(context) {
-  const page = await setUpPhone(context, { at: NOON });
+async function onTrain(context, viewport) {
+  const page = await setUpPhone(context, { at: NOON, viewport });
   await page.clock.pauseAt(NOON + 60_000); // time moves only when a test moves it. Far enough on for a slow load
   await page.evaluate(file => {
     addProgram(readProgram(file));
@@ -233,6 +233,29 @@ test('a finished exercise moves on by itself, a superset goes to the partner, an
   await expect(title(page)).toHaveText('Wobble press');
   await expect(done(page)).toContainText('9 sets · 42 minutes');
 });
+
+// Teapot row has no log and no drawing: the target says there is no history, and nothing says it a second time
+for (const [width, height] of [[390, 844], [320, 693]]) {
+  test(`focus mode says once that there is no history, ${width} wide, also at the largest text`, async ({ context }) => {
+    const page = await onTrain(context, { width, height });
+    await openEx(page, 'Teapot row');
+    await expect(card(page, 'Teapot row')).toContainText('Last time: none yet');
+    await open(page);
+    await next(page);
+    await next(page);
+    await next(page);
+    await expect(title(page)).toHaveText('Teapot row');
+    const view = page.locator('.focus .ex');
+    for (const [px, grow] of [[17, 1], [23, 1.2]]) {
+      await setText(page, px, grow);
+      await expect(view).toContainText('No history yet. Pick a weight you can lift for the lowest reps.');
+      await expect(view).not.toContainText('none yet');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    await close(page);
+    await expect(card(page, 'Teapot row')).toContainText('Last time: none yet');
+  });
+}
 
 test.describe('at 375 points wide', () => {
   test.use({ viewport: { width: 375, height: 667 } });
