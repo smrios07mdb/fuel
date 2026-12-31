@@ -184,7 +184,7 @@ test('planned sets can be removed down to one, and the day is done against what 
   await app.tap('trTick', { s: '0', i: '1' });
   await onExercise(app, '0', 'trRemove');
   await onExercise(app, '1', 'trSkip');
-  assert.match(shown(app.screen()), /Kitchen day is done\. 2 sets logged/);
+  assert.match(shown(app.screen()), /Kitchen day done ?2 sets/);
   await onExercise(app, '0', 'trRemove'); // a ticked planned set goes too, and Undo brings it back
   assert.deepEqual([block().cuts, block().sets.length], [{ '0|0|0': 2 }, 1]);
   await app.tap('undo');
@@ -1052,7 +1052,7 @@ test('focus mode opens on the next unfinished exercise in the order set, and ste
   assert.equal(focused(app), 'Teapot row');
 });
 
-test('the last set of the day shows Workout done with the sets and the minutes', async () => {
+test('the last set of the day shows the done cell with the day, the sets and the minutes', async () => {
   const app = await withTwoBlocks();
   freshBlockA(app);
   setClock(app, '2030-01-15T12:00:00');
@@ -1061,10 +1061,14 @@ test('the last set of the day shows Workout done with the sets and the minutes',
   for (const i of ['0', '1', '2']) await app.tap('trTick', { s: '0', i });
   assert.equal(focused(app), 'Teapot row', 'a finished exercise moves on by itself');
   await app.tap('trTick', { s: '1', i: '0' });
-  assert.doesNotMatch(app.screen(), /Workout done/);
+  assert.doesNotMatch(app.screen(), /class="fdone"/);
   setClock(app, '2030-01-15T12:42:00');
   await app.tap('trTick', { s: '1', i: '1' });
-  assert.match(app.screen(), /Workout done<\/h2><p class="ans">5 sets · 42 minutes</);
+  assert.match(app.screen(), /class="fdone" role="status"><div><div><h2>Kitchen day done<\/h2><p class="ans">5 sets · 42 minutes<\/p><\/div><span class="bi wk-lilac" data-workout="weights"/);
+  // Train shows the same cell, on its card
+  const cell = app.screen().match(/<h2>Kitchen day done<[\s\S]*?<\/svg><\/span>/)[0];
+  await app.tap('focusOff');
+  assert.ok(app.screen().includes(`class="card trx trdone" role="status"><div class="fdone"><div><div>${cell}</div></div>`));
 });
 
 test('the sets of an exercise skipped partway still count when the day is done', async () => {
@@ -1074,15 +1078,15 @@ test('the sets of an exercise skipped partway still count when the day is done',
   await focusOn(app);
   for (const i of ['0', '1']) await app.tap('trTick', { s: '0', i });
   await onExercise(app, '0', 'trSkip');
-  assert.doesNotMatch(app.screen(), /Workout done/);
+  assert.doesNotMatch(app.screen(), /class="fdone"/);
   await app.tap('focusStep', { n: '1' }); // the skipped card stays until Next
   for (const i of ['0', '1']) await app.tap('trTick', { s: '1', i });
-  assert.match(app.screen(), /Workout done<\/h2><p class="ans">4 sets · /);
+  assert.match(app.screen(), /Kitchen day done<\/h2><p class="ans">4 sets</);
   await app.tap('focusOff');
-  assert.match(shown(app.screen()), /Kitchen day is done\. 4 sets logged/);
+  assert.match(shown(app.screen()), /Kitchen day done ?4 sets/);
 });
 
-test('the day done line’s Started date includes an exercise skipped partway', async () => {
+test('the Started date of a day under way includes an exercise skipped partway', async () => {
   const app = await withTwoBlocks();
   freshBlockA(app);
   setClock(app, '2030-01-14T18:00:00');
@@ -1090,8 +1094,8 @@ test('the day done line’s Started date includes an exercise skipped partway', 
   for (const i of ['0', '1']) await app.tap('trTick', { s: '0', i });
   await onExercise(app, '0', 'trSkip');
   setClock(app, '2030-01-17T18:00:00');
-  for (const i of ['0', '1']) await app.tap('trTick', { s: '1', i });
-  assert.match(shown(app.screen()), /4 sets logged\. Started Mon, Jan 14\./);
+  await app.tap('trTick', { s: '1', i: '0' });
+  assert.match(shown(app.screen()), /sets done\. Started Mon, Jan 14\./);
 });
 
 // Train: the exercise that is open, and the names in the "Next" list.
@@ -1485,7 +1489,7 @@ async function lastDay(app, id = 'made-up-a') {
 test('the done card of a block’s last day names the next block, and one tap starts it', async () => {
   const app = await withBlocks([PROGRAM_A, PROGRAM_B]);
   await lastDay(app);
-  assert.match(shown(app.screen()), /Hallway day is done\..*Start Made-up block B It starts with Day 1, Garden day\./);
+  assert.match(shown(app.screen()), /Hallway day done.*Start Made-up block B It starts with Day 1, Garden day\./);
   assert.deepEqual(filled(app), ['Start Made-up block B']);
   assert.equal(training(app).current, 'made-up-a', 'nothing changes without the tap');
   await app.tap('trStartBlock', { id: 'made-up-b' });
@@ -1494,7 +1498,7 @@ test('the done card of a block’s last day names the next block, and one tap st
   assert.equal(under(app.screen()), '0 of 2 sets done');
   await app.tap('undo');
   assert.equal(training(app).current, 'made-up-a');
-  assert.match(shown(app.screen()), /Hallway day is done\..*Start Made-up block B/);
+  assert.match(shown(app.screen()), /Hallway day done.*Start Made-up block B/);
 });
 
 test('with two other blocks it is the next one in the order loaded, past one that is finished', async () => {
@@ -1519,7 +1523,7 @@ test('after the block loaded last comes the first one', async () => {
 test('with no other block to start, the done card is as it was', async () => {
   const alone = await withBlocks([PROGRAM_A]);
   await lastDay(alone);
-  assert.match(shown(alone.screen()), /Hallway day is done\./);
+  assert.match(shown(alone.screen()), /Hallway day done/);
   assert.equal(offers(alone), null);
   assert.deepEqual(filled(alone), []);
   const two = await withBlocks([PROGRAM_A, PROGRAM_B]);
@@ -1527,7 +1531,7 @@ test('with no other block to start, the done card is as it was', async () => {
   await lastDay(two);
   assert.equal(offers(two), null, 'the other one is finished too');
   two.run("ui.tr={b:'made-up-b',c:1,d:2};render()");
-  assert.match(shown(two.screen()), /Porch day is done\./);
+  assert.match(shown(two.screen()), /Porch day done/);
   assert.equal(offers(two), null, 'a finished block that is not current');
 });
 
@@ -1535,7 +1539,7 @@ test('a done day that is not the last offers no block', async () => {
   const app = await withBlocks([PROGRAM_A, PROGRAM_B]);
   await onTrain(app);
   for (const [s, n] of [[0, 3], [1, 2]]) for (let i = 0; i < n; i++) await app.tap('trTick', { s: String(s), i: String(i) });
-  assert.match(shown(app.screen()), /Kitchen day is done\./);
+  assert.match(shown(app.screen()), /Kitchen day done/);
   assert.equal(offers(app), null);
 });
 
@@ -2000,13 +2004,13 @@ test('a set ticked after midnight keeps the card for the day it was ticked on', 
   assert.equal(kind(app), 'ask');
 });
 
-test('focus mode has the card under Workout done, and none with sets left', async () => {
+test('focus mode has the card under the done cell, and none with sets left', async () => {
   const app = await lifted(2);
   await focusOn(app);
   assert.doesNotMatch(app.screen(), /After lifting|How hard was it/);
   const all = await lifted(5);
   await focusOn(all);
-  assert.match(all.screen(), /Workout done[\s\S]*After lifting[\s\S]*data-a="trSheet"/);
+  assert.match(all.screen(), /class="fdone"[\s\S]*After lifting[\s\S]*data-a="trSheet"/);
 });
 
 test('an Undo that takes the last tick away closes the sheet of the row', async () => {

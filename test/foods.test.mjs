@@ -1156,3 +1156,27 @@ test('lines under a pasted date that does not exist are refused, not logged to a
   await logByPaste(app, paste);
   assert.deepEqual(app.json('Object.keys(S.log).filter(k => S.log[k].entries.length)'), ['2020-03-01']);
 });
+
+// docs/look.md, "Sheet": the lime button is the last thing on a sheet, with plain buttons and notes above it
+const endsLime = (html, action) => assert.match(html, new RegExp(`<button class="btn pri full" data-a="${action}"[^>]*>[^<]*</button>(</div>)*$`));
+
+test('the amount sheet and the meal sheet have Back above the lime button', async () => {
+  const app = openApp();
+  await app.run('A.navAdd()');
+  app.run(`openPicker('log', 'Lunch'); openAmount(S.foods[0])`);
+  assert.match(app.sheet(), /data-a="backPick">Back<\/button>/);
+  endsLime(app.sheet(), 'amtOk');
+  app.run(`openPicker('log', 'Lunch'); openMealLog(S.meals[0])`);
+  assert.match(app.sheet(), /data-a="backPick">Back<\/button>/);
+  endsLime(app.sheet(), 'mlOk');
+});
+
+test('the paste sheet ends with its button, under its two helpers and its note, also after typing', async () => {
+  const app = openApp();
+  app.run(`openPaste('')`);
+  assert.match(app.sheet(), /<div id="plout"><\/div>[\s\S]*data-a="copyPrompt"[\s\S]*data-a="healthManual"[\s\S]*Health lines update burn and weight\.<\/p><div id="plfoot"><button class="btn pri full" data-a="plOk" disabled>Nothing to add yet<\/button>(<\/div>)+$/);
+  app.fire('input', { id: 'pl', value: LINES, dataset: {} });
+  assert.match(text(app, '#plout'), /Chicken rice bbq/);
+  assert.doesNotMatch(text(app, '#plout'), /data-a="plOk"/);
+  assert.match(text(app, '#plfoot'), /^<button class="btn pri full" data-a="plOk" >Add 2 items · 690 kcal<\/button>$/);
+});

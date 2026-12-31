@@ -236,7 +236,7 @@ test('with no program, Train shows Tor dozing in an empty dish', async ({ contex
   await expect(page.locator('#app .btn.pri')).toHaveText('Load program file');
 });
 
-test('a finished workout in focus mode is a lime cell under its striped fibres', async ({ context }) => {
+test('a finished workout is one lime cell, in focus mode under its striped fibres and on Train', async ({ context }) => {
   const page = await phone(context, { program: true });
   await tab(page, 'Train');
   await page.evaluate(() => A.focusOn());
@@ -250,10 +250,14 @@ test('a finished workout in focus mode is a lime cell under its striped fibres',
   const done = page.locator('.fdone');
   await expect(done).toHaveCSS('background-color', 'rgb(198, 244, 50)');
   await expect(done).toHaveCSS('border-top-width', '10px');
-  await expect(done.getByRole('heading')).toHaveText('Workout done');
+  await expect(done.getByRole('heading')).toHaveText('Kitchen day done');
+  await expect(done.locator('.bi')).toHaveAttribute('data-workout', 'weights');
   await expect(page.locator('.fsets')).toHaveText('5 of 5 sets done.');
   await expect(page.locator('.focus .fib i')).toHaveCount(5);
   await expect(page.locator('.focus .fib i.no')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.locator('.trdone .fdone').getByRole('heading')).toHaveText('Kitchen day done');
+  await expect(page.locator('.trdone .fdone .bi')).toHaveCSS('background-color', 'rgb(181, 161, 255)');
 });
 
 test('Apple Health lists the newest weight, burn and body fat, each with its day', async ({ context }) => {
