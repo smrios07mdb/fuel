@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bodyDay, bodyLoad, bodyMoved, bodyReading, bodySleep, bodyWorkout, emptyDay, lateMoved, nothingMoved, sleepDay, sleepMorning } from './browser/made-up-body.mjs';
-import { read, openApp, setClock, pictureWords, bodyStorage, openBody, words, addProgramTo, firstDay, trainedOn } from './helpers.mjs';
+import { read, openApp, setClock, pictureWords, bodyStorage, openBody, words, addProgramTo, firstDay, trainedOn, openNote } from './helpers.mjs';
 
 // docs/today-pages.md, task 1: every card on Today opens a page, which so far holds its name and its number
 const shellOf = app => words(app.screen());
@@ -1313,4 +1313,93 @@ test('what moved it says a kind with a capital once for two of it, and takes not
   app.context.window.fuelBodyMoved(JSON.stringify({ ok: true, id: 'burn', k, title: '7 to 9 AM put you ahead.', rows: [
     { id: 'hours', name: '7 to 9 AM', detail: 'American football was in these hours. Your usual is 220.', value: 370, change: 150, tone: 'good', from: 7, to: 9 }] }));
   assert.match(movedCard(app), /AM Your American football session was in these hours\. Your usual is 220\./);
+});
+
+// The morning note on the Sleep page (docs/design/dec29-sleep-causes, "Fixing it later that day", picture 06).
+// Opened at noon, over 4 hours after the made-up night, so Today shows its scores.
+const noteCardOf = app => (words(app.screen()).match(/Your morning note (.*?) How Sleep is worked out/) || [])[1] || '';
+const sheetPressed = app => [...app.sheet().matchAll(/data-q="(\w+)" data-v="(\d)" class="on" aria-pressed="true"/g)].map(m => m[1] + ' ' + m[2]);
+async function sleepNote(note, more) {
+  const { app, k, phone } = await openNote('12:00', sleepDay);
+  if (note) app.run(`S.mornings['${k}'] = ${JSON.stringify(note)}; save()`);
+  await app.tap('cardOpen', { id: 'sleep' });
+  app.context.window.fuelBodySleep(JSON.stringify(bodySleep(k, sleepDay(k), more)));
+  return { app, k, phone };
+}
+
+test('the Sleep page says what the note answered and what it left open, above "How Sleep is worked out"', async () => {
+  const full = await sleepNote({ at: 1, rested: 4, drinks: false, ill: false });
+  assert.equal(noteCardOf(full.app), 'Rested 4 of 5. No drinks last night. Not ill. Change it');
+  assert.match(words(full.app.screen()), /The same bedtime every night costs no points\. Your morning note Rested 4 of 5\./);
+  const part = await sleepNote({ at: 1, rested: 2, drinks: true });
+  assert.equal(noteCardOf(part.app), 'Rested 2 of 5. Drinks last night. Not answered: ill. Change it');
+  const one = await sleepNote({ at: 1, ill: true });
+  assert.equal(noteCardOf(one.app), 'Ill. Not answered: how rested, drinks. Change it');
+  for (const note of [{ at: 1 }, null]) { // skipped, and never asked
+    const { app } = await sleepNote(note);
+    assert.equal(noteCardOf(app), 'No note this morning. Add it');
+  }
+  assert.doesNotMatch(full.app.screen(), /btn pri/); // no lime button on the page
+});
+
+test('"Add it" opens the three questions with nothing chosen, and Save puts the answers on the page at once', async () => {
+  const { app, k } = await sleepNote({ at: 1 });
+  await app.tap('noteOpen');
+  assert.match(words(app.sheet()), /Your morning note ✕ How rested do you feel\? 1 2 3 4 5 1 worn out 5 fully rested Drinks last night\? Yes No Ill today\? Yes No Save$/);
+  assert.deepEqual(sheetPressed(app), []);
+  await app.tap('noteSet', { q: 'rested', v: '2' });
+  await app.tap('noteSet', { q: 'drinks', v: '1' });
+  assert.deepEqual(sheetPressed(app), ['rested 2', 'drinks 1']);
+  assert.deepEqual(app.json(`S.mornings['${k}']`), { at: 1 }, 'nothing is stored before Save');
+  await app.tap('noteSave');
+  assert.equal(app.sheet(), '');
+  assert.deepEqual(JSON.parse(app.localStorage.getItem('fuel.v1')).mornings[k], { at: app.run('Date.now()'), rested: 2, drinks: true });
+  assert.equal(noteCardOf(app), 'Rested 2 of 5. Drinks last night. Not answered: ill. Change it');
+});
+
+test('"Change it" starts from the answers given; a tap on a chosen one clears it, and a note with none left is a skipped one', async () => {
+  const { app, k } = await sleepNote({ at: 1, rested: 4, drinks: false, ill: false });
+  await app.tap('noteOpen');
+  assert.deepEqual(sheetPressed(app), ['rested 4', 'drinks 0', 'ill 0']);
+  await app.tap('noteSet', { q: 'ill', v: '1' });
+  await app.tap('noteSet', { q: 'drinks', v: '0' });
+  assert.deepEqual(sheetPressed(app), ['rested 4', 'ill 1']);
+  // closed without Save, nothing changes
+  await app.tap('close');
+  assert.deepEqual(app.json(`S.mornings['${k}']`), { at: 1, rested: 4, drinks: false, ill: false });
+  await app.tap('noteOpen');
+  assert.deepEqual(sheetPressed(app), ['rested 4', 'drinks 0', 'ill 0']);
+  await app.tap('noteSet', { q: 'ill', v: '1' });
+  await app.tap('noteSave');
+  assert.equal(noteCardOf(app), 'Rested 4 of 5. No drinks last night. Ill. Change it');
+  await app.tap('noteOpen');
+  for (const d of [{ q: 'rested', v: '4' }, { q: 'drinks', v: '0' }, { q: 'ill', v: '1' }]) await app.tap('noteSet', d);
+  await app.tap('noteSave');
+  assert.deepEqual(app.json(`S.mornings['${k}']`), { at: app.run('Date.now()') });
+  assert.equal(noteCardOf(app), 'No note this morning. Add it');
+});
+
+test('an earlier day shows its note and cannot be changed; with no note, with the switch off or with no night there is no card to add one', async () => {
+  const { app } = await openNote('12:00', sleepDay);
+  await app.tap('bodyStep', { n: '-1' });
+  const y = app.run('bodyKey()');
+  app.run(`S.mornings['${y}'] = { at: 1, rested: 4, drinks: false }; save()`);
+  app.context.window.fuelBody(JSON.stringify(sleepDay(y)));
+  await app.tap('cardOpen', { id: 'sleep' });
+  app.context.window.fuelBodySleep(JSON.stringify(bodySleep(y, sleepDay(y))));
+  assert.equal(noteCardOf(app), 'Rested 4 of 5. No drinks last night.', 'no button, and no word on what was left open');
+  assert.doesNotMatch(app.screen(), /noteOpen/);
+  app.run(`S.mornings['${y}'] = { at: 1 }; render()`);
+  assert.doesNotMatch(words(app.screen()), /morning note/);
+
+  const off = await sleepNote(null);
+  off.app.run('S.settings.morningNote = false; render()');
+  assert.doesNotMatch(words(off.app.screen()), /morning note/, 'the switch is off: nothing offers a note');
+  off.app.run(`S.mornings['${off.k}'] = { at: 1, rested: 3 }; render()`);
+  assert.equal(noteCardOf(off.app), 'Rested 3 of 5. Not answered: drinks, ill. Change it', 'one given before stays, and can be changed');
+
+  const none = await openNote('12:00', k => sleepDay(k, { sleep: undefined, asleep: undefined, bed: undefined, wake: undefined }));
+  await none.app.tap('cardOpen', { id: 'sleep' });
+  assert.match(words(none.app.screen()), /No sleep was recorded last night\./);
+  assert.doesNotMatch(words(none.app.screen()), /morning note/);
 });

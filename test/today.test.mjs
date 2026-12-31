@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as atp from '../apple/why-atp.mjs';
 import { atpDays, bodyDay, bodyHalf, bodyMonth, bodyReading, bodyWeek, emptyDay, habits, learningDay, liveRecord } from './browser/made-up-body.mjs';
-import { onExercise, read, html, memoryStorage, openApp, fillUp, PROGRAM_A, PROGRAM_B, loadProgram, training, withTwoBlocks, setClock, freshBlockA, lookColours, screensPage, phoneInbox, arrive, tapTime, entryOf, meal, bodyPhone, bodyStorage, atHour, made, openBody, words, addProgramTo, firstDay, trainedOn } from './helpers.mjs';
+import { onExercise, read, html, memoryStorage, openApp, fillUp, PROGRAM_A, PROGRAM_B, loadProgram, training, withTwoBlocks, setClock, freshBlockA, lookColours, screensPage, phoneInbox, arrive, tapTime, entryOf, meal, bodyPhone, bodyStorage, atHour, made, openBody, words, addProgramTo, firstDay, trainedOn, openNote } from './helpers.mjs';
 
 test('Today shows the workout ticked on that date, the later of two, and none on a past day without one', async () => {
   const app = await withTwoBlocks();
@@ -2246,4 +2246,151 @@ test('a page next looked at after more than one midnight does not say that the o
   app.run('rollDay()');
   assert.match(words(app.screen()), /^Today Tue, Jan 15 /);
   assert.doesNotMatch(words(app.screen()), /until you sleep/);
+});
+
+// The morning note on Today (docs/design/dec29-sleep-causes, section 3, pictures 05 and 07). The made-up night ends at 6:47 AM.
+const noteOf = (app, k) => app.json(`S.mornings['${k}'] || null`);
+const stored = (app, k) => (JSON.parse(app.localStorage.getItem('fuel.v1')).mornings || {})[k] || null;
+const asks = app => /id="mnote"/.test(app.screen());
+// what the night gave: the three scores, the readings and the week
+const held = app => !/class="cell"|Health today|This week|class="[^"]*bodywarn/.test(app.screen());
+const pressed = app => [...app.screen().matchAll(/data-q="(\w+)" data-v="(\d)" class="on" aria-pressed="true"/g)].map(m => m[1] + ' ' + m[2]);
+
+test('under 4 hours after waking Today asks the three questions where the scores will be, and holds the scores, the readings and the week back', async () => {
+  const { app } = await openNote('08:00');
+  assert.match(words(app.screen()), /^Today .* Before your scores How did you wake up\? Skip How rested do you feel\? 1 2 3 4 5 1 worn out 5 fully rested Drinks last night\? Yes No Ill today\? Yes No Show my scores My day Walk /);
+  assert.ok(held(app), 'no score, no reading and no week');
+  assert.doesNotMatch(words(app.screen()), /Sleep|ATP|Heart rate variability|84|72/);
+  assert.match(app.screen(), /id="myday"/, 'My day stays');
+  assert.deepEqual(pressed(app), [], 'nothing is chosen at the start');
+  assert.equal((app.screen().match(/aria-pressed="false"/g) || []).length, 9);
+  // Skip comes before the questions, so it is on the first screen
+  assert.ok(app.screen().indexOf('data-a="noteSkip"') < app.screen().indexOf('data-a="noteSet"'));
+  assert.equal((app.screen().match(/btn pri/g) || []).length, 1, 'one filled button');
+  assert.equal((app.screen().match(/<h1/g) || []).length, 1);
+  assert.doesNotMatch(app.bar() + app.screen(), /badge[^>]*>[^<]*note/i);
+});
+
+test('three taps and "Show my scores" store the answers and show the scores at once; a tap on a chosen answer clears it', async () => {
+  const { app, k } = await openNote('08:00');
+  await app.tap('noteSet', { q: 'rested', v: '4' });
+  await app.tap('noteSet', { q: 'drinks', v: '1' });
+  await app.tap('noteSet', { q: 'ill', v: '0' });
+  assert.deepEqual(pressed(app), ['rested 4', 'drinks 1', 'ill 0']);
+  assert.equal(noteOf(app, k), null, 'nothing is stored before the button');
+  assert.ok(held(app));
+  await app.tap('noteSet', { q: 'drinks', v: '0' });
+  assert.deepEqual(pressed(app), ['rested 4', 'drinks 0', 'ill 0'], 'the other answer takes its place');
+  await app.tap('noteSet', { q: 'drinks', v: '0' });
+  assert.deepEqual(pressed(app), ['rested 4', 'ill 0'], 'a tap on a chosen answer clears it');
+  await app.tap('noteDone');
+  const at = app.run('Date.now()');
+  assert.deepEqual(noteOf(app, k), { at, rested: 4, ill: false });
+  assert.deepEqual(stored(app, k), { at, rested: 4, ill: false }, 'saved at once, and the open question has no field');
+  assert.ok(!asks(app) && !held(app), 'the scores show at once');
+  assert.match(words(app.screen()), /Sleep .* ATP .* Health today, against usual .* This week/);
+});
+
+test('a question left open is stored as nothing: never false, never 0', async () => {
+  for (const [taps, want] of [[[['ill', '1']], { ill: true }], [[['rested', '1']], { rested: 1 }], [[['drinks', '0']], { drinks: false }], [[['rested', '5'], ['rested', '5']], {}]]) {
+    const { app, k } = await openNote('08:00');
+    for (const [q, v] of taps) await app.tap('noteSet', { q, v });
+    await app.tap('noteDone');
+    const { at, ...rest } = stored(app, k);
+    assert.deepEqual(rest, want);
+    assert.equal(typeof at, 'number');
+  }
+  // an answer the page does not offer changes nothing
+  const { app } = await openNote('08:00');
+  for (const d of [{ q: 'rested', v: '0' }, { q: 'rested', v: '6' }, { q: 'rested', v: '2.5' }, { q: 'at', v: '1' }, { q: 'constructor', v: '1' }]) await app.tap('noteSet', d);
+  assert.deepEqual(pressed(app), []);
+  assert.equal(app.json('ui.note || null'), null);
+});
+
+test('Skip is one tap, stores the day with its time alone, shows the scores at once and is never asked again that day', async () => {
+  const storage = bodyStorage();
+  const { app, k } = await openNote('08:00', bodyDay, storage);
+  await app.tap('noteSet', { q: 'rested', v: '2' });
+  await app.tap('noteSkip');
+  assert.deepEqual(stored(app, k), { at: app.run('Date.now()') }, 'a skip keeps no answer');
+  assert.ok(!asks(app) && !held(app));
+  const again = await openNote('08:30', bodyDay, storage);
+  assert.ok(!asks(again.app) && !held(again.app), 'opened again the same morning');
+  // "Show my scores" with nothing chosen skips too
+  const other = await openNote('08:00');
+  await other.app.tap('noteDone');
+  assert.deepEqual(stored(other.app, other.k), { at: other.app.run('Date.now()') });
+  assert.ok(!asks(other.app) && !held(other.app));
+});
+
+test('the note is asked up to 4 hours after waking, and not after', async () => {
+  for (const [time, due] of [['06:47', true], ['10:46', true], ['10:47', false], ['12:00', false], ['06:46', false]]) {
+    const { app } = await openNote(time);
+    assert.equal(asks(app), due, time);
+    assert.equal(held(app), due, time);
+  }
+});
+
+test('the note is not asked with no night, with no sleep recorded, without Apple Health, on an earlier day or with the switch off', async () => {
+  const none = await openNote('08:00', emptyDay);
+  assert.ok(!asks(none.app), 'no readings');
+  const ahead = await openNote('08:00', bodyDay, bodyStorage(), { sleep: undefined, asleep: undefined, bed: undefined, wake: undefined, ready: undefined, band: undefined, why: 'nightAhead' });
+  assert.ok(!asks(ahead.app), 'the night is not in yet');
+  assert.match(words(ahead.app.screen()), /It comes once your night’s sleep is in\./);
+  const noSleep = await openNote('08:00', bodyDay, bodyStorage(), { sleep: undefined, asleep: undefined });
+  assert.ok(!asks(noSleep.app), 'no sleep recorded');
+  const failed = await openNote('08:00', k => ({ ok: false, k }));
+  assert.ok(!asks(failed.app));
+  // the last scores of a day before, while the readings are read again
+  const before = await openNote('08:00', bodyDay, bodyStorage(), { updating: true, of: '2020-01-01' });
+  assert.ok(!asks(before.app));
+
+  const unlinked = await openNote('08:00', bodyDay, memoryStorage());
+  assert.ok(!asks(unlinked.app), 'Apple Health is not connected');
+  assert.match(words(unlinked.app.screen()), /Connect Apple Health\./);
+
+  const { app, k } = await openNote('08:00');
+  assert.ok(asks(app));
+  await app.tap('bodyStep', { n: '-1' });
+  const y = app.run('bodyKey()');
+  assert.notEqual(y, k);
+  app.context.window.fuelBody(JSON.stringify({ ...bodyDay(y), wake: app.run('Date.now()') - 36e5 }));
+  assert.ok(!asks(app) && !held(app), 'an earlier day shows its scores');
+  assert.equal(noteOf(app, y), null);
+  await app.tap('bodyStep', { n: '1' });
+  assert.ok(asks(app), 'back on today it still waits');
+
+  app.run('S.settings.morningNote = false; render()');
+  assert.ok(!asks(app) && !held(app));
+});
+
+test('a note he is answering stays when the 4 hours end, and the answers stay when the day is read again', async () => {
+  const { app, k } = await openNote('10:40');
+  await app.tap('noteSet', { q: 'rested', v: '3' });
+  setClock(app, `${k}T10:50:00`);
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k)));
+  assert.ok(asks(app) && held(app));
+  assert.deepEqual(pressed(app), ['rested 3']);
+  await app.tap('noteDone');
+  assert.deepEqual(stored(app, k), { at: app.run('Date.now()'), rested: 3 });
+  assert.ok(!asks(app) && !held(app));
+});
+
+test('a page of scores left open from the day before is held back while the note waits; a workout’s page still opens from My day', async () => {
+  for (const state of ["ui.card = { id: 'sleep' }", "ui.card = { id: 'hrv' }", 'ui.ready = true', "ui.span = 'week'"]) {
+    const { app } = await openNote('08:00');
+    app.run(state + '; render()');
+    assert.ok(asks(app) && held(app), state);
+    assert.doesNotMatch(words(app.screen()), /Sleep|ATP|Heart rate variability/, state);
+    await app.tap('noteSkip');
+    assert.ok(!asks(app), state);
+    assert.match(words(app.screen()), /Sleep|ATP|Heart rate variability|This week/, state + ': what was open shows at once');
+  }
+  const { app } = await openNote('08:00');
+  await app.tap('cardOpen', { id: 'workout', w: app.screen().match(/data-id="workout" data-w="([^"]*)"/)[1], name: 'Walk' });
+  assert.ok(!asks(app));
+  assert.match(words(app.screen()), /^[^]*Walk/);
+  assert.doesNotMatch(words(app.screen()), /Before your scores/);
+  await app.tap('cardClose');
+  assert.ok(asks(app) && held(app), 'back on Today the note still waits');
 });

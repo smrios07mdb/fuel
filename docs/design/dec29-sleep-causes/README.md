@@ -177,6 +177,33 @@ If he looks at one of them before answering, the number has been seen. It is not
 
 A card on the Sleep page, above "How Sleep is worked out": what he answered, what he left open, and "Change it". It opens the same three questions with "Save". A skipped day says "No note this morning." and "Add it". An earlier day shows the note and cannot be changed.
 
+### As built
+
+**Built Dec 30, 2026** (task 5), version A, in Light. From the browser test, on made-up data:
+
+![The note on Today, as asked and after three taps](built/05-note-on-today.png)
+
+| Part | As built |
+| --- | --- |
+| The Sleep page: skipped, one question open, answered | ![The three cards](built/06-note-on-sleep-page.png) |
+| "Change it", and the same at 320 wide with the largest text | ![The sheet](built/06-change-it.png) |
+| Today at 320 wide, 320 wide with the largest text, and 390 wide with the largest text | ![The first screen of each](built/07-note-320-wide-and-largest-text.png) |
+| The switch in Settings | ![Morning note, on](built/08-switch-in-settings.png) |
+| iPad mini upright | ![The note in the first column, My day beside it](built/08-ipad-upright.png) |
+
+Where the build goes past the drawings:
+
+- **The scores of a day before are never held back.** While the readings are read again, Today shows the last scores, and the note waits for the day's own night.
+- **A page of scores left open the day before waits too**: the Sleep page, a reading, ATP opened or the week. A workout's page opens from My day as always.
+- **A note he is answering stays** when the 4 hours end, until he taps "Show my scores" or "Skip".
+- **The warning about a reading far above usual waits too.** It names what the night gave.
+- **An earlier day with no answers has no card** on the Sleep page. Every day before the note existed would else say "No note that morning."
+- **With the switch off, nothing offers to add a note.** A note given before still shows, and today's can be changed.
+- **With no sleep recorded there is no card.** The note is never asked with no night.
+- **The switch has a line under its name**: "Asks how you woke up before your scores show.", or "Off. Your scores show as mTOR opens."
+- **On an iPad upright** the first column is as narrow as a small phone, so Yes and No go under their question there too.
+- **After "Show my scores" or "Skip" Today goes to its top**, where the scores are.
+
 ## The largest text and 320 wide
 
 ![Each part at 320 wide and at the largest text](07-large-text-and-320.png)

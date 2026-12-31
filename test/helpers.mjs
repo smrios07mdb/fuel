@@ -328,7 +328,13 @@ export const bodyStorage = () => {
 };
 // The app's clock at `hour`, so that the evening does not depend on when the test runs.
 export const atHour = (app, hour) => { app.run(`Date.prototype.getHours=function(){return ${hour}}`); return app; };
-export const made = (storage = bodyStorage(), phone = bodyPhone(), watch = undefined) => ({ phone, app: openApp(storage, undefined, undefined, watch, phone) });
+// The morning note is off on this phone, as after its switch in Settings: it is asked for 4 hours after the made-up night,
+// so a test would else depend on the hour it runs at. The tests of the note turn it on (`noteAt` in today.test.mjs).
+export const made = (storage = bodyStorage(), phone = bodyPhone(), watch = undefined) => {
+  const app = openApp(storage, undefined, undefined, watch, phone);
+  app.run('S.settings.morningNote = false');
+  return { phone, app };
+};
 export async function openBody(day = bodyDay, storage = bodyStorage(), hour = 12) {
   const { app, phone } = made(storage);
   atHour(app, hour);
@@ -336,6 +342,17 @@ export async function openBody(day = bodyDay, storage = bodyStorage(), hour = 12
   await app.tap('tab', { t: 'today' });
   const k = app.run('today()');
   app.context.window.fuelBody(JSON.stringify(day(k)));
+  return { app, phone, k };
+}
+// Today with the morning note's switch on, at `time` by the clock on the day itself. The made-up night of bodyDay ends
+// at 6:47 AM and that of sleepDay at 7:09 AM. `set`: what the day's answer is changed by.
+export async function openNote(time = '08:00', day = bodyDay, storage = bodyStorage(), set = {}) {
+  const { app, phone } = made(storage);
+  const k = app.run('today()');
+  setClock(app, `${k}T${time}:00`);
+  app.run('S.settings.morningNote = true');
+  await app.tap('tab', { t: 'today' });
+  app.context.window.fuelBody(JSON.stringify({ ...day(k), ...set }));
   return { app, phone, k };
 }
 export const words = html => html.replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();

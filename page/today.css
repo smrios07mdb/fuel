@@ -268,3 +268,18 @@ button.why:active{background:var(--press);box-shadow:-10px 0 0 var(--press),10px
 .chart.atpweek text.n{fill:var(--ink);font-weight:700}
 .chart.atpweek text.b{fill:var(--ink);font-weight:700}
 .atpweek polyline{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+/* the morning note (docs/design/dec29-sleep-causes, section 3): a card on Today where the scores will be, and the same
+   three questions in a sheet from the Sleep page. With larger text or under 360 wide, Yes and No go under their question */
+.mnote h2{margin-bottom:2px}
+.nhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.mnote .skip{flex:none;min-height:var(--tap);padding:0 16px;border:var(--line);border-radius:var(--r-pill);background:var(--card);font-weight:700;font-size:var(--f-text)}
+.mnote .q{padding:12px 0 0}
+.mnote .q>b{display:block;line-height:1.3}
+.mnote .seg{margin-top:8px}
+.mnote .ends{display:flex;justify-content:space-between;gap:8px;margin-top:4px;color:var(--muted)}
+.mnote .q.two{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mnote .q.two .seg{flex:none;width:156px;margin-top:0}
+.grown .mnote .q.two{display:block}
+.grown .mnote .q.two .seg{width:auto;margin-top:8px}
+@media (max-width:359px){.mnote .q.two{display:block}.mnote .q.two .seg{width:auto;margin-top:8px}}
+.mnote .btn.full{margin-top:16px}

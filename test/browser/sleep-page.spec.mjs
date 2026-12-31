@@ -59,7 +59,7 @@ test('a full night: the bean, what cost most, the points that add up, the night,
   await expect(page.locator('.sleephero svg')).toHaveAttribute('aria-label', 'Sleep 62 of 100');
   expect(await headings(page)).toEqual([
     'Too little sleep, then time awake.', '11:20 PM to 7:09 AM, awake for 1:01 of it.', 'Yesterday’s Load and the night before added 50 minutes.',
-    'Under 7:10 asleep on 3 of the last 7 nights.', 'Be asleep by 10:45 PM tonight.',
+    'Under 7:10 asleep on 3 of the last 7 nights.', 'Be asleep by 10:45 PM tonight.', 'No note this morning.',
   ]);
   const points = await page.locator('.sphead span b').allTextContents();
   expect(points.map(Number).reduce((a, b) => a - b)).toBe(62); // the other two take away
@@ -237,7 +237,7 @@ test('a night with no stages has no card for them', async ({ context }) => {
   await expect(page.locator('.stage')).toHaveCount(0);
   expect(await headings(page)).toEqual([
     'Too little sleep, then time awake.', 'Yesterday’s Load and the night before added 50 minutes.', 'Under 7:10 asleep on 3 of the last 7 nights.',
-    'Be asleep by 10:45 PM tonight.',
+    'Be asleep by 10:45 PM tonight.', 'No note this morning.',
   ]);
   expect(await small(page)).toEqual([]);
   await fits(page);

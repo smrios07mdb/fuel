@@ -884,6 +884,21 @@ function sleepHero(data,b,now){
   }
   return `<div class="cell sleephero">${bit('sleep',beanShapes(score),score==null?'No Sleep score':`Sleep ${score} of 100`)}<div><b>${lines[0]}</b>${lines[1]?`<p>${lines[1]}</p>`:''}</div></div>`;
 }
+/* the morning note on the Sleep page (docs/design/dec29-sleep-causes, "Fixing it later that day"): what he answered and
+   what he left open. On the day itself it can be changed, or added after a skip. An earlier day shows its note and
+   cannot be changed. With the switch off, or with no night, nothing offers to add one */
+const noteSaid=m=>[m.rested?`Rested ${m.rested} of 5.`:'',m.drinks==null?'':m.drinks?'Drinks last night.':'No drinks last night.',m.ill==null?'':m.ill?'Ill.':'Not ill.'].filter(Boolean).join(' ');
+function noteRow(k,b){
+  const m=S.mornings[k]||{},said=noteSaid(m),now=k===bodyToday();
+  if(!said&&!(now&&morningNoteOn()&&b.asleep!=null))return '';
+  const open=now&&[m.rested==null&&'how rested',m.drinks==null&&'drinks',m.ill==null&&'ill'].filter(Boolean);
+  return rcard('Your morning note',said||'No note this morning.',(said&&open.length?`<p class="rline">Not answered: ${open.join(', ')}.</p>`:'')
+    +(now?pageRow(said?'Change it':'Add it','data-a="noteOpen"'):''));
+}
+function noteSheet(){
+  const n=ui.note;
+  sheet('Your morning note',`<div class="mnote">${noteQuestions(n.a)}<button class="btn pri full" data-a="noteSave">Save</button></div>`,niceDate(n.k),true);
+}
 function vSleep(k,from,fresh){
   const b=bodyDays[k],data=bodySleeps[k],head=pageTop('Sleep',from,'cardClose',backName());
   charts={};chartW=pageChartWidth();
@@ -891,7 +906,7 @@ function vSleep(k,from,fresh){
   if(!b.ok)return head+pageCols(newsLine('This day could not be worked out. Unlock the phone, then tap Try again.','bodyAsk'));
   // parts that are not of the number shown would not add up to it
   const has=data&&data.ok&&(data.score??null)===(b.sleep??null),top=sleepHero(has?data:null,b,fresh);
-  const how=howRow('Sleep',`Sleep says how well ${fresh?'last':'that'} night covered what your body needed, 0 to 100.`,
+  const how=noteRow(from,b)+howRow('Sleep',`Sleep says how well ${fresh?'last':'that'} night covered what your body needed, 0 to 100.`,
     has&&data.parts&&'Hours make the score: 100 for all the hours you needed, and less for each one short. Falling asleep off your usual time can take up to 30% of it away, and time awake in the night up to 20%.',
     has&&data.stages&&'Stages show when your watch recorded them.');
   const night=()=>data.parts?costCard(data,fresh)+partsRow(data)+stagesCard(data,fresh):'',why=()=>(data.parts?needCard(data,fresh):'')+sleepTrend(data,fresh);
@@ -916,4 +931,7 @@ Object.assign(A,{
   readingAsk(){delete bodyMoves[readingKey(ui.card.id,bodyKey())];if(ui.card.id==='sleep')delete bodySleeps[bodyKey()];else delete bodyReadings[readingKey(ui.card.id,bodyKey())];render();askReading()},
   loadAsk(){delete bodyLoads[bodyKey()];render();askReading()},
   workoutAsk(){delete bodyWorkouts[bodyKey()+'|'+ui.card.w];render();askWorkout()},
+  // the answers so far are the ones to start from. Only today's note opens
+  noteOpen(){const k=bodyToday(),{rested,drinks,ill}=S.mornings[k]||{};ui.note={k,sheet:true,a:JSON.parse(JSON.stringify({rested,drinks,ill}))};noteSheet()},
+  noteSave(){if(!ui.note||!ui.note.sheet)return;noteStore(ui.note.k,ui.note.a);closeSheet();render()},
 });
