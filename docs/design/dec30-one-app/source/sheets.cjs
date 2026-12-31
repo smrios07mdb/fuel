@@ -37,7 +37,7 @@ img{display:block;border:1.5px solid #14102B;border-radius:8px;background:#FBF7F
 
 // A file of the text-size walk as words: "390-012-reading-hrv-month.png" is "reading hrv month".
 const words = file => file.replace(/^\d+-\d+-/, '').replace(/\.png$/, '').replace(/-+/g, ' ').trim();
-// The eight other readings look as heart rate variability does over a month and over 6 months.
+// The seven other readings look as heart rate variability does over a month and over 6 months (README.md, "Not pictured").
 const same = /reading-(resting|breathing|onTime|steps|burn|wrist|vo2max)-(month|half)/;
 
 // The walk numbers its pictures in the order it takes them, and starts again from 1 when a check fails. So the order

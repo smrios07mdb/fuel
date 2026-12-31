@@ -147,22 +147,20 @@ const FIXES = {
       const top = document.querySelector('#app .top.foodtop'), date = top.querySelector('h1 + p'), nav = top.querySelector('.datenav');
       const arrows = [...nav.querySelectorAll('[aria-label="Previous day"],[aria-label="Next day"]')];
       const prev = arrows.find(b => b.getAttribute('aria-label') === 'Previous day'), next = arrows.find(b => b.getAttribute('aria-label') === 'Next day');
-      const small = 'width:36px;height:36px;min-width:36px;box-shadow:2px 2px 0 var(--ink)';
+      const small = 'flex:none;width:36px;height:36px;min-width:36px;min-height:36px;padding:0;box-shadow:2px 2px 0 var(--ink)';
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;align-items:center;gap:10px;margin-top:6px';
-      // 36 to look at, 44 to tap: the build keeps the tap size with room around the button
+      // 36 to look at, 44 to tap (README.md). On today there is no day after, so no right arrow.
       prev.style.cssText = small;
-      const ahead = next || prev.cloneNode(true);
-      ahead.style.cssText = small;
-      if (!next) { ahead.innerHTML = chevron(1); ahead.disabled = true; ahead.style.cssText = small + ';box-shadow:none;border-style:dashed;background:var(--locked)'; }
+      if (next) next.style.cssText = small;
       date.style.cssText = 'margin:0;font-weight:700;color:var(--ink)';
-      row.append(prev, date, ahead);
+      row.append(...[prev, date, next].filter(Boolean));
       top.firstElementChild.append(row);
       if (!nav.children.length) nav.remove();
     };
     await nav(page, 'Today');
     await p.answer();
-    const today = await pair(page, 'Today', around, { height: 300, note: 'The arrow at the top right goes to the day before. It is the same button as Back on every page behind it.' });
+    const today = await pair(page, 'Today', around, { height: 300, note: 'The arrow at the top right goes to the day before. It is the same button as Back on every page behind it. After, today has one arrow: there is no day after.' });
     await nav(page, 'Foods');
     await page.locator('[aria-label="Previous day"]').click();
     const foods = await pair(page, 'Foods, a past day', around, { height: 300, note: 'On a past day both arrows show. After, they hold the date between them, so they read as “this day”.' });
@@ -207,11 +205,15 @@ const FIXES = {
     const now = await row();
     await page.evaluate(() => { const t = [...document.querySelectorAll('.tlinks *')].find(e => e.childNodes.length === 1 && e.textContent.trim() === 'This week'); t.textContent = 'Last 7 days'; });
     const week = { name: 'Today, the last row', now, after: await row(), note: 'On Today the row opens the last 7 days. On Progress “This week” is Monday to Sunday.' };
+    await page.locator('.tlinks [data-a="bodyWeekOpen"]').click();
+    await page.waitForTimeout(200);
+    const opened = await pair(page, 'The page that row opens', () => { document.querySelector('.readytop h1').textContent = 'Last 7 days'; }, { height: 330, note: 'The page takes the same name as its row.' });
     await board(browser, '05-same-names', '5. One name for one thing, on the watch too',
       'The watch calls its workout page “Today”, which on the iPhone is the scores. A new watch says “No program yet” when it has no data at all.', [
         wrist('10-train', 'Watch, the workout page', 'The iPhone’s tab is Train.'),
         wrist('50-first-body', 'Watch, nothing from the iPhone yet', 'It has no data of any kind, with or without a program.'),
         week,
+        opened,
       ], { wide: 250 });
     await p.context.close();
   },
@@ -232,9 +234,14 @@ const FIXES = {
       return one;
     };
     const amount = await sheet('Amount of a food', () => { openPicker('log', 'Lunch'); openAmount(S.foods[6]); }, 'Here the lime button is above “Back”. On “Edit weigh-in” and a logged food it is under “Delete”.');
-    const replace = await sheet('Import backup', () => askReplace({ next: seed(), why: 'test', title: 'Import backup', micro: 'Backup' }), 'The same for “Cancel” on Import backup and Erase all data.');
+    const replace = await sheet('Import backup', () => askReplace({ next: seed(), why: 'test', title: 'Import backup', micro: 'Backup' }), '“Cancel” moves above the lime button.');
+    await nav(page, 'Foods');
+    await page.evaluate(() => askReplace({ next: seed(), why: 'test', erase: true, title: 'Erase all data', micro: 'Settings' }));
+    await page.waitForTimeout(200);
+    const erase = { name: 'Erase all data', now: await shot(page, 800), stays: 'Stays', note: 'Its button is amber, not lime, and cannot be undone. “Cancel” stays last here.' };
+    await page.evaluate(() => closeSheet());
     await board(browser, '06-sheets-end-the-same', '6. Every sheet ends with its lime button',
-      'On some sheets the main button is last, on others a plain button sits under it. After, the lime button is always the last thing on a sheet.', [amount, replace], { wide: 280 });
+      'On some sheets the main button is last, on others a plain button sits under it. After, the lime button is always the last thing on a sheet. A sheet that erases has no lime button and keeps “Cancel” last.', [amount, replace, erase], { wide: 280 });
     await p.context.close();
   },
 
@@ -256,7 +263,7 @@ const FIXES = {
       const card = document.querySelector('.trdone'), head = card.querySelector('.trdhead'), h2 = head.querySelector('h2'), said = head.querySelector('p');
       const sets = said.textContent.match(/\\d+ sets?/)[0], min = (said.textContent.match(/in (\\d+) min/) || [])[1];
       head.outerHTML = '<div class="fdone" role="status" style="margin:0 0 14px"><div><div><h2>' + h2.textContent.replace(' is done.', ' done') + '</h2><p class="ans">' + sets + (min ? ' · ' + min + ' minutes' : '') + '</p></div><span style="flex:none;width:56px;height:56px;display:block">' + (${drawing})() + '</span></div></div>';
-    })()`, { height: 800, note: 'Train says it with a face. Focus mode says it in a lime cell with a tick. The watch has the workout’s own drawing.' });
+    })()`, { height: 900, note: 'Train says it with a face. Focus mode says it in a lime cell with a tick. The watch has the workout’s own drawing.' });
     await page.evaluate(() => A.focusOn());
     await page.waitForTimeout(150);
     const focus = await pair(page, 'Focus mode, the day done', `(() => {

@@ -128,7 +128,12 @@ let lbPerKg = 2.204_622_621_8
 @MainActor func watch(_ pack: Data?) -> WatchModel {
     let folder = FileManager.default.temporaryDirectory.appending(path: "mtor-one-app-\(UUID().uuidString)")
     try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    return WatchModel(folder: folder, pack: pack)
+    let model = WatchModel(folder: folder, pack: pack)
+    // A day with an ATP has made-up heart rate variability readings from the last hours too.
+    if model.watch?.pack?.body?.rmssd != nil {
+        model.hrv = [(5.0, 58.0), (3, 66), (1, 63)].map { HRVReading(at: Date().addingTimeInterval(-$0.0 * 3600), ms: $0.1) }
+    }
+    return model
 }
 
 @main struct Draw {
@@ -164,6 +169,11 @@ let lbPerKg = 2.204_622_621_8
         if let sleep { body.sleep = PackBody.Score(day: day, value: sleep) }
         if let atp { body.ready = PackBody.Ready(day: day, value: atp, band: band, from: aim?.0, to: aim?.1, trend: "level") }
         if let load { body.load = PackBody.Score(day: day, value: load) }
+        // Made-up heart readings come with an ATP: the resting rate and his usual heart rate variability.
+        if atp != nil {
+            body.resting = PackBody.Resting(day: day, value: 52)
+            body.rmssd = PackBody.Usual(mean: 60, low: 48, high: 72)
+        }
         return body
     }
 
@@ -238,6 +248,8 @@ let lbPerKg = 2.204_622_621_8
             if step.warmup && warm == 1 { set("12-set-warm-up") }
             if !step.warmup && work == 1 {
                 set("13-set")
+                // Swap is offered for an exercise with something to pick, before its first working set.
+                picture("21-swap") { SwapScreen(training: training, slot: 0, pick: { _ in }, back: {}).environment(\.heart, heart) }
                 set("43-set-black", look: .black)
             }
             let over = !step.warmup && work == 2
@@ -269,7 +281,6 @@ let lbPerKg = 2.204_622_621_8
         open.tap(0)
         list("19-workout-open", tall: 420)
         if let done { set("20-change-a-set", changing: done) }
-        picture("21-swap") { SwapScreen(training: training, slot: 1, pick: { _ in }, back: {}).environment(\.heart, heart) }
         if let exercise = workout.exercise(0) {
             picture("22-how-to") {
                 WordsScreen(exercise: exercise, target: training.target(exercise)) {}.environment(\.heart, heart)
