@@ -3012,7 +3012,7 @@ test('Settings has the "Morning note" switch under "You", on at first; turned of
   assert.equal(JSON.parse(app.localStorage.getItem('fuel.v1')).settings.morningNote, false);
   await app.tap('home');
   assert.doesNotMatch(app.screen(), /id="mnote"/);
-  assert.match(words(app.screen()), /Sleep .* ATP .* Health today, against usual .* This week/);
+  assert.match(words(app.screen()), /Sleep .* ATP .* Health today, against usual .* Last 7 days/);
   assert.equal(app.json(`S.mornings['${k}'] || null`), null, 'turning it off answers nothing');
   // on again the same morning, it asks
   await app.tap('tab', { t: 'settings' });

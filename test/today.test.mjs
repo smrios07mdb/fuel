@@ -2268,7 +2268,7 @@ const noteOf = (app, k) => app.json(`S.mornings['${k}'] || null`);
 const stored = (app, k) => (JSON.parse(app.localStorage.getItem('fuel.v1')).mornings || {})[k] || null;
 const asks = app => /id="mnote"/.test(app.screen());
 // what the night gave: the three scores, the readings and the week
-const held = app => !/class="cell"|Health today|This week|class="[^"]*bodywarn/.test(app.screen());
+const held = app => !/class="cell"|Health today|Last 7 days|class="[^"]*bodywarn/.test(app.screen());
 const pressed = app => [...app.screen().matchAll(/data-q="(\w+)" data-v="(\d)" class="on" aria-pressed="true"/g)].map(m => m[1] + ' ' + m[2]);
 
 test('under 4 hours after waking Today asks the three questions where the scores will be, and holds the scores, the readings and the week back', async () => {
@@ -2303,7 +2303,7 @@ test('three taps and "Show my scores" store the answers and show the scores at o
   assert.deepEqual(noteOf(app, k), { at, rested: 4, ill: false });
   assert.deepEqual(stored(app, k), { at, rested: 4, ill: false }, 'saved at once, and the open question has no field');
   assert.ok(!asks(app) && !held(app), 'the scores show at once');
-  assert.match(words(app.screen()), /Sleep .* ATP .* Health today, against usual .* This week/);
+  assert.match(words(app.screen()), /Sleep .* ATP .* Health today, against usual .* Last 7 days/);
 });
 
 test('a question left open is stored as nothing: never false, never 0', async () => {
@@ -2399,7 +2399,7 @@ test('a page of scores left open from the day before is held back while the note
     assert.doesNotMatch(words(app.screen()), /Sleep|ATP|Heart rate variability/, state);
     await app.tap('noteSkip');
     assert.ok(!asks(app), state);
-    assert.match(words(app.screen()), /Sleep|ATP|Heart rate variability|This week/, state + ': what was open shows at once');
+    assert.match(words(app.screen()), /Sleep|ATP|Heart rate variability|Last 7 days/, state + ': what was open shows at once');
   }
   const { app } = await openNote('08:00');
   await app.tap('cardOpen', { id: 'workout', w: app.screen().match(/data-id="workout" data-w="([^"]*)"/)[1], name: 'Walk' });
