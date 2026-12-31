@@ -46,7 +46,7 @@ test('a tab’s title is 40; every page you open has the round Back and its titl
   await aTab(page, 'Today');
   for (const [find, title] of [
     [page.locator('.cell .ccol').nth(0), 'Sleep'], [page.locator('.cell .ccol').nth(1), 'ATP'], [page.locator('.cell .ccol').nth(2), 'Load'],
-    [page.locator('.hread[data-id="hrv"]'), 'Heart rate variability'], [page.locator('.tlinks [data-a="bodyWeekOpen"]'), 'This week'],
+    [page.locator('.hread[data-id="hrv"]'), 'Heart rate variability'], [page.locator('.tlinks [data-a="bodyWeekOpen"]'), 'Last 7 days'],
   ]) {
     await find.click();
     await opened(page, title, 'Today');
