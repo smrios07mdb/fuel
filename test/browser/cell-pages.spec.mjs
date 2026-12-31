@@ -120,7 +120,7 @@ test('pictures: each page on a good, a medium and a bad day, and the charts', as
     await expect.poll(() => phone.spans.at(-1)).toBe(span);
     await phone.answerWeek(reply);
     await page.locator('.bcard:has(.wkchart)').screenshot({ path: join(tiles, `chart-${span}.png`) });
-    charts.push(rows(`chart-${span}.png`, span === 'week' ? 'This week' : 'Last 30 days'));
+    charts.push(rows(`chart-${span}.png`, span === 'week' ? 'Last 7 days' : 'Last 30 days'));
   }
   await sheet(browser, '11-charts.png', 3, set(charts), 358);
   // each page's card on the four grounds, on a medium day, then at 320 wide with the largest text

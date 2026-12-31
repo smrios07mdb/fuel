@@ -281,7 +281,7 @@ test('Today shows the three drawings with their names, one button, My day and si
   // the button names the workout, so My day holds what happened: no planned row, and Sleep is on the card
   assert.match(seen, new RegExp(`\\d Sleep 7:42 of 8:00 ATP Load aim 11\\.5–14\\.5 Start ${name} My day`));
   assert.match(seen, /My day Walk 7:30 to 8:05 AM 3\.4 Load \. Open Walk Weights 18 sets, 70 minutes 11\.2 Load \. Open Weights Health today, against usual Edit/);
-  assert.match(seen, /This week$/);
+  assert.match(seen, /Last 7 days$/);
   assert.doesNotMatch(seen, /kcal left|protein left|Test stew|Breakfast|Lunch/);
   assert.equal(app.screen().match(/class="btn pri/g).length, 1);
   assert.equal(app.screen().match(/class="tor\b/g).length, 1);
@@ -491,7 +491,7 @@ test('a reading far below usual is no notice, on Today or on ATP opened', async 
 
 test('each reading is a row with its unit and a chip that says how far it is from the usual', async () => {
   const { app } = await openBody();
-  const rows = app.screen().split('class="card hrows">')[1].split('This week')[0].split(/<button class="row hread"[^>]*>/).slice(1);
+  const rows = app.screen().split('class="card hrows">')[1].split('Last 7 days')[0].split(/<button class="row hread"[^>]*>/).slice(1);
   // the unit stands under the name, and VoiceOver hears it after the number
   assert.deepEqual(rows.map(c => words(c.replace(/<div class="card tlinks">[\s\S]*/, ''))), [
     'Heart rate variability ms 62 ms 4 4 above usual . Open Heart rate variability',
@@ -624,7 +624,7 @@ test('with no readings yet, Today stays and says to wear the watch', async () =>
   assert.match(seen, /^Today .*No readings yet\. Wear your watch to bed and through the day\./);
   assert.deepEqual(drawings(app), [['––', '--'], ['––', '--']]);
   assert.match(seen, /Sleep ATP Load No readings yet\..* Start [^.]+ Health today, against usual Edit Heart rate variability –– \. Open Heart rate variability/);
-  assert.doesNotMatch(app.screen().split('class="card hrows">')[1].split('This week')[0], /class="chip/);
+  assert.doesNotMatch(app.screen().split('class="card hrows">')[1].split('Last 7 days')[0], /class="chip/);
   assert.doesNotMatch(app.screen(), /ATP is worked out|data-a="readyOpen"/);
   assert.equal(app.run('ui.tab'), 'today');
 });
@@ -1059,7 +1059,7 @@ async function openWeek(week = bodyWeek) {
 test('the week view opens from Today with its title, each value, Lift and today in bold', async () => {
   const { app, phone, k, seen } = await openWeek();
   assert.deepEqual(phone.spans, ['week']);
-  assert.match(seen, /This week Week Month 6 months Fig\. 4 Load and ATP ATP dipped after two hard days and was back by Tuesday\. /);
+  assert.match(seen, /Last 7 days Week Month 6 months Fig\. 4 Load and ATP ATP dipped after two hard days and was back by Tuesday\. /);
   const chart = app.screen().split('wkchart')[1].split('</svg>')[0];
   assert.match(words(chart.slice(chart.indexOf('>') + 1)), /8\.6 14\.8 16\.2 4\.6 6\.8 11\.1 12\.6 58 66 44 31 64 77 72/);
   assert.deepEqual([...chart.matchAll(/class="tor atp" data-band="(\w+)"/g)].map(m => m[1]), ['lime', 'lime', 'orange', 'red', 'lime', 'lime', 'lime']);

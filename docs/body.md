@@ -463,7 +463,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read A
 
 ## What the week view is given
 
-`BodyWeek.swift` in FuelCore works out the marks and the title, and `BodyHabits.swift` what helps and hurts. The page only draws them. The "This week" row on Today opens it. Every cut-off is in `scores.json`, under `week` and `habits`.
+`BodyWeek.swift` in FuelCore works out the marks and the title, and `BodyHabits.swift` what helps and hurts. The page only draws them. The "Last 7 days" row on Today opens it. Every cut-off is in `scores.json`, under `week` and `habits`.
 
 **The chart**
 

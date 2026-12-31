@@ -162,7 +162,7 @@ test('in the morning the cell has the names, the drawings and the bars, and one 
   expect(fills).toEqual([LIME, LIME, 'rgb(255, 255, 255)', 'rgb(255, 199, 54)', 'rgb(255, 199, 54)', 'rgb(255, 255, 255)']);
   // each chip is one line, as in the picture
   for (const chip of await cells.locator('.chip').all()) expect((await chip.boundingBox()).height).toBeLessThan(30);
-  await expect(page.locator('#app .row .nm').last()).toHaveText('This week');
+  await expect(page.locator('#app .row .nm').last()).toHaveText('Last 7 days');
   for (const b of await page.locator('#app button:visible').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(43.5);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   await shot(page, 'morning');

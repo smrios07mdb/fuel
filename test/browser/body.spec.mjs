@@ -100,10 +100,10 @@ test('under 7 nights ATP says it is learning your usual', async ({ context }) =>
 test('the week view fits the phone, and its marks keep apart', async ({ context }) => {
   const phone = await openBody(context);
   const { page } = phone;
-  await app(page).getByRole('button', { name: /^This week/ }).click();
+  await app(page).getByRole('button', { name: /^Last 7 days/ }).click();
   await expect.poll(() => phone.spans).toEqual(['week']);
   await phone.answerWeek(bodyWeek(TODAY));
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This week');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Last 7 days');
   const chart = page.locator('.wkchart');
   await expect(chart.getByText('Lift', { exact: true })).toHaveCount(4);
   // each day is a small Tor, 26 wide, with its number above it

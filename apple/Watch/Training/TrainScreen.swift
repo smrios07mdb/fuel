@@ -55,7 +55,7 @@ struct TrainScreen: View {
             started ? training.lines(exercise).count(where: \.done) : watch.done(exercise, in: workout).count
         }
         return VStack(alignment: .leading, spacing: 0) {
-            TopRow(label: "Today")
+            TopRow(label: "Train")
             heading(workout, done: sets.reduce(0, +), waiting: waiting)
                 .padding(.horizontal, 16)
             // Not under a workout: the crown there is the workout's own.
