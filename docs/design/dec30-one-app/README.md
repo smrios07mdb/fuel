@@ -27,7 +27,7 @@ Ranked by how much the fix helps. The first eight are drawn.
 | 3 | Today, Foods | The arrow to the day before is the same button as Back, in the same corner | Two arrows hold the date between them |
 | 4 | Today, Settings, readings | "Wait" has six looks. A failure is grey words that ask you to close the app | One dashed row for wait. One coral notice with a button for a failure |
 | 5 | Watch, Today | The watch's workout page is named "Today". A new watch says "No program yet". "This week" means two different spans | "Train", "No data yet", and "Last 7 days" on the row and the page it opens |
-| 6 | Sheets | The lime button is last on some sheets and above a plain button on others | The lime button is always last |
+| 6 | Sheets | The lime button is last on some sheets and above a plain button on others | On a sheet that confirms a change, the lime button is last |
 | 7 | Train, focus mode, watch | A finished workout has three looks | The day's name and the workout's own drawing, in all three |
 | 8 | Watch, Weight | The dish is lime on the watch and pink on the iPhone | Pink on both |
 
@@ -105,7 +105,7 @@ The rule goes in `docs/look.md`: a tab's title is 40; a page you open has the ro
 | "This week" on Today | It opens the last 7 days. On Progress, "This week" is Monday to Sunday | "Last 7 days". Sergio's choice, see below |
 | The title of the page that row opens, also "This week" | The row and its page must have one name | "Last 7 days" too. "Week" in the switch under it stays |
 
-## 6. Every sheet ends with its lime button
+## 6. A sheet that confirms a change ends with its lime button
 
 ![Sheets end the same](06-sheets-end-the-same.png)
 
@@ -115,7 +115,11 @@ The rule goes in `docs/look.md`: a tab's title is 40; a page you open has the ro
 | "Erase all data" | Its button is amber, not lime, and what it does cannot be undone | Unchanged: "Cancel" stays last, so the last button is the safe one |
 | Sheets that already end with lime | They are right | Unchanged |
 
-The rule goes in `docs/look.md`: the lime button is the last thing on a sheet. A sheet with no lime button, such as one that erases, ends with "Cancel".
+The rule goes in `docs/look.md`, and covers only sheets that ask to confirm a change. On those, the lime button is last. A sheet that erases keeps "Cancel" last.
+
+Menu and list sheets stay as they are. Among them are the plus sheet, "Add to your foods", "Swap exercise", and the menus of a workout day and an exercise.
+
+When no safety copy could be made, an erase or replace sheet has a lime "Back up now" above its other buttons. It stays there. Once a backup file is saved, it turns plain and the sheet follows the rule.
 
 ## 7. One "workout done", with the workout's own drawing
 
@@ -159,7 +163,7 @@ One pull request each. S is under half a day, M about a day.
 | 3 | Day arrows around the date | S | `page/today.js`, `page/foods.js`, the styles | Not with task 2: both change the top of Today. Each arrow keeps a tap area of 44 |
 | 4 | One wait row and one failure notice | M | `page/app.js` for the two parts, then `data.js`, `settings.js`, `today.js`, `readings.js` | "Try again" needs a way to read again for each failure |
 | 5 | Names: "Train" and "No data yet" on the watch, "Last 7 days" on Today's row and on the title of the page it opens | S | `apple/Watch/Training/TrainScreen.swift`, `apple/Watch/Food/FoodScreen.swift`, `page/today.js` (the row and the week's title in `SPANS`) | `docs/watch-look.md` first. The third name waits for Sergio's word |
-| 6 | The lime button last on every sheet | S | `page/foods.js`, `page/settings.js`, `page/train.js` | The rule goes in `docs/look.md` first. The Erase sheet keeps "Cancel" last |
+| 6 | The lime button last on sheets that confirm a change | S | `page/foods.js`, `page/settings.js`, `page/train.js` | The rule goes in `docs/look.md` first. The Erase sheet keeps "Cancel" last |
 | 7 | "Workout done" as one cell on Train and in focus mode | S | `page/train.js`, `page/train.css` | |
 | 8 | The watch's weight dish in pink | S | `apple/Watch/Food/WeightScreen.swift` | Only on Sergio's yes. `docs/watch-look.md` first |
 
