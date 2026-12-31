@@ -71,10 +71,7 @@
 .trlk{display:inline-block;margin:-12px 0;padding:12px 0;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .trpair{display:flex;gap:10px}
 .trpair .btn{flex:1;min-width:0;padding:0 10px}
-.trdhead{display:flex;align-items:flex-start;gap:12px}
-.trdhead>div{flex:1;min-width:0}
-.trn .trdone h2{font-size:var(--f-sheet)}
-.trdone .tor{width:64px;height:60px;flex:none}
+.trn .trdone .fdone{margin:0 6px 14px 0} /* room for its shadow */
 .trdone .btn.full{margin-top:16px}
 .trn .btn[data-a="trStartBlock"]{padding-block:8px} /* a long block name wraps */
 .trn .trdone .mid{text-align:center;margin-top:10px}
@@ -155,8 +152,7 @@ body.focusing>nav,body.unopened>nav{display:none}
 .fdone::before{content:'';position:absolute;inset:-7px;border:4px dotted var(--white);border-radius:44px 52px 48px 56px/50px 42px 56px 46px;pointer-events:none}
 .fdone>div{display:flex;align-items:center;justify-content:space-between;gap:14px}
 .fdone h2{font-size:var(--f-sheet);line-height:1.15;margin:0 0 4px}
-.bigtick{display:flex;flex:none;align-items:center;justify-content:center;width:64px;height:64px;border:var(--line);border-radius:50%;background:var(--white);box-shadow:var(--shadow-btn)}
-.bigtick svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:359px){.fdone>div{flex-direction:column-reverse;align-items:flex-start;gap:10px}} /* the drawing over the words */
 .fsets{margin:0 0 6px;color:var(--muted)}
 .fsets+.fib{margin-bottom:16px}
 .fnav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:var(--line);padding:3px var(--edge) calc(env(safe-area-inset-bottom) + 3px)}

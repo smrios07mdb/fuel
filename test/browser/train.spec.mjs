@@ -220,8 +220,8 @@ test('the screen stays on a finished day, then opens on the next one', async ({ 
   await tickSet(page, 'Stair hop', 1);
   await tickSet(page, 'Stair hop', 2);
   await expect(title(page)).toHaveText('Garden day');
-  await expect(page.locator('.trdone')).toContainText('Garden day is done.');
-  await expect(page.locator('.trdone')).toContainText('2 sets logged');
+  await expect(page.locator('.trdone')).toContainText('Garden day done');
+  await expect(page.locator('.trdone')).toContainText('2 sets');
   await expect(page.locator('#app .btn.pri')).toHaveText(['Open the next day']);
   await page.getByRole('button', { name: 'Open the next day' }).click();
   await expect(title(page)).toHaveText('Shed day');

@@ -338,17 +338,15 @@ function cellDials(b){
     ${open?`<button class="ccol" data-a="readyOpen" aria-label="${label}. Open ${SCORE}">${ready}</button>`:`<div class="ccol">${ready}</div>`}
     ${door('load','Load',bit('load',loadShapes(load,aim),loadSaid),loadBar(b),[loadSaid,'Load',aimSaid(b)])}</div>`;
 }
-/* Tor on a screen with no score: proud on Day done, asleep on an empty one, hurt on the page that did not open */
+/* Tor on a screen with no score: asleep on an empty one, hurt on the page that did not open */
 function tor(mood){
   const st='style="stroke:var(--ink)" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"';
   const solid=fill=>`style="fill:var(--${fill});stroke:var(--ink)" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"`;
-  const arms=mood==='proud'?`<path d="M11 36c-7 1-9-6-5-11M53 36c7 1 9-6 5-11" fill="none" ${st}/><circle cx="6" cy="23" r="3.500" ${solid('lime')}/><circle cx="58" cy="23" r="3.500" ${solid('lime')}/>`:'';
-  const body=`<path d="M32 9c12 0 21 8 22 20s-6 24-21 24S10 45 10 31 20 9 32 9z" ${solid(mood==='asleep'?'violet-tint':mood==='hurt'?'coral-tint':'lime')}/>`;
+  const body=`<path d="M32 9c12 0 21 8 22 20s-6 24-21 24S10 45 10 31 20 9 32 9z" ${solid(mood==='hurt'?'coral-tint':'violet-tint')}/>`;
   // hurt is not a mood: crossed eyes and a plaster say something is wrong
   const face=mood==='hurt'?`<path d="M20 27l6 5M26 27l-6 5M38 27l6 5M44 27l-6 5M26 44c3-3 9-3 12 0" fill="none" ${st}/><rect x="40" y="9" width="16" height="8" rx="3" transform="rotate(28 48 13)" ${solid('white')}/>`
-    :mood==='asleep'?`<path d="M21 31q3 3 6 0M35 31q3 3 6 0M29 39q2 1.500 4 0" fill="none" ${st}/><path d="M47 4h7l-7 7h7" fill="none" ${st}/>`
-    :`<path d="M21 31q3-4 6 0M35 31q3-4 6 0" fill="none" ${st}/><path d="M25 38q6 7 12 0z" ${solid('ink')}/><circle cx="42" cy="21" r="3" ${solid('white')}/>`;
-  return `<svg class="tor" data-mood="${mood}" aria-hidden="true" viewBox="0 0 64 60">${arms}${body}${face}</svg>`;
+    :`<path d="M21 31q3 3 6 0M35 31q3 3 6 0M29 39q2 1.500 4 0" fill="none" ${st}/><path d="M47 4h7l-7 7h7" fill="none" ${st}/>`;
+  return `<svg class="tor" data-mood="${mood}" aria-hidden="true" viewBox="0 0 64 60">${body}${face}</svg>`;
 }
 /* true while a day with no readings may only be one the app has not read yet: until a read has got to today, and for a day
    older than an unfinished read has gone back to. fuelHealth.last (bodyRead, page/data.js) is null until the app's read
