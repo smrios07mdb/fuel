@@ -501,12 +501,155 @@ function healthRows(b,now){
   return `<div class="tcells"><div class="hhead"><h2>Health ${now?'today':'that day'}, against usual</h2><button class="textbtn" data-a="bodyEdit">Edit</button></div>${
     list.length?`<div class="card hrows">${list.map(n=>healthRow(n,now)).join('')}</div>`:'<p class="note">No readings are chosen. Tap Edit to choose some.</p>'}${now?noWatchLine():''}</div>`;
 }
-function editNumbers(){ // chosen rows first, in their order, then the rest
-  const on=bodyRows(),row=(id,i)=>{const name=NUMS[id][0],chosen=i>=0;
-    const move=(n,sign,word)=>`<button class="btn round" data-a="bodyMove" data-id="${id}" data-n="${n}" aria-label="Move ${name} ${word}"${!chosen||!on[i+n]?' disabled':''}>${sign}</button>`;
-    return `<div class="numedit"><button class="btn round tick${chosen?' on':''}" data-a="bodyRow" data-id="${id}" aria-pressed="${chosen}" aria-label="Show ${name}">✓</button><span class="nm">${name}</span>${move(-1,'↑','up')}${move(1,'↓','down')}</div>`};
-  sheet('Health today',`<p class="note" style="margin-bottom:8px">Ticked readings show on Today, in this order.</p>${on.map(row).join('')}${Object.keys(NUMS).filter(id=>!on.includes(id)).map(id=>row(id,-1)).join('')}
-    <button class="btn pri full" style="margin-top:16px" data-a="close">Done</button>`,'Today',true);
+/* ---------- the list behind Edit ---------- */
+/* One list of two groups: the readings on Today in his order, then the hidden ones, always in the order of NUMS. A row is
+   dragged to order it, and over the heading "Hidden" to hide or show it. For VoiceOver each row has buttons that are not
+   drawn, and for a keyboard the row itself takes the arrows and Return */
+const GRIP='<span class="grip" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg></span>';
+const hiddenRows=on=>Object.keys(NUMS).filter(id=>!on.includes(id));
+const rowPlace=(id,on)=>NUMS[id][0]+(on.includes(id)?`, ${on.indexOf(id)+1} of ${on.length} on Today`:', hidden');
+function editNumbers(){
+  const on=bodyRows(),row=id=>{const name=NUMS[id][0],i=on.indexOf(id);
+    const act=(attrs,label,off)=>`<button tabindex="-1" ${attrs} data-id="${id}" aria-label="${label}"${off?' disabled':''}></button>`;
+    const move=(n,word)=>act(`data-a="bodyMove" data-n="${n}"`,`Move ${name} ${word}`,!on[i+n]);
+    return `<div class="numrow${i<0?' off':''}" role="group" tabindex="0" data-id="${id}" aria-label="${rowPlace(id,on)}" aria-describedby="numkeys"><span class="nm">${name}</span><span class="numacts">${
+      i<0?'':move(-1,'up')+move(1,'down')}${act('data-a="bodyRow"',(i<0?'Show ':'Hide ')+name)}</span>${GRIP}</div>`};
+  sheet('Health today',`<p class="note" style="margin-bottom:12px">Drag a row to move it. Drag it below Hidden to take it off Today.</p><p id="numkeys" hidden>The up and down arrow keys move it. Return shows or hides it.</p>
+    <div class="card" id="numlist"><h3>Shown on Today</h3>${on.map(row).join('')}<h3 data-hidden>Hidden</h3>${hiddenRows(on).map(row).join('')}</div>
+    <button class="btn pri full" style="margin-top:20px" data-a="close">Done</button>`,'Today',true);
+  bindRows($('#numlist'));
+}
+function redrawNumbers(){const at=$('#sheet .shb'),top=at&&at.scrollTop;editNumbers();if(top)$('#sheet .shb').scrollTop=top}
+/* after a move without dragging: the focus stays in the row, also when its button is gone or off, and VoiceOver hears the place */
+function stayOnRow(id,onRow){
+  sheetSays(rowPlace(id,bodyRows()));
+  const row=$(`#numlist [data-id="${id}"]`);if(!row||!onRow&&row.contains(document.activeElement))return;
+  const to=onRow?row:row.querySelector('button:not(:disabled)');if(to)focusOn(to);
+}
+function keyRow(ev){
+  const row=ev.target,id=row.dataset&&row.dataset.id;if(!id||row.tagName==='BUTTON'||ev.altKey||ev.ctrlKey||ev.metaKey)return;
+  const n={ArrowUp:-1,ArrowDown:1}[ev.key],on=bodyRows(),i=on.indexOf(id);
+  if(!n&&ev.key!=='Enter'&&ev.key!==' ')return;
+  ev.preventDefault();if(drag)return;
+  if(n&&on[i+n]&&i>=0)A.bodyMove({id,n});
+  else if(!n||(i<0?n<0:n>0&&i===on.length-1))A.bodyRow({id}); // the last row goes down over the line, a hidden one up over it
+  else return;
+  stayOnRow(id,true);
+}
+/* ---------- dragging a row ---------- */
+/* A finger that rests on a row for HOLD_MS lifts it, and one that moves before that scrolls the sheet. The grip lifts at
+   once, and so does a mouse that moves. The rows stay where they are in the page while one is dragged and are only drawn
+   elsewhere: taking the touched one out would end the touch. The drop saves and draws the list again.
+   hold: a finger that may lift a row. drag: the lifted row */
+const HOLD_MS=350,HOLD_DRIFT=10,MOUSE_DRIFT=4,SCROLL_EDGE=64,SCROLL_SPEED=0.7; // px, px, px, px for each ms
+let hold=null,drag=null;
+const endHold=()=>{if(hold)clearTimeout(hold.t);hold=null};
+/* el: what holds the rows. lift: lifts the row of a press */
+function bindTouch(el,rowOf,lift){
+  const mine=ev=>[...ev.changedTouches].find(t=>t.identifier===(drag||hold||{}).finger);
+  el.addEventListener('touchstart',ev=>{
+    if(ev.touches.length>1)return endHold(); // a second finger moves nothing, and what is lifted stays lifted
+    const row=rowOf(ev.target),t=ev.touches[0];if(!row||drag)return;
+    endHold();
+    const h=hold={finger:t.identifier,x:t.clientX,y:t.clientY},go=()=>{hold=null;lift(row,h)};
+    if(ev.target.closest('.grip'))go();else h.t=setTimeout(go,HOLD_MS);
+  },{passive:true});
+  el.addEventListener('touchmove',ev=>{
+    const t=mine(ev);
+    if(drag){if(ev.cancelable)ev.preventDefault();if(t)dragTo(t.clientY)} // else the sheet would scroll
+    else if(t&&hold&&Math.hypot(t.clientX-hold.x,t.clientY-hold.y)>HOLD_DRIFT)endHold();
+  },{passive:false});
+  el.addEventListener('touchend',ev=>{if(!mine(ev))return;endHold();if(drag){ev.preventDefault();dropRow(true)}}); // no tap follows
+  el.addEventListener('touchcancel',ev=>{if(!mine(ev))return;endHold();if(drag)dropRow(false)});
+}
+function bindRows(list){
+  if(!list||!list.addEventListener)return;
+  const rowOf=el=>el.closest('.numrow');
+  bindTouch(list,rowOf,(row,h)=>liftRow(row,h.y,h.y,h.finger));
+  list.addEventListener('keydown',keyRow);
+  list.addEventListener('contextmenu',ev=>{if(drag)ev.preventDefault()});
+  list.addEventListener('pointerdown',ev=>{
+    const row=rowOf(ev.target);if(ev.pointerType!=='mouse'||ev.button||!row||drag)return;
+    const y=ev.clientY,over=new AbortController(),on=(type,fn)=>window.addEventListener(type,fn,{signal:over.signal});
+    if(ev.target.closest('.grip'))liftRow(row,y,y,'mouse');
+    on('pointermove',e=>{if(!drag&&Math.abs(e.clientY-y)>MOUSE_DRIFT&&row.isConnected)liftRow(row,y,y,'mouse');if(drag)dragTo(e.clientY)});
+    on('pointerup',()=>{over.abort();if(drag)dropRow(true)});
+    for(const type of ['pointercancel','blur'])on(type,()=>{over.abort();if(drag)dropRow(false)});
+  });
+}
+/* holding a reading on Today opens the list with its row lifted, under the same finger. A tap still opens its page */
+function bindHold(){
+  const rows=$('#app .hrows');if(!rows||!rows.addEventListener)return;
+  bindTouch(rows,el=>el.closest('.hread'),(from,h)=>{
+    if(sheetOpen())return;
+    lastTap=from;editNumbers(); // Close gives the focus back to the row
+    const id=from.dataset.id==='sleep'?'asleep':from.dataset.id,row=$(`#numlist [data-id="${id}"]`),box=$('#sheet .shb');if(!row)return;
+    const middle=()=>{const r=row.getBoundingClientRect();return r.top+r.height/2};
+    box.scrollTop+=middle()-h.y; // its place in the list, as near the finger as the list can scroll
+    liftRow(row,middle(),h.y,h.finger);
+  });
+}
+/* from: where on the screen the row is held. y: where the finger is */
+function liftRow(row,from,y,finger){
+  const list=row.parentElement,box=list.closest('.shb'),top=list.getBoundingClientRect().top;
+  const all=[...list.children].map(el=>{const r=el.getBoundingClientRect();return {el,top:r.top-top,h:r.height}});
+  const own=all.find(p=>p.el===row),others=all.filter(p=>p!==own);
+  drag={row,list,box,finger,from,y,y0:y,scroll0:box.scrollTop,own,others,first:all[0].top,line:others.findIndex(p=>'hidden' in p.el.dataset),slot:all.indexOf(own),still:true};
+  drag.was=drag.slot;
+  list.classList.add('dragging');row.classList.add('lifted');
+  drawDrag();
+  let last=performance.now();
+  const step=now=>{if(!drag||drag.row!==row)return;if(!row.isConnected)return dropRow(false); // the sheet was closed
+    scrollNear(Math.min(now-last,50));last=now;requestAnimationFrame(step)};
+  requestAnimationFrame(step);
+}
+function dragTo(y){
+  drag.y=y;
+  if(Math.abs(y-drag.y0)>(drag.finger==='mouse'?0:HOLD_DRIFT))drag.still=false; // a finger that only rests changes nothing
+  drawDrag();
+}
+/* near the top or the bottom of the sheet the list scrolls, faster the nearer */
+function scrollNear(ms){
+  if(drag.still)return;
+  const r=drag.box.getBoundingClientRect(),up=r.top+SCROLL_EDGE-drag.y,down=drag.y-(Math.min(r.bottom,window.innerHeight)-SCROLL_EDGE);
+  const near=up>0?-up:down>0?down:0;if(!near)return;
+  const was=drag.box.scrollTop;
+  drag.box.scrollTop+=clamp(near/SCROLL_EDGE,-1,1)*SCROLL_SPEED*ms;
+  if(drag.box.scrollTop!==was)drawDrag();
+}
+/* The slots: slot n is after n of the other parts, which are the two headings and the rows. Slot 0 is over the first
+   heading, so it is none. A hidden row has one place, so over the line there is one slot */
+function drawDrag(){
+  const d=drag,room=d.others.reduce((sum,p)=>sum+p.h,0),low=d.first+d.others[0].h,high=d.first+room;
+  const top=clamp(d.own.top+d.y-d.from+d.box.scrollTop-d.scroll0,low,high);
+  if(!d.still){
+    let at=d.first,best=1,far=Infinity;
+    d.others.forEach((p,i)=>{at+=p.h;const off=Math.abs(at-top);if(off<far){far=off;best=i+1}});
+    if(best>d.line){
+      const order=Object.keys(NUMS),me=order.indexOf(d.row.dataset.id);
+      best=d.line+1+d.others.slice(d.line+1).filter(p=>order.indexOf(p.el.dataset.id)<me).length;
+    }
+    d.slot=best;
+  }
+  d.row.style.transform=`translateY(${top-d.own.top}px)`;
+  d.row.classList.toggle('off',d.slot>d.line);
+  let at=d.first;
+  d.others.forEach((p,i)=>{if(i===d.slot)at+=d.own.h;p.el.style.transform=at===p.top?'':`translateY(${at-p.top}px)`;at+=p.h});
+}
+function dropRow(keep){
+  const d=drag,id=d.row.dataset.id,on=d.others.slice(1,d.line).map(p=>p.el.dataset.id);drag=null;
+  released(); // the touch began on a row that may be gone from the page, and then nothing else says it ended
+  if(!d.row.isConnected)return;
+  const top=d.row.getBoundingClientRect().top;
+  if(d.slot<=d.line)on.splice(d.slot-1,0,id);
+  if(keep&&d.slot!==d.was)setBodyRows(on);
+  if(d.row.isConnected)redrawNumbers(); // put back, or not saved
+  const row=$(`#numlist [data-id="${id}"]`),off=top-row.getBoundingClientRect().top;
+  if(off&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    row.classList.add('lands');
+    row.animate([{transform:`translateY(${off}px)`},{transform:'none'}],{duration:180,easing:'ease-out'}).onfinish=()=>row.classList.remove('lands');
+  }
+  if(keep&&d.slot!==d.was)sheetSays(rowPlace(id,bodyRows()));
 }
 /* ---------- the morning note ---------- */
 /* How rested, drinks, ill: asked on Today before the scores show (docs/design/dec29-sleep-causes, section 3). It is asked
@@ -827,8 +970,8 @@ Object.assign(A,{
   noteSkip(){noteStore(bodyKey());window.scrollTo(0,0);render()},
 /* ---------- the chosen readings ---------- */
 /* which readings Today can show and shows, and in what order. The choice is stored on the phone */
-  bodyRow(d){const on=bodyRows();setBodyRows(on.includes(d.id)?on.filter(x=>x!==d.id):[...on,d.id])},
-  bodyMove(d){const on=bodyRows(),i=on.indexOf(d.id),j=i+ +d.n;if(i<0||j<0||j>=on.length)return;[on[i],on[j]]=[on[j],on[i]];setBodyRows(on)},
+  bodyRow(d){const on=bodyRows();setBodyRows(on.includes(d.id)?on.filter(x=>x!==d.id):[...on,d.id]);stayOnRow(d.id)},
+  bodyMove(d){const on=bodyRows(),i=on.indexOf(d.id),j=i+ +d.n;if(i<0||j<0||j>=on.length)return;[on[i],on[j]]=[on[j],on[i]];setBodyRows(on);stayOnRow(d.id)},
 });
 const BODY_ROWS='fuel.body.rows';
 /* the readings a cell can show: name, icon, unit */
@@ -843,5 +986,5 @@ function bodyRows(){
 function setBodyRows(list){
   try{localStorage.setItem(BODY_ROWS,JSON.stringify(list))}catch(e){return toast('That could not be saved. Try again.')}
   queuePack(); // the watch's list follows. This choice is not in the saved data, so no save sends it
-  render();const at=$('#sheet .shb'),top=at&&at.scrollTop;editNumbers();if(top)$('#sheet .shb').scrollTop=top;
+  render();redrawNumbers();
 }

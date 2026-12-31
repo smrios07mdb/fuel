@@ -512,9 +512,17 @@ test('Edit chooses the readings on Today and their order, and they stay over a r
   const storage = bodyStorage(), { app } = await openBody(bodyDay, storage);
   await app.tap('bodyEdit');
   assert.match(app.sheet(), /aria-label="Show Wrist temperature"/);
+  // one list of two groups, with nothing drawn on a row but its name and the grip
+  const listed = () => words(app.sheet().match(/<div class="card" id="numlist">[\s\S]*?(?=<button class="btn pri)/)[0]);
+  assert.equal(listed(), 'Shown on Today Heart rate variability Resting heart rate Breathing rate Sleep on time Steps Burn from your watch'
+    + ' Hidden Wrist temperature VO2 max Weight Hours of sleep');
+  assert.match(app.sheet(), /aria-label="Steps, 5 of 6 on Today"/);
+  assert.match(app.sheet(), /aria-label="Weight, hidden"/);
+  assert.equal(storage.getItem('fuel.body.rows'), null, 'opening the list saves nothing');
   for (const id of ['hrv', 'resting', 'breathing', 'steps']) await app.tap('bodyRow', { id });
   for (const id of ['wrist', 'weight', 'asleep', 'vo2max']) await app.tap('bodyRow', { id });
   await app.tap('bodyMove', { id: 'weight', n: '-1' });
+  assert.deepEqual(JSON.parse(storage.getItem('fuel.body.rows')), ['onTime', 'burn', 'weight', 'wrist', 'asleep', 'vo2max'], 'the ids shown, in order');
   const names = a => [...a.screen().matchAll(/<button class="row hread"[^>]*><span class="nm">([^<]+)/g)].map(m => m[1]);
   assert.deepEqual(names(app), ['Sleep on time', 'Burn from your watch', 'Weight', 'Wrist temperature', 'Hours of sleep', 'VO2 max']);
   const seen = words(app.screen());

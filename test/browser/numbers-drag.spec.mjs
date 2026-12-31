@@ -1,0 +1,172 @@
+// The list behind Edit on Today: its rows are dragged with a finger, by the grip or a mouse, and moved with a keyboard and
+// VoiceOver's buttons. A finger is made up from touch events: whether the iPhone sends them so was tried in its simulator
+// (the pull request that added this). All made up.
+import { test, expect, bodyPhone } from './phone.mjs';
+import { bodyDay } from './made-up-body.mjs';
+
+const TODAY = '2030-01-15';
+const FIRST = ['hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn'];
+const HIDDEN = ['wrist', 'vo2max', 'weight', 'asleep'];
+
+async function open(context, edit = true) {
+  const { page, answer } = await bodyPhone(context);
+  await page.evaluate(() => { S.settings.morningNote = false; A.tab({ t: 'today' }); });
+  await answer(bodyDay(TODAY));
+  if (edit) await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  return page;
+}
+const row = (page, id) => page.locator(`#numlist [data-id="${id}"].numrow`);
+const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('fuel.body.rows')));
+const groups = page => page.evaluate(() => {
+  const all = [...document.querySelectorAll('#numlist>*')], line = all.findIndex(el => 'hidden' in el.dataset);
+  const ids = list => list.map(el => el.dataset.id).filter(Boolean);
+  return [ids(all.slice(0, line)), ids(all.slice(line))];
+});
+const middle = async at => { const b = await at.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+// One finger. It stays on the element it went down on, as a real one does. Says whether the page kept the move for itself.
+const finger = (page, type, at) => page.evaluate(([type, { x, y }]) => {
+  if (type === 'touchstart') window.under = document.elementFromPoint(x, y);
+  const t = { identifier: 7, clientX: x, clientY: y, target: window.under }, ev = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperties(ev, { touches: { value: /end|cancel/.test(type) ? [] : [t] }, changedTouches: { value: [t] } });
+  window.under.dispatchEvent(ev);
+  return ev.defaultPrevented;
+}, [type, at]);
+const lifted = page => page.locator('#numlist .lifted');
+
+test('a held row lifts, the others make room, and the drop is saved at once', async ({ context }) => {
+  const page = await open(context), from = await middle(row(page, 'steps')), to = await middle(row(page, 'resting'));
+  await finger(page, 'touchstart', from);
+  await expect(lifted(page)).toHaveCount(0);
+  await expect(lifted(page)).toHaveAttribute('data-id', 'steps');
+  const before = await row(page, 'resting').boundingBox();
+  expect(await finger(page, 'touchmove', { ...from, y: to.y }), 'the sheet does not scroll').toBe(true);
+  await expect.poll(async () => Math.round((await row(page, 'resting').boundingBox()).y - before.y)).toBe(Math.round(before.height));
+  expect(await saved(page)).toBe(null);
+  await finger(page, 'touchend', { ...from, y: to.y });
+  const now = ['hrv', 'steps', 'resting', 'breathing', 'onTime', 'burn'];
+  expect(await saved(page)).toEqual(now);
+  expect(await groups(page)).toEqual([now, HIDDEN]);
+  await expect(page.locator('#app .hread').nth(1)).toContainText('Steps');
+});
+
+test('a row dragged over the line is hidden, and one dragged back is shown where it is let go', async ({ context }) => {
+  const page = await open(context);
+  let from = await middle(row(page, 'breathing')), to = await middle(row(page, 'wrist'));
+  await finger(page, 'touchstart', from);
+  await expect(lifted(page)).toHaveCount(1);
+  await finger(page, 'touchmove', { ...from, y: to.y });
+  await expect(lifted(page)).toHaveClass(/off/);
+  await finger(page, 'touchend', { ...from, y: to.y });
+  // the hidden ones keep their own order, wherever one is let go
+  expect(await groups(page)).toEqual([['hrv', 'resting', 'onTime', 'steps', 'burn'], ['breathing', ...HIDDEN]]);
+
+  await page.locator('#numlist .lands').waitFor({ state: 'detached' });
+  from = await middle(row(page, 'breathing')); to = await middle(row(page, 'hrv'));
+  await finger(page, 'touchstart', from);
+  await expect(lifted(page)).toHaveCount(1);
+  await finger(page, 'touchmove', { ...from, y: to.y });
+  await finger(page, 'touchend', { ...from, y: to.y });
+  expect(await saved(page)).toEqual(['breathing', 'hrv', 'resting', 'onTime', 'steps', 'burn']);
+});
+
+test('a swipe over the rows scrolls the sheet, a rest without a move changes nothing, and a stopped touch puts the row back', async ({ context }) => {
+  const page = await open(context), from = await middle(row(page, 'steps')), up = { ...from, y: from.y - 120 };
+  await finger(page, 'touchstart', from);
+  expect(await finger(page, 'touchmove', up), 'the swipe is left to the sheet').toBe(false);
+  await page.waitForTimeout(500);
+  await expect(lifted(page)).toHaveCount(0);
+  await finger(page, 'touchend', up);
+
+  await finger(page, 'touchstart', from);
+  await expect(lifted(page)).toHaveCount(1);
+  await finger(page, 'touchend', from);
+  await expect(lifted(page)).toHaveCount(0);
+
+  await finger(page, 'touchstart', from);
+  await expect(lifted(page)).toHaveCount(1);
+  await finger(page, 'touchmove', up);
+  await finger(page, 'touchcancel', up);
+  await expect(lifted(page)).toHaveCount(0);
+  expect(await groups(page)).toEqual([FIRST, HIDDEN]);
+  expect(await saved(page)).toBe(null);
+});
+
+test('the grip lifts at once, and the list scrolls near the edges of the sheet', async ({ context }) => {
+  const page = await open(context), box = page.locator('#sheet .shb'), scrolled = () => box.evaluate(el => el.scrollTop);
+  const most = await box.evaluate(el => el.scrollHeight - el.clientHeight);
+  expect(most, 'the list is longer than the sheet').toBeGreaterThan(40);
+  const from = await middle(row(page, 'hrv').locator('.grip')), b = await box.boundingBox();
+  await finger(page, 'touchstart', from);
+  expect(await lifted(page).count()).toBe(1);
+  await finger(page, 'touchmove', { ...from, y: b.y + b.height - 5 });
+  await expect.poll(scrolled).toBeGreaterThan(most - 2);
+  await finger(page, 'touchmove', { ...from, y: b.y + 5 });
+  await expect.poll(scrolled).toBe(0);
+  await finger(page, 'touchend', { ...from, y: b.y + 5 });
+  expect(await groups(page)).toEqual([FIRST, HIDDEN]);
+});
+
+test('a mouse drags a row, and all of them can be hidden', async ({ context }) => {
+  const page = await open(context), from = await middle(row(page, 'burn')), to = await middle(row(page, 'hrv'));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, from.y - 30, { steps: 3 });
+  await expect(lifted(page)).toHaveCount(1);
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.up();
+  expect(await saved(page)).toEqual(['burn', 'hrv', 'resting', 'breathing', 'onTime', 'steps']);
+  for (const id of ['burn', ...FIRST.slice(0, 5)]) await page.evaluate(id => A.bodyRow({ id }), id);
+  expect(await saved(page)).toEqual([]);
+  await expect(page.locator('#app')).toContainText('No readings are chosen. Tap Edit to choose some.');
+  // the empty group still takes a row
+  const grip = await middle(row(page, 'steps').locator('.grip'));
+  await finger(page, 'touchstart', grip);
+  await finger(page, 'touchmove', { ...grip, y: (await page.locator('#numlist h3').first().boundingBox()).y });
+  await finger(page, 'touchend', { ...grip, y: 0 });
+  expect(await saved(page)).toEqual(['steps']);
+});
+
+test('holding a reading on Today opens the list with it lifted, and a tap still opens its page', async ({ context }) => {
+  const page = await open(context, false), steps = page.locator('#app .hread', { hasText: 'Steps' });
+  await steps.scrollIntoViewIfNeeded();
+  const from = await middle(steps);
+  await finger(page, 'touchstart', from);
+  await expect(lifted(page)).toHaveAttribute('data-id', 'steps');
+  await expect.poll(async () => Math.abs((await middle(lifted(page))).y - from.y)).toBeLessThan(60);
+  // a redraw behind the sheet takes the touched row out of the page, and its finger still moves the lifted one
+  await page.evaluate(() => render());
+  const to = await middle(row(page, 'hrv'));
+  await finger(page, 'touchmove', { ...from, y: to.y - 10 });
+  await finger(page, 'touchend', { ...from, y: to.y - 10 });
+  expect(await saved(page)).toEqual(['steps', 'hrv', 'resting', 'breathing', 'onTime', 'burn']);
+  await page.locator('#sheet').getByRole('button', { name: 'Done' }).click();
+  await page.waitForTimeout(500); // the cover that takes a double tap
+  await steps.click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Steps');
+});
+
+test('a keyboard and the buttons for VoiceOver move, hide and show a row, and stay on it', async ({ context }) => {
+  const page = await open(context), focused = () => page.evaluate(() => document.activeElement.getAttribute('aria-label'));
+  await row(page, 'steps').focus();
+  await page.keyboard.press('ArrowUp');
+  expect(await focused()).toBe('Steps, 4 of 6 on Today');
+  expect(await saved(page)).toEqual(['hrv', 'resting', 'breathing', 'steps', 'onTime', 'burn']);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown'); // the third goes over the line
+  expect(await focused()).toBe('Steps, hidden');
+  await page.keyboard.press('ArrowUp');
+  expect(await focused()).toBe('Steps, 6 of 6 on Today');
+  await page.keyboard.press('Enter');
+  expect(await focused()).toBe('Steps, hidden');
+
+  const press = name => page.getByRole('button', { name, exact: true }).evaluate(b => { b.focus(); b.click(); });
+  await press('Show Weight');
+  expect(await focused()).toBe('Hide Weight');
+  await expect(page.locator('#shsaid')).toHaveText('Weight, 6 of 6 on Today');
+  for (let i = 0; i < 4; i++) await press('Move Weight up');
+  expect(await focused()).toBe('Move Weight up');
+  await press('Move Weight up');
+  expect(await focused(), 'at the top there is no up').toBe('Move Weight down');
+  await press('Hide Weight');
+  expect(await focused()).toBe('Show Weight');
+  expect(await saved(page)).toEqual(['hrv', 'resting', 'breathing', 'onTime', 'burn']);
+});
