@@ -172,6 +172,8 @@ public struct Pack: Codable, Equatable, Sendable {
     public var caffeineLast: Bool?
     /// The two choices for the scores (`docs/watch-sync.md`, "The two colours in the pack"). Nil from an older phone app.
     public var colours: Colours?
+    /// The readings ticked in Edit on Today, in his order, by their ids in `body.numbers`. Nil from an older phone app.
+    public var chosen: [String]?
     /// The entries now in the phone's data. The watch forgets them.
     public var added: [String]
     /// Entries done before this are dropped: asked for on the phone after older data was brought back.

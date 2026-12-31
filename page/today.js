@@ -842,5 +842,6 @@ function bodyRows(){
 }
 function setBodyRows(list){
   try{localStorage.setItem(BODY_ROWS,JSON.stringify(list))}catch(e){return toast('That could not be saved. Try again.')}
+  queuePack(); // the watch's list follows. This choice is not in the saved data, so no save sends it
   render();const at=$('#sheet .shb'),top=at&&at.scrollTop;editNumbers();if(top)$('#sheet .shb').scrollTop=top;
 }

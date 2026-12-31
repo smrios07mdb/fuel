@@ -130,6 +130,11 @@ public struct PackBody: Codable, Equatable, Sendable {
     public var resting: Resting?
     /// Only when `day` has a Ready. `day` stays yesterday past midnight until the new night is in (`LongDay`).
     public var live: Live?
+    /// The ten readings of `day` against usual, as Today gets them (`docs/watch-sync.md`, "Today's readings in the
+    /// pack"). Weight's `diff` is in his unit. Nil from an older phone app.
+    public var numbers: [BodyScreen.Number]?
+    /// The time that steps and burn were counted up to, milliseconds since 1970.
+    public var counted: Double?
     /// True while Apple Health is not connected on the phone.
     public var off: Bool?
 
@@ -148,6 +153,14 @@ public struct PackBody: Codable, Equatable, Sendable {
         var body = self
         (body.sleep, body.ready, body.load, body.learning, body.off) = (nil, nil, nil, nil, true)
         (body.why, body.warnings, body.loadTop, body.live) = (nil, nil, nil, nil)
+        (body.numbers, body.counted) = (nil, nil)
+        return body
+    }
+
+    /// The same without Today's readings, which change at every read of Apple Health. No face part shows them.
+    public var withoutReadings: PackBody {
+        var body = self
+        (body.numbers, body.counted) = (nil, nil)
         return body
     }
 
@@ -179,15 +192,22 @@ public struct PackBody: Codable, Equatable, Sendable {
         let rows = try BodyScores.rows(
             folder: folder, from: BodyDays.add(-back, to: today, calendar), through: today,
             settings: settings, now: now, calendar: calendar)
-        guard var body = make(Array(rows.suffix(settings.usual.days + 1)), settings: settings), let first = rows.first else {
-            return PackBody(day: HealthDays.key(today, calendar))
+        guard let first = rows.first else { return PackBody(day: HealthDays.key(today, calendar)) }
+        let recent = Array(rows.suffix(settings.usual.days + 1))
+        var body = make(recent, settings: settings) ?? PackBody(day: HealthDays.key(today, calendar))
+        let store = BodyStore(folder: folder)
+        let days = try store.days(from: first.k, through: body.day, calendar: calendar, now: now)
+        let log = try Files.read(folder.appending(path: FileStore.dataFile)).map(TrainingLog.init) ?? TrainingLog()
+        let readUntil = try store.readUntil()
+        let readings = numbers(
+            recent, days, log, asOf: BodyScreen.asOf(today, readUntil: readUntil, now: now, calendar), settings: settings)
+        body.numbers = readings.contains { $0.value != nil } ? readings : nil
+        body.counted = readUntil.map { min($0, now) }.flatMap {
+            calendar.isDate($0, inSameDayAs: today) ? ($0.timeIntervalSince1970 * 1000).rounded() : nil
         }
         if rows.last?.ready != nil {
-            let log = try Files.read(folder.appending(path: FileStore.dataFile)).map(TrainingLog.init)
             body.live = LiveReady.usuals(
-                rows, try BodyStore(folder: folder).days(
-                    from: first.k, through: body.day, calendar: calendar, now: now),
-                log ?? TrainingLog(),
+                rows, days, log,
                 settings: settings, calendar: calendar)
         } else if body.why == BodyScores.Why.noSleep.rawValue {
             // The night may only be still to come: the watch then says no sleep was missed.
@@ -240,6 +260,32 @@ public struct PackBody: Codable, Equatable, Sendable {
                 high: shown(BodyScreen.quantile(nights, 0.75)))
         }
         return body
+    }
+
+    /// Today's readings of the last day in `rows`, which is not over. `rows` are that day and the `usual.days` before
+    /// it, and `days` holds their records.
+    static func numbers(
+        _ rows: [BodyScores.Row], _ days: [BodyDays.Day], _ log: TrainingLog, asOf: DateComponents,
+        settings: ScoreSettings
+    ) -> [BodyScreen.Number] {
+        let known = Dictionary(days.map { ($0.k, $0) }) { first, _ in first }
+        let records = rows.map { known[$0.k] ?? BodyDays.Day(k: $0.k) }
+        return BodyScreen.tiles(
+            rows, records, log.weights, over: false, asOf: asOf, settings: settings
+        ).map { tile in
+            var number = tile.number
+            if number.id == "weight", let value = number.value, let usual = number.usual {
+                number.diff = weightDiff(value, usual, pounds: log.pounds)
+            }
+            return number
+        }
+    }
+
+    /// Weight's distance from usual in his unit: each side turned into it and rounded to one decimal, as the page does
+    /// for Today (`reading` in `page/today.js`).
+    static func weightDiff(_ value: Double, _ usual: Double, pounds: Bool) -> Double {
+        func shown(_ kg: Double) -> Double { ((pounds ? kg / BodyWeight.kgPerLb : kg) * 10).rounded() / 10 }
+        return ((shown(value) - shown(usual)) * 10).rounded() / 10
     }
 
     // MARK: The last one sent

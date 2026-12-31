@@ -466,6 +466,14 @@
   "load": "grape",
   "card": "night"
  },
+ "chosen": [
+  "hrv",
+  "resting",
+  "breathing",
+  "onTime",
+  "steps",
+  "burn"
+ ],
  "added": [
   "f1",
   "f2",

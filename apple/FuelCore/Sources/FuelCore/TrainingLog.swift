@@ -1,7 +1,7 @@
 import Foundation
 
 /// What Today and the scores take from mTOR's own data, `fuel.json`: the ticked working sets, when each
-/// workout began and ended, the weights (kg by day) and the age in the profile.
+/// workout began and ended, the weights (kg by day), the unit they show in and the age in the profile.
 /// Warm-up sets are kept apart in that file and are not here.
 public struct TrainingLog: Equatable, Sendable {
     public struct HardSet: Equatable, Sendable {
@@ -31,11 +31,14 @@ public struct TrainingLog: Equatable, Sendable {
     public var sessions: [Session]
     public var age: Double?
     public var weights: [String: Double]
+    /// True when he reads weights in lb.
+    public var pounds: Bool
 
     public init(
-        sets: [HardSet] = [], sessions: [Session] = [], age: Double? = nil, weights: [String: Double] = [:]
+        sets: [HardSet] = [], sessions: [Session] = [], age: Double? = nil, weights: [String: Double] = [:],
+        pounds: Bool = false
     ) {
-        (self.sets, self.sessions, self.age, self.weights) = (sets, sessions, age, weights)
+        (self.sets, self.sessions, self.age, self.weights, self.pounds) = (sets, sessions, age, weights, pounds)
     }
 
     /// Throws when it is not mTOR's data: a Load without its sets would be wrong and not look it.
@@ -63,6 +66,7 @@ public struct TrainingLog: Equatable, Sendable {
         }.sorted { ($0.start, $0.end) < ($1.start, $1.end) }
         age = file.profile?.age
         weights = file.weights ?? [:]
+        pounds = file.settings?.value?.unit == "lb"
     }
 
     /// The program day whose sets were ticked on `day`: those ticked between `from` and `to` first, then the last
@@ -129,6 +133,9 @@ public struct TrainingLog: Equatable, Sendable {
         let training: Training?
         let profile: Profile?
         let weights: [String: Double]?
+        /// Settings that do not read this way leave the unit kg, and the rest of the log stands.
+        struct Settings: Decodable { let unit: String? }
+        let settings: Lenient<Settings>?
     }
 }
 

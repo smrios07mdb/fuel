@@ -527,6 +527,15 @@ test('Edit chooses the readings on Today and their order, and they stay over a r
   assert.deepEqual(names(again.app), names(app));
 });
 
+// FuelCore works the same out for the watch (`PackBody.weightDiff`), on the same made-up weights.
+test('weight’s distance from usual is taken after both sides are turned into his unit and rounded', async () => {
+  const { app } = await openBody();
+  const diff = (unit, value, usual) => app.run(`S.settings.unit='${unit}';reading({id:'weight',value:${value},usual:${usual}}).diff`);
+  assert.equal(diff('lb', 81.62, 82), -0.9);
+  assert.equal(diff('kg', 81.64, 82.06), -0.5);
+  assert.equal(diff('kg', 82.01, 81.99), 0);
+});
+
 test('the day arrows move one day at a time, and a day with no readings says so', async () => {
   const { app, phone, k } = await openBody();
   assert.doesNotMatch(app.screen(), /aria-label="Next day"/);

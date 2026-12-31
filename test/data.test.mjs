@@ -1631,6 +1631,31 @@ test('the pack holds the targets, today, the meals and the days left, as the pag
   assert.ok(!('skipFrom' in press), 'an exercise that is not skipped has no field');
 });
 
+test('the pack holds the readings ticked in Edit, in his order, and a change there sends a new one', async () => {
+  const phone = phoneInbox(), storage = memoryStorage(), app = watchApp(phone, storage);
+  app.run('sendPack()');
+  assert.deepEqual(phone.lastPack().chosen, ['hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn'], 'the six of a new install');
+  app.run('editNumbers()'); // the sheet that Edit on Today opens
+  let queued = null; // the harness runs no timers, so the pack that waits is kept here
+  app.context.setTimeout = run => { queued = run; return 1; };
+  const after = async (action, data) => {
+    const sent = phone.packs.length;
+    queued = null;
+    await app.tap(action, data);
+    assert.ok(queued, `${action} ${data.id} queues a pack`);
+    queued();
+    assert.equal(phone.packs.length, sent + 1);
+    return phone.lastPack().chosen;
+  };
+  assert.deepEqual(await after('bodyRow', { id: 'weight' }), ['hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn', 'weight']);
+  assert.deepEqual(await after('bodyMove', { id: 'weight', n: '-1' }), ['hrv', 'resting', 'breathing', 'onTime', 'steps', 'weight', 'burn']);
+  for (const id of ['hrv', 'resting', 'breathing', 'onTime', 'steps', 'weight']) await after('bodyRow', { id });
+  assert.deepEqual(await after('bodyRow', { id: 'burn' }), [], 'none ticked is an empty list, not a missing field');
+  const again = watchApp(phone, storage);
+  again.run('sendPack()');
+  assert.deepEqual(phone.lastPack().chosen, [], 'it stays over a reload');
+});
+
 // A pack the watch cannot read leaves it with nothing. So each field the watch asks for is held against data that is odd
 // and still opens: Swift takes no null, no missing field, no fraction for a whole number, and no half of an emoji.
 const ODD_FIXTURE = new URL('../apple/FuelCore/Tests/FuelCoreTests/Fixtures/pack-odd.json', import.meta.url);
