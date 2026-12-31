@@ -191,7 +191,7 @@ test('Next, Previous and a swipe each change the exercise by one', async ({ cont
   await expect(page.locator('.focus')).toHaveCount(0);
 });
 
-test('a finished exercise moves on by itself, a superset goes to the partner, and the day ends with Workout done', async ({ context }) => {
+test('a finished exercise moves on by itself, a superset goes to the partner, and the day ends with the done cell', async ({ context }) => {
   const page = await onTrain(context);
   await open(page);
   for (const n of [1, 2]) await tick(page, 'Wobble press', n).click();
@@ -222,7 +222,7 @@ test('a finished exercise moves on by itself, a superset goes to the partner, an
   await tick(page, 'Teapot row', 1).click();
   await page.clock.fastForward('42:00');
   await tick(page, 'Teapot row', 2).click();
-  await expect(done(page).getByRole('heading')).toHaveText('Workout done');
+  await expect(done(page).getByRole('heading')).toHaveText('Kitchen day done');
   await expect(done(page)).toContainText('9 sets · 42 minutes');
   await expect(done(page)).toBeInViewport();
   await expect(title(page)).toHaveText('Teapot row');

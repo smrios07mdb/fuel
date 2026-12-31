@@ -288,7 +288,7 @@ document.addEventListener('input',ev=>{
   else if(t.id==='fq'){ui.q=t.value;$('#flist').innerHTML=foodsList()}
   else if(t.id==='aq')addSearch(t.value);
   else if(t.id==='pq'){ctx.pick.q=t.value;if(ctx.pick.tab!=='usda'){const l=pickerList();$('#plist').innerHTML=l;$('#pfoot').innerHTML=pickerFoot(l)}}
-  else if(t.id==='pl'){textDay(ctx.paste,t.value,ev);$('#plout').innerHTML=pasteOut()}
+  else if(t.id==='pl'){textDay(ctx.paste,t.value,ev);drawPaste()}
   else if(t.id==='hp')textDay(ctx.burn,t.value,ev);
   else if(t.dataset.tw){ // a load or a rep count: kept as typed, without redrawing the field
     const x=trSet(+t.dataset.s,+t.dataset.i),n=/\d/.test(t.value)?num(t.value):null;

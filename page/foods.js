@@ -540,8 +540,8 @@ function openAmount(f,g){
   <div class="seg" id="aunits">${unitBtns()}</div>
   <label class="field"><span class="micro" id="alab">${amtLabel()}</span><input id="amt" inputmode="decimal" value="${a.val}"></label>
   <p class="note">Per 100 g: ${fmt(f.kcal)} kcal · ${pcf1(f)}</p>
-  <button class="btn pri full" data-a="amtOk">${p.mode==='meal'?(ctx.meal&&ctx.meal.kind==='recipe'?'Add to recipe':'Add to meal'):'Add to '+esc(p.slot)}</button>
-  <button class="btn full" data-a="backPick">Back</button></div>`,p.mode==='meal'?'Ingredient':'Amount');
+  <button class="btn full" data-a="backPick">Back</button>
+  <button class="btn pri full" data-a="amtOk">${p.mode==='meal'?(ctx.meal&&ctx.meal.kind==='recipe'?'Add to recipe':'Add to meal'):'Add to '+esc(p.slot)}</button></div>`,p.mode==='meal'?'Ingredient':'Amount');
   ui.redate=()=>{$('#aout').innerHTML=amtOut()};
   setTimeout(()=>{const i=$('#amt');if(i){i.focus();i.select()}},50);
 }
@@ -559,7 +559,7 @@ function drawMealLog(){
   sheet(l.meal.name,`<div class="stack"><div id="mlout">${mlOut()}</div>
   <div class="seg">${[[.5,'½'],[1,'1×'],[1.5,'1½'],[2,'2×']].map(([n,t])=>`<button data-a="mlScale" data-n="${n}">${t}</button>`).join('')}</div>
   <div class="card ings">${l.items.map((i,ix)=>itemRow(i,`data-ml="${ix}"`)).join('')}</div>
-  <button class="btn pri full" data-a="mlOk">Add to ${esc(ctx.pick.slot)}</button><button class="btn full" data-a="backPick">Back</button></div>`,'Log meal');
+  <button class="btn full" data-a="backPick">Back</button><button class="btn pri full" data-a="mlOk">Add to ${esc(ctx.pick.slot)}</button></div>`,'Log meal');
   ui.redate=()=>{$('#mlout').innerHTML=mlOut()};
 }
 function mlOut(){const t=sum(ctx.ml.items.map(i=>mkEntry(food(i.foodId),i.g)));return `<p class="ans" style="margin-bottom:12px">Adds ${fmt(t.kcal)} kcal to ${ctx.pick.slot} on ${shortDate(ui.date)}.</p>`+macroKv(r0(t.p),r0(t.c),r0(t.f))}
@@ -664,20 +664,22 @@ function openWeigh(k){
 /* paste log */
 function openPaste(text){
   ctx.paste={text:text||'',day:today()};
+  const read=pasteOut();
   sheet('Paste',`<div class="stack"><p class="ans">Paste food or Health lines, check them, then add.</p><label class="field"><span class="micro">One food on each line, as in the example</span><textarea id="pl" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="lunch | chicken breast | 180 g&#10;dinner | salmon, baked | 170 g | kcal=350 p=37 c=0 f=21&#10;2026-10-11 active=612 resting=1890">${esc(ctx.paste.text)}</textarea></label>
-  <div id="plout">${pasteOut()}</div>
+  <div id="plout">${read.lines}</div>
   <div class="btns"><button class="btn sm" data-a="copyPrompt">Copy Shortcut prompt</button><button class="btn sm" data-a="healthManual">Enter burn</button></div>
-  <p class="note">Pasted macros are used as given. Saved foods and meals without macros use yours. Other foods are saved as new estimates. Health lines update burn and weight.</p></div>`,'Add to '+niceDate(ui.date));
-  ui.redate=()=>{$('#shmicro').textContent='Add to '+niceDate(ui.date);$('#plout').innerHTML=pasteOut()};
+  <p class="note">Pasted macros are used as given. Saved foods and meals without macros use yours. Other foods are saved as new estimates. Health lines update burn and weight.</p><div id="plfoot">${read.button}</div></div>`,'Add to '+niceDate(ui.date));
+  ui.redate=()=>{$('#shmicro').textContent='Add to '+niceDate(ui.date);drawPaste()};
 }
+function drawPaste(){const read=pasteOut();$('#plout').innerHTML=read.lines;$('#plfoot').innerHTML=read.button}
+/* what the lines read as, under the box, and the button that adds them, which is last on the sheet (docs/look.md) */
 function pasteOut(){
   const txt=ctx.paste.text,items=parseLog(txt,ui.date,ctx.paste.day),ok=items.filter(i=>i.kind!=='err'),hs=readHealth(txt,ctx.paste.day);
-  if(!items.length&&!hs.length)return (txt.trim()?'<div class="empty">No lines read. Food: slot | name | amount. Health: 2026-10-11 active=612 resting=1890</div>':'')+'<button class="btn pri full" data-a="plOk" disabled>Nothing to add yet</button>';
+  if(!items.length&&!hs.length)return {lines:txt.trim()?'<div class="empty">No lines read. Food: slot | name | amount. Health: 2026-10-11 active=612 resting=1890</div>':'',button:'<button class="btn pri full" data-a="plOk" disabled>Nothing to add yet</button>'};
   const tag={meal:'saved meal',food:'saved ingredient',new:'new · <span class="chip sun">estimate</span>'},t=sum(ok),u=wUnit();
   const hrow=o=>`<div class="row"><span class="nm">Apple Health<small>${shortDate(o.k)}${o.active!=null||o.resting!=null?(o.active!=null?' · active '+fmt(o.active)+' kcal':'')+(o.resting!=null?' · resting '+fmt(o.resting)+' kcal':''):''}${o.kg!=null&&(o.active!=null||o.resting!=null)?' · weight '+r1(toDisp(o.kg))+' '+u:''}</small></span><span class="k">${o.active!=null||o.resting!=null?fmt((o.active||0)+(o.resting||0))+'<small>kcal '+(o.active!=null&&o.resting!=null?'burn':o.active!=null?'active':'resting')+'</small>':o.kg!=null?r1(toDisp(o.kg))+'<small>'+u+' weigh-in</small>':'<small>body</small>'}</span></div>`;
   const label=ok.length?'Add '+ok.length+' item'+(ok.length>1?'s':'')+' · '+fmt(t.kcal)+' kcal'+(hs.length?' + Health':''):hs.length?'Import Health data':'Nothing to add';
-  return `<div class="card list" style="margin-bottom:16px">${items.map(i=>`<div class="row${i.kind==='err'?' err':''}">${i.kind==='err'?'':molecule(i)}<span class="nm">${esc(i.name)}<small>${i.kind==='err'?esc(i.msg):esc(i.slot)+(i.k!==ui.date?' · '+shortDate(i.k):'')+' · '+(i.kind==='meal'?i.scale+'×':(i.amt?esc(i.amt)+' · ':'')+r0(i.g)+' g')+' · '+pcf(i)+' · '+(i.own?'saved · pasted macros':tag[i.kind])}</small></span><span class="k">${i.kind==='err'?'<small>skipped</small>':fmt(i.kcal)+'<small>kcal</small>'}</span></div>`).join('')}${hs.map(hrow).join('')}</div>
-  <button class="btn pri full" data-a="plOk" ${ok.length||hs.length?'':'disabled'}>${label}</button>`;
+  return {lines:`<div class="card list">${items.map(i=>`<div class="row${i.kind==='err'?' err':''}">${i.kind==='err'?'':molecule(i)}<span class="nm">${esc(i.name)}<small>${i.kind==='err'?esc(i.msg):esc(i.slot)+(i.k!==ui.date?' · '+shortDate(i.k):'')+' · '+(i.kind==='meal'?i.scale+'×':(i.amt?esc(i.amt)+' · ':'')+r0(i.g)+' g')+' · '+pcf(i)+' · '+(i.own?'saved · pasted macros':tag[i.kind])}</small></span><span class="k">${i.kind==='err'?'<small>skipped</small>':fmt(i.kcal)+'<small>kcal</small>'}</span></div>`).join('')}${hs.map(hrow).join('')}</div>`,button:`<button class="btn pri full" data-a="plOk" ${ok.length||hs.length?'':'disabled'}>${label}</button>`};
 }
 /* Add on a row of the log sheet: log it, close the sheet and offer Undo */
 function addNow(name,es){const msg=savedMsg(ui.date,name+' added');closeSheet();undoable(msg,()=>day(ui.date).entries.push(...es))}

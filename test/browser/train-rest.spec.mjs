@@ -311,7 +311,7 @@ test('a set added with Add a set comes before moving on, also on the last exerci
   const sub = page.locator('#trsub'), sheet = page.locator('#sheet');
   const goSet = sheet.getByRole('button', { name: /^Go to next set/ }), day = sheet.locator('button[data-a="trPick"]');
   const focus = () => fromDay(page, /^Focus/), close = page.getByRole('button', { name: 'Close', exact: true });
-  const workoutDone = page.getByRole('heading', { name: 'Workout done' });
+  const workoutDone = page.getByRole('heading', { name: 'Kitchen day done' });
   for (const name of ['Wobble press', 'Teapot row']) await more(page, name, 'Add a set');
 
   // on an earlier exercise: the dots and the bar name the same set
@@ -352,7 +352,7 @@ test('a set added with Add a set comes before moving on, also on the last exerci
   await expect(workoutDone).toBeVisible();
   await expect(close).toHaveClass(/\bpri\b/);
   await close.click();
-  await expect(page.locator('.trdone')).toContainText('11 sets logged');
+  await expect(page.locator('.trdone')).toContainText('11 sets');
   await expect(page.getByRole('button', { name: 'Open the next day' })).toBeVisible();
   await dayDots(page);
   await expect(day.first()).toContainText('Done');
