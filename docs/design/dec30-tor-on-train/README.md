@@ -1,6 +1,6 @@
 # Tor does the exercise on Train
 
-Drawings, Dec 30, 2026. Nothing is built. All numbers and notes are made up.
+Drawings, Dec 30, 2026. All numbers and notes are made up. Since built: the drawings and the name rules are in `page/tor-moves.js`, and the tile is in `page/train.js`. [As built](#as-built) says where the app differs from the pictures.
 
 Sergio asked on Dec 30, 2026: "What if we added mtor doing the exercises on train? Try 3 cards with mtor doing the exercise." These are the three: bench press, back squat and lat pulldown.
 
@@ -117,15 +117,15 @@ Two guesses about how an exercise is done, where the name leaves it open:
 
 ## How a name finds its drawing
 
-1. **The words in the name.** `source/match.mjs` holds the rules: "push-up" with "deficit" and "close" finds the close-grip deficit push-up. Many spellings are read as one: "DB" and "dumbbell", "1-arm" and "single-arm", "flye" and "fly", "push up" and "push-up".
-2. **One optional word in the program file**, tried when the name finds nothing: `"drawing": "curl-spider"` on the exercise. The words are those of `source/poses-*.mjs`.
+1. **The words in the name.** `page/tor-moves.js` holds the rules: "push-up" with "deficit" and "close" finds the close-grip deficit push-up. Many spellings are read as one: "DB" and "dumbbell", "1-arm" and "single-arm", "flye" and "fly", "push up" and "push-up".
+2. **One optional word in the program file**, tried when the name finds nothing: `"drawing": "curl-spider"` on the exercise. The words are the keys of its drawings.
 3. If neither finds one, the card shows no tile.
 
 Only the main name picks the drawing. What follows " - ", " w/ ", " + " or " or ", and what is in brackets, names gear, a second move or a remark: "Hanging leg raise (on the pull-up bar)" is not a pull-up. Words there can still pick the kind: "(behind the head)" picks the skull crusher behind the head.
 
 The name always wins, so a rule must not fit an exercise done another way. A name that fits no rule finds nothing, rather than something near: "Leg press", "Triceps pulldown", "Incline cable fly" and "Barbell shrug" show no tile.
 
-`source/match.test.mjs` checks the rules on common gym names: `node --test docs/design/dec30-tor-on-train/source/match.test.mjs`.
+`test/tor-moves.test.mjs` checks the rules on common gym names: `node --test test/tor-moves.test.mjs`.
 
 ## An exercise with no drawing
 
@@ -153,19 +153,23 @@ A general Tor would be the other choice. It is left out on purpose: the tile is 
 - Focus mode. It shows the same open exercise, so it would hold the same tile.
 - Dark theme.
 
+## As built
+
+![Built cards beside the drawings](built/cards.png)
+
+- **Reduce Motion:** the two poses stand side by side in the tile, start then end. The task asked for that. The pictures above stack them.
+- **Focus mode:** the target stands under the tile, across the card. Beside it, the fullest card lost its lime button under Previous and Next.
+- **The fullest card:** where the lime button would still be under the bar below, the tile is 96 wide. That happens in focus mode.
+
 ## Source
+
+The drawings were made here first. Since they were built they are in `page/tor-moves.js`, the one copy of them.
 
 | File in `source/` | Holds |
 | --- | --- |
-| `parts.mjs` | what a drawing is made of: Tor, an arm, a leg, the muscle, the arrow, and the gear |
-| `figures.mjs` | Tor standing, seated, lying on a bench, face down on an incline, and from the front |
-| `poses-push.mjs`, `poses-pull.mjs`, `poses-arms.mjs`, `poses-legs.mjs`, `poses-core.mjs` | the drawings, by part of the body. One is a few lines: where the hands and feet are at the start and at the end |
-| `poses.mjs` | all of them by their word, and the loop of one rep |
-| `match.mjs`, `match.test.mjs` | how a name finds its drawing, and its test |
+| `poses.mjs` | reads the drawings from `page/tor-moves.js` for `draw.mjs` |
 | `draw.mjs` | draws every picture here with Playwright's Chromium, and the GIFs with ffmpeg |
 | `made-up-program.json` | the program on the three cards |
-
-Tor, the mitochondria and the line helpers come from `../dec30-workout-icons/source/tor.mjs`.
 
 ```
 PLAYWRIGHT=<a folder with node_modules/playwright> node source/draw.mjs
@@ -173,6 +177,6 @@ PLAYWRIGHT=<the same> node source/draw.mjs 06
 PLAYWRIGHT=<the same> node source/draw.mjs gifs
 ```
 
-The cards are the app itself, opened from this repo, with the tile put on the open card by the script. Nothing in the app changes.
+The cards are the app itself, opened from this repo, with the script's own tile put on the open card.
 
 Drawn with Playwright 1.66.1, the version `test/browser/package.json` pins, and ffmpeg 9.0.2.

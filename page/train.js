@@ -453,6 +453,85 @@ function targetText(b,q,t,short){
     default:return !at?`Target: ${t.hi} reps on every set.`:t.lower?`Target: ${at}, same weight ${t.lower==='block'?'to start this block':'for the lower reps'}.`:t.unlogged?`Target: ${at}, same weight.`+once('planned set reaches '+t.hi):`Target: ${at}, more reps than last time.`+once('set reaches '+t.hi);
   }
 }
+/* ---------- Tor does the exercise ---------- */
+/* The tile beside the note and last time of the open exercise (docs/design/dec30-tor-on-train). Tor plays three slow
+   reps when the card opens and after each set, then holds the start. A tap plays three more. Nothing waits for him. With
+   Reduce Motion nothing moves: the start and the end stand side by side. On a card so full that the lime button would go under the
+   bar below, the tile is smaller. The drawings and which name finds which are in page/tor-moves.js */
+const TOR_REP=3000,TOR_REPS=3,TOR_ART=[112,102],TOR_POSE=[51,60]; // ms a rep; the most a drawing takes in the tile, and one of two still ones
+const TOR_KNOWN=new Set(Object.keys(TOR_MOVES.EXERCISES));
+const TOR_THEN='<svg class="then" viewBox="0 0 20 20" width="9" height="9"><path d="M3 10h13M11 5l5 5-5 5" fill="none" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const torStill=()=>!!window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const torWide=(box,[w,h]=TOR_ART)=>Math.min(w,h*box[2]/box[3]);
+const torArt=(e,p)=>TOR_MOVES.svg(e.draw(TOR_MOVES.rep(p),{back:TOR_MOVES.onWayBack(p)}),torWide(e.box),e.box);
+/* the tile of the open card, or '' for an exercise with no drawing: the card is then as without Tor. sets: how many of
+   its sets are ticked, warm-up sets too */
+function torTile(b,q){
+  const key=TOR_MOVES.drawingFor(q.ex,TOR_KNOWN);if(!key)return '';
+  const e=TOR_MOVES.EXERCISES[key],v=ui.tr,warm=trWarmSteps(b,v.c,v.d,q);
+  const chip=(colour,word)=>`<span class="tcap"><span class="chip ${colour}">${word}</span></span>`;
+  if(trRow(q)===undefined)return `<figure class="tortile" id="tortile" role="img" aria-label="Tor flexes: ${esc(q.ex.name)} is done"><span class="tart">${TOR_MOVES.svg(TOR_MOVES.doneArt(),torWide(TOR_MOVES.DONE_BOX),TOR_MOVES.DONE_BOX)}</span>${chip('lime','Done')}</figure>`;
+  const says=`Tor shows ${esc(q.ex.name)}: ${esc(e.start)}, then ${esc(e.end)}. It works the ${esc(e.muscle.toLowerCase())}.`,muscle=chip('pink',e.muscle);
+  if(torStill()){const pose=t=>TOR_MOVES.svg(e.draw(t),torWide(e.box,TOR_POSE),e.box);
+    return `<figure class="tortile" id="tortile" role="img" aria-label="${says}"><span class="tart poses">${pose(0)}${TOR_THEN}${pose(1)}</span>${muscle}</figure>`}
+  const sets=q.done+(warm?warm.ticks.filter(Boolean).length:0),at=[v.b,v.c,v.d,q.s,q.id,ui.focus?'focus':''].join('|');
+  return `<button class="tortile" id="tortile" data-a="torPlay" aria-label="${says} Play it again."><span class="tart" id="torart" data-tor="${key}" data-key="${esc(at)}" data-sets="${sets}">${torArt(e,0)}</span>${muscle}</button>`;
+}
+/* the smaller tile, where the lime button would be under the bar with the page at its top, and only where that lifts
+   the button. On a wide screen the bar is at the top, and nothing is under it */
+function torFit(){
+  const tile=$('#tortile'),go=tile&&$('#app .ex .trgo');if(!tile)return;
+  tile.classList.remove('small');
+  if(!go||!go.getBoundingClientRect)return;
+  const bar=$(ui.focus?'.fnav':'nav').getBoundingClientRect().top,low=()=>go.getBoundingClientRect().bottom+window.scrollY;
+  const was=low();if(bar<window.innerHeight/2||was<=bar)return;
+  tile.classList.add('small');
+  if(low()>=was)tile.classList.remove('small'); // the words beside it are the taller ones: a smaller tile gains nothing
+}
+/* The reps on screen. key: the card they are for. from: when they began, null before the first frame. reps: how many
+   end them. at: the time of the newest frame. frame: the next one asked for, 0 when Tor holds still */
+let torRun=null;
+function torDraw(el,p){
+  const art=torArt(TOR_MOVES.EXERCISES[el.dataset.tor],p);
+  if(torRun.el!==el||torRun.art!==art){el.innerHTML=art;torRun.el=el;torRun.art=art} // a hold draws nothing
+}
+function torStop(){if(torRun&&torRun.frame){window.cancelAnimationFrame(torRun.frame);torRun.frame=0}}
+function torFrame(ts){
+  const el=$('#torart');
+  if(!el||document.hidden){torStop();return}
+  if(torRun.from===null)torRun.from=ts;
+  torRun.at=ts;
+  const n=(ts-torRun.from)/TOR_REP,over=n>=torRun.reps;
+  torDraw(el,over?0:n%1);
+  torRun.frame=over?0:window.requestAnimationFrame(torFrame);
+}
+function torStart(){
+  if(!window.requestAnimationFrame||document.hidden)return;
+  torStop();torRun.from=null;torRun.reps=TOR_REPS;torRun.frame=window.requestAnimationFrame(torFrame);
+}
+/* after each redraw. A card that just opened, or a set just ticked, starts the reps. Otherwise they go on where they
+   were, on the new copy of the tile. A card gone ends them */
+function torSync(){
+  torFit();
+  const el=$('#torart');
+  if(!el){torStop();torRun=null;return}
+  const {key}=el.dataset,sets=+el.dataset.sets,again=!torRun||torRun.key!==key||sets>torRun.sets;
+  if(again){torStop();torRun={key,sets,from:null,reps:0,at:0,frame:0};torStart();return}
+  torRun.sets=sets;
+  if(torRun.frame&&torRun.from!==null)torDraw(el,(torRun.at-torRun.from)/TOR_REP%1);
+}
+/* a tap: three more. While he plays, the rep he is in ends first, so he does not jump */
+function torTap(){
+  if(!torRun)return;
+  if(torRun.frame&&torRun.from!==null)torRun.reps=Math.floor((torRun.at-torRun.from)/TOR_REP)+1+TOR_REPS;else torStart();
+}
+/* the app in the background: Tor stops at the start */
+function torHidden(){
+  const el=$('#torart');
+  if(!document.hidden||!el||!torRun)return;
+  torStop();torDraw(el,0);
+}
+
 /* ---------- after lifting ---------- */
 /* How hard a workout felt, 1 to 10, and caffeine before it, in felt by "cycle|day". A field that is not there is not
    answered. Each keeps when it was last answered or taken back, and in from the watch entry that did it, so the later of
@@ -903,12 +982,15 @@ function trCard(b,list,q){
   const {s,slot,ex}=q,name=esc(ex.name),partners=trPartners(b,list,s),h=ui.focus?'h1':'h2',cls=ui.focus?'ex trx':'card ex trx';
   const head=`<div class="exhead"><${h}>${name}</${h}><button class="btn round" data-a="trSheet" data-s="${s}" aria-label="More for ${name}">${DOTS}</button></div>`;
   if(q.skip)return `<div class="${cls}" id="ex-${s}">${head}<p>${q.done?`Skipped today, after ${plural(q.done,'set')}.`:'Skipped today. Its sets do not count.'}</p><button class="btn full" data-a="trBack" data-s="${s}">Bring back</button></div>`;
-  const look=trLook(b,q);
-  return `<div class="${cls}" id="ex-${s}">${head}
-  ${slot.flag?`<p><span class="chip sun">${esc(slot.flag)}</span></p>`:''}${noteHTML(q)}
+  const look=trLook(b,q),tile=torTile(b,q);
+  // what stands between the name and the sets. Tor's tile, where there is one, stands beside it
+  const about=`${slot.flag?`<p><span class="chip sun">${esc(slot.flag)}</span></p>`:''}${noteHTML(q)}
   ${q.id!==slot.exercise?`<p><b>Swapped in</b> for ${esc(b.program.exercises[slot.exercise].name)}, this workout only. <button class="trlk" data-a="trOriginal" data-s="${s}">Use original</button></p>`:''}
   ${partners.length?`<p><b>Superset</b> with ${esc(andList(partners))}. They take turns.</p>`:''}${slot.technique?`<p>${trTechnique(slot.technique)}</p>`:''}
-  <p class="mu">${esc(look.last?trLastShort(b,look.last):'Last time: none yet')}</p>${ui.focus?`<p id="tg-${s}">${esc(targetText(b,q,look.t,true))}</p>`:''}
+  <p class="mu">${esc(look.last?trLastShort(b,look.last):'Last time: none yet')}</p>`;
+  return `<div class="${cls}" id="ex-${s}">${head}
+  ${tile?`<div class="torrow"><div class="tortext">${about}</div>${tile}</div>`:about}
+  ${ui.focus?`<p id="tg-${s}">${esc(targetText(b,q,look.t,true))}</p>`:''}
   <div class="trsets"><div class="trwu" id="wu-${s}">${trWarmRows(b,q,look)}</div>${trSetsHTML(b,q,look)}</div></div>`;
 }
 /* an exercise still to come, as one line */
@@ -1070,6 +1152,7 @@ Object.assign(A,{
   trBlocks(){ctx.blocks=!ctx.blocks;trRedraw()},
   trBlock(d){if(!hasKey(blocks(),d.id))return;ui.tr={b:d.id,...trStart(blocks()[d.id])};ui.ex=ui.set=null;render();trRedraw()},
   trSetClose(){ui.set=null;render()},
+  torPlay(){torTap()},
   trSheet(d){trExSheet(+d.s);if(d.note)$('#mynote').focus()},
   trPanel(d){trExSheet(ctx.tr.s,ctx.tr.panel===d.p?null:d.p)},
   trOpenEx(d){trPin(+d.s);render();const card=$('#ex-'+d.s);if(card)card.scrollIntoView({block:'start'})},

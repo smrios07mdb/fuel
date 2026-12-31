@@ -1,12 +1,10 @@
-// node --test docs/design/dec30-tor-on-train/source/
+// Tests of page/tor-moves.js: Tor's drawings of the exercises, and which name finds which.
 // Common gym names only. No real program, log or list is in here.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EXERCISES, GROUPS } from './poses.mjs';
-import { drawingByName, drawingFor, RULE_DRAWINGS } from './match.mjs';
-import { squatBar } from './poses-legs.mjs';
-import { inclineRaise } from './poses-push.mjs';
-import { patch, sweat } from './parts.mjs';
+import { openApp } from './helpers.mjs';
+
+const { EXERCISES, GROUPS, drawingByName, drawingFor, RULE_DRAWINGS, squatBar, inclineRaise, patch, sweat } = openApp().run('TOR_MOVES');
 
 const KNOWN = new Set(Object.keys(EXERCISES));
 const MUSCLES = ['Chest', 'Front delts', 'Side delts', 'Rear delts', 'Triceps', 'Biceps', 'Forearms', 'Lats', 'Upper back', 'Traps', 'Lower back', 'Abs', 'Glutes', 'Quads', 'Hamstrings', 'Adductors', 'Calves'];

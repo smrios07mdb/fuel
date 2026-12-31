@@ -25,6 +25,7 @@ function render(other){
   document.body.classList.toggle('focusing',ui.tab==='train'&&!!ui.focus);
   if(ui.tab==='progress'||ui.tab==='today'&&(ui.span||ui.card))bindChart();
   restPaint();
+  torSync();
   refocus(was,wasInSheet);
 }
 const typingIn=el=>!!el&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)&&$('#app').contains(el);
@@ -430,6 +431,8 @@ if(window.addEventListener){ // another window saved. One that slept meanwhile l
 setInterval(rollDay,1000); // while the app is open
 setInterval(liveTick,30000);
 document.addEventListener('visibilitychange',()=>{noWake=false;restPaint()});
+document.addEventListener('visibilitychange',torHidden);
+if(window.matchMedia)window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',()=>render()); // Tor stands still, or moves again
 setInterval(restPaint,250);
 setInterval(healthTick,3000);
 
@@ -478,6 +481,8 @@ checkCloud();
 offerSnapshot();addWaiting();sendPack();askHealth();writeHealth(true);askBody();
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',$('#bar').offsetHeight+'px')).observe($('#bar'));
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--rest',$('#rest').offsetHeight+8+'px')).observe($('#rest'));
+let torWidth=window.innerWidth; // a turned iPad or a resized window. Not a Safari bar that comes and goes
+if(window.addEventListener)window.addEventListener('resize',()=>{if(window.innerWidth!==torWidth){torWidth=window.innerWidth;torFit()}});
 if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&!ui.span&&chartWidth()!==chartW||ui.span&&chartWidth()-4!==chartW||ui.tab==='today'&&!ui.span&&(ui.ready||ui.card&&(isReading(ui.card.id)||['sleep','load','workout'].includes(ui.card.id)))&&pageChartWidth()!==chartW)render()}); // the chart is drawn at its real width
 (navigator.storage&&navigator.storage.persist?navigator.storage.persist().catch(()=>{}):Promise.resolve()).then(()=>updateKept).then(snapInfo);
 function opened(){ // the data opened after all: what the start does with it
