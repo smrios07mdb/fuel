@@ -100,6 +100,19 @@ private func today(_ days: [BodyDays.Day], _ log: TrainingLog = TrainingLog(age:
         }
     }
 
+    @Test func aWorkoutOverMidnightHasZonesWhenItsFirstDayHasNoHeartRate() {
+        let walk = workout(-1, from: 23.75, minutes: 35)
+        // Fifteen minutes before midnight with none, then twenty of the next day.
+        let days = [record(-1, [walk]), record(0, heart: [(0, rates((5, 80), (15, 140)))])]
+        for apple in [nil, [120.0, 135, 150, 165]] {
+            let reply = page(days, walk.start, day: -1, apple: apple)
+            #expect(reply.ok && (reply.minutes, reply.covered) == (35, 20))
+            #expect(minutes(reply) == (apple == nil ? [5, 0, 0, 15, 0] : [5, 0, 15, 0, 0]))
+            #expect(counted(reply)?.reduce(0, +) == 15)
+            #expect((reply.countsFrom, reply.hardFrom) == (90, 132) && reply.hard == 15)
+        }
+    }
+
     @Test func theZonesNeverMoveTheLoad() {
         let run = workout(0, from: 7.5, minutes: 35, "Running")
         let lift = workout(0, from: 12, minutes: 70, "Strength training", fuel: true)
@@ -124,6 +137,8 @@ private func today(_ days: [BodyDays.Day], _ log: TrainingLog = TrainingLog(age:
         for odd in [[], [120, 140], [120, 130, 140, 150, 160], [120, 120.2, 140, 160], [160, 150, 140, 130]] {
             let reply = page(days, walk.start, apple: odd)
             #expect(reply == page(days, walk.start) && reply.zones?.count == 5)
+            // By this the card says that they are mTOR's own.
+            #expect(reply.appleZones == nil)
         }
     }
 

@@ -315,7 +315,7 @@ On made-up data, drawn beside built, in Light:
 Where the pages differ from the pictures:
 
 - The title over the minutes does not repeat the Load: "Zone 3 made most of it", not "They make the 3.4".
-- A walk "with no hard minutes" fits every day, not "an easy walk like this": most of its minutes count for Load.
+- A walk that "stayed under 129 bpm" fits every day, not "an easy walk like this": most of its minutes count for Load. The number is where hard minutes start for him.
 - A lift's heart rate card says what its minutes were, as a walk's does. "Up and down with each set" is not something the minutes show.
 - On a lift, the zones that count nothing "add no heart rate points": lifting still adds its own.
 - With only two earlier ones, the title says whether the later one was higher or lower.

@@ -624,7 +624,7 @@ function heartChart(d,x){
   const[from,to]=[clockOf(new Date(x.start),x.zone),clockOf(new Date(x.end),x.zone)];
   const says=`Heart rate from ${span(x.start,x.end,x.zone)}. Mean ${r0(d.mean)} bpm, top ${r0(d.top)}. ${minutesSaid(d)}.`;
   return zoned(`<div class="chart rchart hrchart"><svg role="img" aria-label="${says}" viewBox="0 0 ${W} ${H}">${bands}${line}<path class="base" d="M0 ${B}H${W}"/><text x="0" y="${H-6}">${
-    from.slice(-2)===to.slice(-2)?from.slice(0,-3):from}</text><text x="${W}" y="${H-6}" text-anchor="end">${to}</text></svg></div>
+    from.slice(-2)===to.slice(-2)?from.slice(0,-3):from}</text><text x="${R}" y="${H-6}" text-anchor="end">${to}</text></svg></div>
     <div class="legend zkey" aria-hidden="true"><span>Zone</span>${z.map((_,i)=>`<i class="z${i+1}">${i+1}</i>`).join('')}</div>`);
 }
 const minutesSaid=d=>d.zones.map((z,i)=>z.minutes&&`${plural(z.minutes,'minute')} in ${zoneName(i)}`).filter(Boolean).join(', ');
@@ -678,7 +678,7 @@ function workoutMadeCard(d){
   const bar=`<div class="wbar" aria-hidden="true">${parts.map(([c,n,name])=>`<i class="${c}" style="width:${r1(n/d.minutes*100)}%">${n/d.minutes>=.08?name:''}</i>`).join('')}</div>`;
   const rows=d.zones.map((z,i)=>wsum('z'+(i+1),`${zoneName(i)}, ${zoneRange(d.zones,i)}`,minSaid(z.minutes))).join('')+(gap>0?wsum('gap','No heart rate',minSaid(gap)):'');
   const from=gap>0&&`Load came from heart rate, which covered ${d.covered} of the ${plural(d.minutes,'minute')}${d.lifting?`, plus ${lifted}`:''}.`;
-  const whose=d.appleZones?'The zones are yours from Apple Health.':'The zones are mTOR’s own, because Apple Health gave none.';
+  const whose=d.appleZones?'The zones are yours from Apple Health.':'The zones are mTOR’s own, because mTOR could not get five from Apple Health.';
   return rcard(kicker,madeBy(d),zoned(bar+rows)+rnote(zonesCount(d)+' '+whose)+rnote(from));
 }
 /* the last of its name. said: the name as it goes in a sentence */
@@ -703,7 +703,7 @@ function workoutDo(k,x,d,{mine,noun,sets}){
     return card('Food is done for today.');
   }
   if(d.effort!=null)return card('Nothing to change.',`Wear your watch on the ${noun}, so heart rate can set its Load.`);
-  return card('Nothing to change.',noun==='walk'&&d.covered===d.minutes&&!d.hard?'A walk with no hard minutes fits every day, also on Rest.':'');
+  return card('Nothing to change.',noun==='walk'&&d.covered===d.minutes&&!d.hard&&d.top<d.hardFrom?`This one stayed under ${d.hardFrom} bpm. A walk like that fits every day, also on Rest.`:'');
 }
 /* the top of the page: the Load, when it was and how it compares */
 function workoutTop(icon,load,lines){

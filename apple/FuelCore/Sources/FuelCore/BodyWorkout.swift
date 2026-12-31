@@ -1,7 +1,7 @@
 import Foundation
 
-/// The page behind a walk or a workout in My day (`docs/today-pages.md`, "A row of My day"): its minutes by effort,
-/// its heart rate, and how its Load compares with other workouts of its name. The page draws it and picks the words.
+/// The page behind a walk or a workout in My day (`docs/today-pages.md`, "A row of My day"): its minutes by heart
+/// rate zone, its heart rate, and how its Load compares with other workouts of its name. The page draws it and picks the words.
 /// The Load is the one `BodyScores` gives Today, so the two cannot say different things. The rules are in
 /// `docs/body.md`, "What a workout's page is given".
 public enum BodyWorkout {
@@ -45,8 +45,9 @@ public enum BodyWorkout {
         public var zones: [Zone]?
         /// True when the limits of the zones are Apple's, and nil when they are mTOR's own.
         public var appleZones: Bool?
-        /// Minutes from `hardFraction` up, whatever their zone.
+        /// Minutes from `hardFraction` up, whatever their zone, and the heart rate that is.
         public var hard: Int?
+        public var hardFrom: Double?
         /// The Load its heart rate alone would give.
         public var heartLoad: Double?
         /// Minutes of lifting that add to its Load, and the points each adds.
@@ -130,9 +131,11 @@ public enum BodyWorkout {
             some.reduce(0) { $0 + BodyScores.points($1.fraction, settings.load) }
         }
         reply.hard = known.count { $0.fraction >= page.hardFraction }
-        if let range = found.ranges[k] {
+        // Past midnight the minutes are the next day's, and the first day can have no heart rate at all.
+        let later = found.ranges.filter { $0.key > k }.min { $0.key < $1.key }?.value
+        if let range = found.ranges[k] ?? (known.isEmpty ? nil : later) {
             func rate(_ fraction: Double) -> Double { (range.resting + fraction * (range.top - range.resting)).rounded() }
-            reply.countsFrom = rate(settings.load.leastFraction)
+            (reply.countsFrom, reply.hardFrom) = (rate(settings.load.leastFraction), rate(page.hardFraction))
             if !known.isEmpty {
                 // Apple's by the whole beats the page shows, mTOR's own by the very fractions Load goes by.
                 let limits = apple.flatMap(whole)

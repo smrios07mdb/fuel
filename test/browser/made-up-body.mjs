@@ -346,7 +346,7 @@ export const bodyWorkout = (day, name, { limits, ...more } = {}) => {
     ok: true, k: day.k, start: workout.start, name, load: workout.load,
     minutes: beats.length, covered: known.length, beats,
     mean: Math.round(known.reduce((a, b) => a + b, 0) / known.length), top: Math.max(...known),
-    countsFrom: 84, zones: zonesOf(beats, limits), ...(limits && { appleZones: true }), hard: known.filter(v => v >= 129).length,
+    countsFrom: 84, zones: zonesOf(beats, limits), ...(limits && { appleZones: true }), hard: known.filter(v => v >= 129).length, hardFrom: 129,
     heartLoad: shape.heartLoad,
     lifting: shape.lifting, liftingPoints: 2.4,
     usual: shape.usual, usualCount: 6, usualNeeded: 3, usualDays: 30,

@@ -932,9 +932,9 @@ test('a walk opens a page with its Load, its usual, its heart rate, what made it
   const said = await openWorkout(app, day, 'Walk', 'Walking');
   assert.deepEqual(phone.workouts.at(-1), [k, day.workouts[0].start, 'Walking'], 'the app is asked by the name in Health');
   assert.ok(said.startsWith(`${date} Walk 3.4 Load 7:30 to 8:05 AM, 35 minutes 0.3 above your usual walk, 3.1. Heart rate Mostly Zone 3: mean 100 bpm, top 111.`), said);
-  assert.match(said, /What made 3\.4 Zone 3 made most of it\. 1 2 3 Zone 1, under 84 bpm 6 min Zone 2, 84 to 102 bpm 8 min Zone 3, 103 to 128 bpm 21 min Zone 4, 129 to 153 bpm 0 min Zone 5, 154 bpm and up 0 min Zone 1 counts nothing for Load\. The higher the zone, the more a minute counts: Zone 5 counts most\. The zones are mTOR’s own, because Apple Health gave none\. The last three /);
+  assert.match(said, /What made 3\.4 Zone 3 made most of it\. 1 2 3 Zone 1, under 84 bpm 6 min Zone 2, 84 to 102 bpm 8 min Zone 3, 103 to 128 bpm 21 min Zone 4, 129 to 153 bpm 0 min Zone 5, 154 bpm and up 0 min Zone 1 counts nothing for Load\. The higher the zone, the more a minute counts: Zone 5 counts most\. The zones are mTOR’s own, because mTOR could not get five from Apple Health\. The last three /);
   assert.match(said, /The last three About the same each time\. \w{3}, \w{3} \d+ 3\.1 Load \w{3}, \w{3} \d+ 2\.9 Load \w{3}, \w{3} \d+ 3\.3 Load/);
-  assert.match(said, /What you can do Nothing to change\. A walk with no hard minutes fits every day, also on Rest\.$/);
+  assert.match(said, /What you can do Nothing to change\. This one stayed under 129 bpm\. A walk like that fits every day, also on Rest\.$/);
   assert.match(app.screen(), /<svg role="img" aria-label="Heart rate from 7:30 to 8:05 AM\. Mean 100 bpm, top 111\. 6 minutes in Zone 1, 8 minutes in Zone 2, 21 minutes in Zone 3\."/);
   assert.match(app.screen(), /<rect class="z1"[\s\S]*<rect class="z5"[\s\S]*<polyline/);
   assert.doesNotMatch(said, /kcal|Train|undefined|NaN|null/);
@@ -985,7 +985,7 @@ test('minutes with no heart rate keep their own row, and the zones add up to the
   const said = await openWorkout(app, bodyDay(k), 'Walk', 'Walking', { beats });
   assert.match(said, /Zone 1, under 84 bpm 4 min Zone 2, 84 to 102 bpm 0 min Zone 3, 103 to 128 bpm 20 min Zone 4, 129 to 153 bpm 0 min Zone 5, 154 bpm and up 0 min No heart rate 11 min /);
   assert.match(said, /Load came from heart rate, which covered 24 of the 35 minutes\./);
-  assert.doesNotMatch(said, /A walk with no hard minutes/, 'not all of it was seen');
+  assert.doesNotMatch(said, /A walk like that/, 'not all of it was seen');
   assert.equal(app.screen().match(/<polyline/g).length, 2, 'the line has a gap');
   const widths = [...app.screen().match(/class="wbar"[\s\S]*?<\/div>/)[0].matchAll(/class="(\w+)" style="width:([\d.]+)%">(\d?)</g)];
   assert.deepEqual(widths.map(m => [m[1], m[3]]), [['z1', '1'], ['z3', '3'], ['gap', '']]);
@@ -1007,6 +1007,14 @@ test('with Apple’s zones the card says where inside a zone Load starts to coun
   assert.ok((await said(beatsOf([35, 90]), { limits: [60, 80, 100, 120] })).includes('Zones 1 to 2 count nothing for Load. Zone 3 counts only from 84 bpm, as all 35 of its minutes did.'));
   const last = await said(beatsOf([35, 90]), { limits: [50, 60, 70, 71] });
   assert.ok(last.includes('Zone 4, 70 bpm 0 min Zone 5, 71 bpm and up 35 min') && !last.includes('The higher the zone'), last);
+});
+
+test('mTOR’s own zones never claim that Apple Health has none', async () => {
+  // The app sends the same answer when Health has no zones, when its limits do not make five and when the read failed.
+  const { app, k } = await openBody();
+  const said = await openWorkout(app, bodyDay(k), 'Walk', 'Walking');
+  assert.match(said, /The zones are mTOR’s own, because mTOR could not get five from Apple Health\./);
+  assert.doesNotMatch(said, /gave none|has none|yours from Apple Health/);
 });
 
 test('a lift says its zones, and that the low one still has its lifting', async () => {
