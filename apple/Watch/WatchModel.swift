@@ -1,6 +1,7 @@
 import FuelCore
 import Foundation
 import Observation
+import OSLog
 import WatchConnectivity
 import WidgetKit
 
@@ -42,6 +43,13 @@ final class WatchModel: NSObject {
     /// Whether a workout was under way when last looked at.
     @ObservationIgnored private var wasTraining = false
 
+    /// How asking the iPhone for the pack goes, on a watch that has none.
+    enum Ask { case quiet, asking, noAnswer, nothingThere }
+    private(set) var ask = Ask.quiet
+    /// Counts the taps, so that the wait of an earlier one does not end this one.
+    @ObservationIgnored private var asks = 0
+    @ObservationIgnored private let log = Logger(subsystem: "io.github.smrios07mdb.fuel", category: "watch")
+
     /// Reading this redraws the view after each change.
     var watch: WatchStore? {
         _ = changes
@@ -59,6 +67,7 @@ final class WatchModel: NSObject {
         store = try? WatchStore(folder: folder)
         workouts = store.map { WorkoutStore(watch: $0, folder: folder) }
         super.init()
+        if let fault = store?.unread { log.error("the kept pack was not read: \(fault, privacy: .public)") }
         ready = LiveReader.kept(store?.pack?.body)
         slept = LiveReader.slept(store?.pack?.body)
         why = LiveReader.why(ready)
@@ -221,15 +230,60 @@ final class WatchModel: NSObject {
         }
     }
 
-    /// "Try again" on a watch with no pack: the system keeps the newest one the phone sent.
+    /// "Try again" on a watch with no pack: reads what already came, and asks the iPhone when that is nothing.
     func retry() {
-        if WCSession.isSupported() { take(Wire.received(WCSession.default.receivedApplicationContext)) }
+        guard WCSession.isSupported() else { return }
+        take(Wire.received(WCSession.default.receivedApplicationContext))
+        askForPack(tapped: true)
     }
 
-    private func take(_ message: Wire.Received?) {
+    /// Only a watch with no pack asks: with one, the next comes by itself. `tapped` is false when nobody waits for an
+    /// answer, and then a failure is not shown.
+    func askForPack(tapped: Bool = false) {
+        guard let store, store.pack == nil, !store.needsUpdate, WCSession.isSupported() else { return }
+        // Its delegate asks once it is up.
+        if WCSession.default.activationState != .activated { WCSession.default.activate() }
+        if tapped { (ask, asks) = (.asking, asks + 1) }
+        let mine = asks
+        sendAsk { [weak self] reply in self?.answered(reply, tapped: tapped) }
+        guard tapped else { return }
+        Task {
+            // The system can take minutes to give up. A pack that comes later is still taken.
+            try? await Task.sleep(for: .seconds(15))
+            if ask == .asking && asks == mine { ask = .noAnswer }
+        }
+    }
+
+    /// The system calls back on its own threads.
+    private nonisolated func sendAsk(_ done: @escaping @MainActor @Sendable (Reply) -> Void) {
+        func tell(_ reply: Reply) { DispatchQueue.main.async { MainActor.assumeIsolated { done(reply) } } }
+        WCSession.default.sendMessage(
+            Wire.ask, replyHandler: { tell(Reply(pack: Wire.received($0))) },
+            errorHandler: { tell(Reply(error: $0.localizedDescription)) })
+    }
+
+    private struct Reply: Sendable {
+        var pack: Wire.Received?
+        var error: String?
+    }
+
+    private func answered(_ reply: Reply, tapped: Bool) {
+        if let error = reply.error { log.error("the iPhone did not answer: \(error, privacy: .public)") }
+        if let pack = reply.pack { take(pack, asked: true) }
+        guard tapped else { return }
+        ask = reply.error != nil ? .noAnswer : reply.pack == nil ? .nothingThere : .quiet
+    }
+
+    private func take(_ message: Wire.Received?, asked: Bool = false) {
         if let message {
             let (before, colour) = (store?.pack?.body, store?.pack?.loadColour)
-            try? store?.receive(message)
+            do {
+                if asked { try store?.receive(reply: message) } else { try store?.receive(message) }
+            } catch {
+                log.error("the pack was not kept: \(error.localizedDescription, privacy: .public)")
+            }
+            if let fault = store?.unread { log.error("the pack was not read: \(fault, privacy: .public)") }
+            if store?.pack != nil { ask = .quiet }
             // Also with the wrist down: the Health session keeps the app running.
             if workouts?.packChanged() == true {
                 live.discard()
@@ -265,6 +319,15 @@ extension WatchModel: WCSessionDelegate {
     ) {
         // The newest pack is kept by the system, also one that came while the app was closed.
         deliver(Wire.received(session.receivedApplicationContext))
+        askQuietly()
+    }
+
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        if session.isReachable { askQuietly() }
+    }
+
+    private nonisolated func askQuietly() {
+        DispatchQueue.main.async { MainActor.assumeIsolated { self.askForPack() } }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {

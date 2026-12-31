@@ -73,6 +73,9 @@ extension View {
     func readReady(atOnce: Bool = false, redraw: Bool = false) async {}
     func readHRV() async {}
     func receiveFromPhone() async {}
+    /// How asking the iPhone for the pack goes.
+    enum Ask { case quiet, asking, noAnswer, nothingThere }
+    var ask = Ask.quiet
     func retry() {}
 }
 

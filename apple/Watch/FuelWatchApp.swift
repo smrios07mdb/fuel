@@ -18,6 +18,7 @@ struct FuelWatchApp: App {
                 .onChange(of: phase) {
                     guard phase == .active else { return }
                     model.refresh()
+                    model.askForPack()
                     Task {
                         await model.readHRV()
                         await model.readReady()

@@ -1370,13 +1370,19 @@ function packNow(){
     // the data may be older than the watch's, such as after the iPhone was restored from its backup, which the page cannot see
     sendAgainFrom:Math.max(S.dropBefore||0,S.erasedAt||0)};
 }
+/* A text can hold half of an emoji, such as one cut at its longest length. Swift reads no JSON with one in it, so the watch
+   would get nothing at all. A mark takes its place, in the pack only */
+function packText(){
+  const pack=makePack(),text=JSON.stringify(pack);
+  return /\\ud[89a-f]/.test(text)?JSON.stringify(pack,(_,v)=>isStr(v)?v.replace(/[\ud800-\udfff]/gu,'\ufffd'):v):text;
+}
 /* each save is followed by one pack. A burst of saves, such as typing, makes one */
 let packT=0;
 function queuePack(){if(!window.fuelWatch)return;clearTimeout(packT);packT=setTimeout(sendPack,300)}
 function sendPack(){
   clearTimeout(packT);
   if(!window.fuelWatch||unopened||bad||save.ok===false)return; // only what the file holds
-  try{window.fuelWatch.pack(JSON.stringify(makePack()),healthOn())}catch(e){} // the data is saved either way. The next save tries again
+  try{window.fuelWatch.pack(packText(),healthOn())}catch(e){} // the data is saved either way. The next save tries again
 }
 /* on Backup: entries this phone cannot add yet, and after older data was brought back, dropping the watch's */
 const HELD_WHY={block:'For a training program this phone does not have. Load that program file to add what waits.',

@@ -441,3 +441,44 @@ export function eatDays(app, first, n, kcal = 2600, p = 190) {
 }
 // The clock moves to `day` with the app open, and nothing is tapped.
 export const moveTo = (app, day) => { setClock(app, `${day}T12:00:00`); app.run('ui.now = ui.date = today()'); };
+
+/* ---------- what the watch can read ---------- */
+// The fields of the pack as the watch app declares them, read from Pack.swift itself: {struct: {field: type}}. A field
+// added there is checked with nothing to change here.
+export function packTypes() {
+  const types = {};
+  for (const file of ['Pack.swift', 'Entry.swift']) {
+    const open = [];
+    for (const line of read(`apple/FuelCore/Sources/FuelCore/${file}`).split('\n').map(l => l.replace(/\/\/.*/, ''))) {
+      const struct = line.match(/^\s*(?:public )?struct (\w+)/), field = line.match(/^\s*public var ([\w, ]+): ([\w.[\]?]+)\s*$/);
+      if (field && open.at(-1)) for (const name of field[1].split(', ')) (types[open.at(-1)] ||= {})[name] = field[2];
+      for (const brace of line.match(/[{}]/g) || []) brace === '{' ? open.push(struct ? struct[1] : null) : open.pop();
+    }
+  }
+  return types;
+}
+
+// What the watch could not read in a pack: ['program.days[0].exercises[1].rest: null, not Double'], empty when it reads all.
+// `seen` collects the fields that held a value.
+export function packFaults(pack, types = packTypes(), seen = new Set()) {
+  const faults = [];
+  const look = (value, type, at) => {
+    const fault = () => faults.push(`${at}: ${JSON.stringify(value)}, not ${type}`), name = type.split('.').pop();
+    if (type.endsWith('?')) return value == null ? undefined : look(value, type.slice(0, -1), at);
+    if (type.startsWith('[')) return Array.isArray(value) ? value.forEach((x, i) => look(x, type.slice(1, -1), `${at}[${i}]`)) : fault();
+    if (name === 'String') return typeof value === 'string' && value.isWellFormed() ? undefined : fault();
+    if (name === 'Bool') return typeof value === 'boolean' ? undefined : fault();
+    if (name === 'Double') return typeof value === 'number' ? undefined : fault();
+    if (name === 'Int') return Number.isInteger(value) && Math.abs(value) < 2 ** 31 ? undefined : fault(); // 32 bits on many watches
+    if (name === 'Int64') return Number.isSafeInteger(value) ? undefined : fault();
+    if (name === 'PackBody') return; // the app writes it, not the page
+    assert.ok(types[name], `${at} is a ${type}, which is not in Pack.swift or Entry.swift`);
+    if (value === null || typeof value !== 'object') return fault();
+    for (const [field, of] of Object.entries(types[name])) {
+      if (value[field] != null) seen.add(`${name}.${field}`);
+      look(value[field], of, at ? `${at}.${field}` : field);
+    }
+  };
+  look(pack, 'Pack', '');
+  return faults;
+}

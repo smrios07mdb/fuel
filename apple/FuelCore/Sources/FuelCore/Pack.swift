@@ -185,6 +185,80 @@ public struct Pack: Codable, Equatable, Sendable {
 }
 
 extension Pack {
+    /// Why a watch cannot read this pack, with the name of the field, such as "program.days[0].exercises[2].rest is
+    /// missing". Nil when it can.
+    static func fault(in json: Data) -> String? {
+        do {
+            _ = try JSONDecoder().decode(Pack.self, from: json)
+            return nil
+        } catch DecodingError.dataCorrupted(let context) where context.codingPath.isEmpty {
+            // The system does not say where a fraction stands for a whole number, or a text that is broken.
+            return "\(place(in: json) ?? "the pack") does not read"
+        } catch { return words(error) }
+    }
+
+    private static func place(in json: Data) -> String? {
+        let tree: Any
+        do {
+            tree = try JSONSerialization.jsonObject(with: json)
+        } catch {
+            // The last field name before the place where it breaks. A quote inside a text has a backslash before it.
+            guard let index = (error as NSError).userInfo["NSJSONSerializationErrorIndex"] as? Int else { return nil }
+            return String(decoding: json.prefix(index), as: UTF8.self)
+                .matches(of: /[{,]\s*"([A-Za-z]+)"\s*:/).last.map { String($0.1) }
+        }
+        // With only the first few fractions left in it the pack reads, and with one more it does not: that one.
+        func fails(_ count: Int) -> (Bool, last: String?) {
+            var (left, last) = (count, String?.none)
+            func cut(_ value: Any, _ path: String) -> Any {
+                if let fields = value as? [String: Any] {
+                    return Dictionary(uniqueKeysWithValues: fields.sorted { $0.key < $1.key }.map { key, value in
+                        (key, cut(value, path.isEmpty ? key : "\(path).\(key)"))
+                    })
+                }
+                if let list = value as? [Any] { return list.enumerated().map { cut($1, "\(path)[\($0)]") } }
+                guard let number = value as? NSNumber, Int64(exactly: number.doubleValue) == nil else { return value }
+                guard left > 0 else { return 0 }
+                (left, last) = (left - 1, path)
+                return number
+            }
+            let data = try? JSONSerialization.data(withJSONObject: cut(tree, ""))
+            return (data.map { (try? JSONDecoder().decode(Pack.self, from: $0)) == nil } ?? true, last)
+        }
+        var (reads, breaks) = (0, 1)
+        guard !fails(0).0 else { return nil }
+        while !fails(breaks).0 {
+            // Every fraction is in, and it still reads.
+            guard breaks < 1 << 20 else { return nil }
+            (reads, breaks) = (breaks, breaks * 2)
+        }
+        while breaks - reads > 1 {
+            let middle = (reads + breaks) / 2
+            if fails(middle).0 { breaks = middle } else { reads = middle }
+        }
+        return fails(breaks).last
+    }
+
+    /// An error in words for a log, with the field and never its value: the system's own words can hold that.
+    static func words(_ error: any Error) -> String {
+        func name(_ path: [any CodingKey]) -> String {
+            let name = path.reduce("") { text, key in
+                key.intValue.map { "\(text)[\($0)]" } ?? (text.isEmpty ? key.stringValue : "\(text).\(key.stringValue)")
+            }
+            return name.isEmpty ? "the pack" : name
+        }
+        switch error {
+        case DecodingError.keyNotFound(let key, let context): return "\(name(context.codingPath + [key])) is missing"
+        case DecodingError.valueNotFound(let type, let context): return "\(name(context.codingPath)) is null, not \(type)"
+        case DecodingError.typeMismatch(let type, let context): return "\(name(context.codingPath)) is not \(type)"
+        case DecodingError.dataCorrupted(let context): return "\(name(context.codingPath)) does not read"
+        case EncodingError.invalidValue(_, let context): return "\(name(context.codingPath)) cannot be written"
+        default:
+            let error = error as NSError
+            return "\(error.domain) \(error.code)"
+        }
+    }
+
     /// Load's colour as chosen on the iPhone. The watch has no card, so it reads this one only.
     public var loadColour: LoadColour { LoadColour(saved: colours?.load) }
 }

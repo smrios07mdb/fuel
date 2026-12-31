@@ -30,6 +30,8 @@ struct FoodScreen: View {
                     if watch.needsUpdate {
                         Text("Update mTOR on your watch")
                             .font(Type.sans(16)).foregroundStyle(look.text).padding(.bottom, 6)
+                    } else if watch.unread != nil {
+                        Unread().padding(.bottom, 6)
                     }
                     // Plain values, not the store: it is the same object after a tap, so a view given it would
                     // not be drawn again.
@@ -149,11 +151,33 @@ struct NoPack: View {
             MessageScreen(title: "Not read", text: "The data on your watch could not be read. It is kept.")
         } else if model.watch?.needsUpdate == true {
             MessageScreen(title: "Update mTOR", text: "Update mTOR on your watch", retry: model.retry)
+        } else if model.watch?.unread != nil {
+            MessageScreen(
+                title: "Not readable",
+                text: "This watch cannot read what your iPhone sent. Update mTOR on both, then try again.",
+                retry: model.retry, asking: model.ask == .asking)
         } else {
             MessageScreen(
-                title: "No data yet",
-                text: "Open mTOR on your iPhone once, near the watch. After that the watch works alone.",
-                tor: true, retry: model.retry)
+                title: "No data yet", text: text, tor: true, retry: model.retry, asking: model.ask == .asking)
         }
+    }
+
+    private var text: String {
+        switch model.ask {
+        case .quiet, .asking: "Open mTOR on your iPhone once, near the watch. After that the watch works alone."
+        case .noAnswer: "Your iPhone did not answer. Unlock it, bring it near and open mTOR."
+        case .nothingThere: "Your iPhone has nothing to send yet. Open mTOR on it, then try again."
+        }
+    }
+}
+
+/// The newest pack could not be read, and the watch works from the one before it.
+struct Unread: View {
+    @Environment(\.look) private var look
+
+    var body: some View {
+        Text("New iPhone data could not be read. Update mTOR on both.")
+            .font(Type.sans(16)).foregroundStyle(look.text)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

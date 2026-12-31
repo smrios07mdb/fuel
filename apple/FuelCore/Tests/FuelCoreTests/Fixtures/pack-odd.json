@@ -1,0 +1,467 @@
+{
+ "format": "fuel-pack",
+ "version": 1,
+ "at": 1893506400000,
+ "day": "2030-01-01",
+ "unit": "lb",
+ "targets": {
+  "rest": {
+   "kcal": 2600,
+   "p": 190,
+   "c": 290,
+   "f": 75
+  },
+  "train": {
+   "kcal": 2600,
+   "p": 190,
+   "c": 290,
+   "f": 75
+  }
+ },
+ "training": false,
+ "eaten": {
+  "kcal": 0.3333333333333333,
+  "p": 0,
+  "c": 0,
+  "f": 0
+ },
+ "saved": [
+  {
+   "name": "� bowl",
+   "items": [
+    {
+     "foodId": "f1",
+     "name": "Stew �",
+     "g": 0.1,
+     "kcal": 0.13333333333330002,
+     "p": 0,
+     "c": 0.00010000000000000002,
+     "f": 1.0000000000000002e-12
+    }
+   ]
+  }
+ ],
+ "recent": [
+  {
+   "name": "Gone",
+   "items": [
+    {
+     "foodId": "gone",
+     "name": "Gone",
+     "g": 0,
+     "kcal": 0.3333333333333333,
+     "p": 0,
+     "c": 0,
+     "f": 0,
+     "amt": "one �"
+    }
+   ]
+  }
+ ],
+ "weight": {
+  "day": "2030-01-01",
+  "kg": 82.123456789
+ },
+ "program": {
+  "block": "made-up-a",
+  "name": "Made-up block A",
+  "next": {
+   "cycle": 0,
+   "day": 0
+  },
+  "days": [
+   {
+    "cycle": 0,
+    "day": 0,
+    "name": "Kitchen day",
+    "cycleName": "",
+    "minutes": null,
+    "general": [],
+    "warmupRest": {
+     "between": null,
+     "last": null
+    },
+    "exercises": [
+     {
+      "slot": 0,
+      "exercise": "wobble-press",
+      "name": "Wobble press",
+      "sets": 3,
+      "reps": "6–8, then rest",
+      "rest": 105,
+      "step": null,
+      "superset": "",
+      "skipped": false,
+      "cue": "Keep the broom level.",
+      "note": "",
+      "myNote": "Seat at 4 �",
+      "last": "",
+      "target": "No history yet. Pick a weight you can lift for the lowest reps.",
+      "lastSets": [],
+      "rows": [
+       {
+        "weight": null,
+        "reps": null,
+        "done": true
+       },
+       {
+        "weight": null,
+        "reps": null,
+        "done": false
+       },
+       {
+        "weight": null,
+        "reps": 7,
+        "done": false
+       },
+       {
+        "weight": null,
+        "reps": null,
+        "done": false
+       },
+       {
+        "weight": 20.4116,
+        "reps": 8.5,
+        "done": true
+       }
+      ],
+      "warmups": [
+       {
+        "percent": 35,
+        "reps": "9",
+        "weight": 7.144,
+        "done": false
+       },
+       {
+        "percent": 66.6,
+        "reps": "3-5",
+        "weight": 13.594,
+        "done": false
+       }
+      ],
+      "swaps": [
+       {
+        "exercise": "alt:mop-twirl",
+        "name": "Mop twirl �",
+        "rest": 62.5,
+        "step": null,
+        "cue": "",
+        "last": "",
+        "target": "No history yet. Pick a weight you can lift for the lowest reps.",
+        "lastSets": [],
+        "rows": [
+         {
+          "weight": null,
+          "reps": null,
+          "done": false
+         },
+         {
+          "weight": null,
+          "reps": null,
+          "done": false
+         },
+         {
+          "weight": null,
+          "reps": null,
+          "done": false
+         }
+        ],
+        "warmups": [
+         {
+          "percent": 35,
+          "reps": "9",
+          "weight": null,
+          "done": false
+         },
+         {
+          "percent": 66.6,
+          "reps": "3-5",
+          "weight": null,
+          "done": false
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "slot": 1,
+      "exercise": "teapot-row",
+      "name": "Teapot row",
+      "sets": 2,
+      "reps": "13",
+      "rest": 90,
+      "step": null,
+      "superset": "pair",
+      "skipped": false,
+      "cue": "",
+      "note": "",
+      "last": "",
+      "target": "No history yet. Pick a weight you can lift for the lowest reps.",
+      "lastSets": [],
+      "rows": [
+       {
+        "weight": null,
+        "reps": null,
+        "done": false
+       },
+       {
+        "weight": null,
+        "reps": null,
+        "done": false
+       }
+      ],
+      "warmups": []
+     }
+    ]
+   },
+   {
+    "cycle": 0,
+    "day": 1,
+    "name": "Hallway day",
+    "cycleName": "",
+    "minutes": null,
+    "general": [],
+    "warmupRest": {
+     "between": null,
+     "last": null
+    },
+    "exercises": [
+     {
+      "slot": 0,
+      "exercise": "sofa-lift",
+      "name": "Sofa lift",
+      "sets": 2,
+      "reps": "9, 7",
+      "rest": 90,
+      "step": null,
+      "superset": "",
+      "skipped": false,
+      "cue": "",
+      "note": "",
+      "last": "",
+      "target": "No history yet. Pick a weight you can lift for the lowest reps.",
+      "lastSets": [],
+      "rows": [
+       {
+        "weight": null,
+        "reps": 9,
+        "done": false
+       },
+       {
+        "weight": null,
+        "reps": 7,
+        "done": false
+       }
+      ],
+      "warmups": []
+     }
+    ]
+   },
+   {
+    "cycle": 1,
+    "day": 0,
+    "name": "Kitchen day",
+    "cycleName": "",
+    "minutes": null,
+    "general": [],
+    "warmupRest": {
+     "between": null,
+     "last": null
+    },
+    "exercises": [
+     {
+      "slot": 0,
+      "exercise": "wobble-press",
+      "name": "Wobble press",
+      "sets": 3,
+      "reps": "6–8, then rest",
+      "rest": 105,
+      "step": null,
+      "superset": "",
+      "skipped": false,
+      "cue": "Keep the broom level.",
+      "note": "",
+      "myNote": "Seat at 4 �",
+      "last": "Last time, cycle 1: no weight × ?, 45 lb × 8.5",
+      "target": "Target: 9.5+ reps a set at 45 lb. Your best set last time had 8.5.",
+      "lastSets": [
+       {
+        "weight": null,
+        "reps": null
+       },
+       {
+        "weight": null,
+        "reps": null
+       },
+       {
+        "weight": null,
+        "reps": null
+       },
+       {
+        "weight": null,
+        "reps": null
+       },
+       {
+        "weight": 20.412,
+        "reps": 8.5
+       }
+      ],
+      "rows": [
+       {
+        "weight": 20.412,
+        "reps": 9.5,
+        "done": false
+       },
+       {
+        "weight": 20.412,
+        "reps": 9.5,
+        "done": false
+       },
+       {
+        "weight": 20.412,
+        "reps": 9.5,
+        "done": false
+       }
+      ],
+      "warmups": [
+       {
+        "percent": 35,
+        "reps": "9",
+        "weight": 7.144,
+        "done": false
+       },
+       {
+        "percent": 66.6,
+        "reps": "3-5",
+        "weight": 13.594,
+        "done": false
+       }
+      ],
+      "swaps": [
+       {
+        "exercise": "alt:mop-twirl",
+        "name": "Mop twirl �",
+        "rest": 62.5,
+        "step": null,
+        "cue": "",
+        "last": "",
+        "target": "No history yet. Pick a weight you can lift for the lowest reps.",
+        "lastSets": [],
+        "rows": [
+         {
+          "weight": null,
+          "reps": null,
+          "done": false
+         },
+         {
+          "weight": null,
+          "reps": null,
+          "done": false
+         },
+         {
+          "weight": null,
+          "reps": null,
+          "done": false
+         }
+        ],
+        "warmups": [
+         {
+          "percent": 35,
+          "reps": "9",
+          "weight": null,
+          "done": false
+         },
+         {
+          "percent": 66.6,
+          "reps": "3-5",
+          "weight": null,
+          "done": false
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "slot": 1,
+      "exercise": "teapot-row",
+      "name": "Teapot row",
+      "sets": 2,
+      "reps": "13",
+      "rest": 90,
+      "step": null,
+      "superset": "pair",
+      "skipped": false,
+      "cue": "",
+      "note": "",
+      "last": "",
+      "target": "No history yet. Pick a weight you can lift for the lowest reps.",
+      "lastSets": [],
+      "rows": [
+       {
+        "weight": null,
+        "reps": null,
+        "done": false
+       },
+       {
+        "weight": null,
+        "reps": null,
+        "done": false
+       }
+      ],
+      "warmups": []
+     }
+    ]
+   },
+   {
+    "cycle": 1,
+    "day": 1,
+    "name": "Hallway day",
+    "cycleName": "",
+    "minutes": null,
+    "general": [],
+    "warmupRest": {
+     "between": null,
+     "last": null
+    },
+    "exercises": [
+     {
+      "slot": 0,
+      "exercise": "sofa-lift",
+      "name": "Sofa lift",
+      "sets": 2,
+      "reps": "9, 7",
+      "rest": 90,
+      "step": null,
+      "superset": "",
+      "skipped": false,
+      "cue": "",
+      "note": "",
+      "last": "",
+      "target": "No history yet. Pick a weight you can lift for the lowest reps.",
+      "lastSets": [],
+      "rows": [
+       {
+        "weight": null,
+        "reps": 9,
+        "done": false
+       },
+       {
+        "weight": null,
+        "reps": 7,
+        "done": false
+       }
+      ],
+      "warmups": []
+     }
+    ]
+   }
+  ]
+ },
+ "colours": {
+  "load": "grape",
+  "card": "night"
+ },
+ "added": [],
+ "dropBefore": 0,
+ "sendAgainFrom": 0
+}

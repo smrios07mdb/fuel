@@ -2,7 +2,7 @@
 
 How the iPhone app and the watch app trade data. The sync is built to these rules. When a rule changes, change this file first.
 
-Function names below are from the page in December 2026. The page's part is under "the watch" in `page/data.js`. The shared Swift part is in `apple/FuelCore/Sources/FuelCore`: `Entry`, `Pack`, `Wire`, `Inbox`, `WatchStore`, `Sync`, and `Training/` for the workout. The file store is `FileStore.swift`.
+Function names below are from the page in December 2026. The page's part is under "the watch" in `page/data.js`. The shared Swift part is in `apple/FuelCore/Sources/FuelCore`: `Entry`, `Pack`, `PackOutbox`, `Wire`, `Inbox`, `WatchStore`, `Sync`, and `Training/` for the workout. The file store is `FileStore.swift`.
 
 ## Names that never change
 Changing any of these strands data that is already on the phone or watch. This is the only list of them, and `test/data.test.mjs` checks the code against it.
@@ -28,9 +28,10 @@ Changing any of these strands data that is already on the phone or watch. This i
 
 The name on screen is mTOR. These keep the old name on purpose.
 
-## Three kinds of message
+## Four kinds of message
 - **Pack** (phone to watch): everything the watch needs to work alone. Only the newest matters, so send it with `updateApplicationContext`.
-- **Entry** (watch to phone): one thing Sergio did on the watch. Each must arrive, in order, so send it with `transferUserInfo`, which the system queues and keeps across restarts. Never `sendMessage`: it needs both apps awake.
+- **Ask** (watch to phone): "send me the pack", from a watch that has none. The only message sent with `sendMessage`, and its reply is the pack ("When the watch has no pack" below).
+- **Entry** (watch to phone): one thing Sergio did on the watch. Each must arrive, in order, so send it with `transferUserInfo`, which the system queues and keeps across restarts. Never `sendMessage`: it needs both apps awake, and an entry it could not deliver is gone. An ask may use it: nothing is lost when one fails.
 - **ATP record** (watch to phone): why the live ATP is what it is. Losing one costs nothing, so nothing confirms it. Its rules are in "Why ATP is what it is" below, and the next lines are not about it.
 
 The pack and the entry carry `format` and `version`, like backups do, inside the JSON and beside it in the message, so a side can tell a newer message without opening it. An entry travels as `{format, version, entry: <JSON bytes>, id}`, a pack as `{format, version, pack: <zlib bytes>}`. The pack is compressed because two cycles of workouts are mostly repeated text, and the system limits the size of an application context. A side that sees a higher version keeps the message, changes nothing, and shows "Update mTOR on your iPhone" or "on your watch". The watch app can be a version behind the phone after an install, so this will happen.
@@ -54,6 +55,28 @@ The pack and the entry carry `format` and `version`, like backups do, inside the
 
 A pack is made after each save that worked, and only from data that opened. A burst of saves, such as typing, makes one.
 
+### Getting the pack out
+`PackOutbox` in FuelCore holds the newest pack and sends it. `PhoneLink` gives it the system's link, and a test gives it a stand-in.
+
+- It sends after each save, when the scores change, each time mTOR comes to the front, and when the system says something about the watch changed: paired, the watch app installed, the link up. While one of these is missing it waits, and the log says which.
+- **Each send is new to the system.** Beside the pack goes `sent`, the time of the send. Developers report that the system does not deliver a context equal to the last one, and a watch app installed again has lost that one. An older watch app passes over the field.
+- **The last pack is kept on the iPhone** in `watch-pack.json`, with whether scores may be shown, and out of the iPhone's backup. The system can start mTOR in the background, where the page does not run and makes no pack. The kept one is used there only: to answer an ask, and for a watch app that was just installed. It holds no Sleep, ATP or Load.
+- **A pack the system refuses** is sent again smaller: first without swap choices, then with only the next workout and those begun. The log names each refusal.
+- **Scores that cannot be written** (not a number) stay out, and the rest goes.
+- The page takes half of an emoji out of every text in the pack. A text can be cut in the middle of one, and Swift then refuses the whole pack.
+
+### When the watch has no pack
+- The watch asks with `sendMessage`: `{format: "fuel-ask", version: 1}`. It asks on "Try again", as the app opens, and when the iPhone comes in reach. The last two say nothing when they fail.
+- `sendMessage` from the watch also wakes mTOR on an iPhone in the pocket, so the answer comes within seconds when both are near. The iPhone must have been unlocked once since it was started.
+- The reply is the message a pack travels in. It is the largest of the sizes above that fits in a reply, which takes far less than a context: 65 KB, developers report, where a context takes 262 KB. With no pack, the reply has none. The iPhone also sends the pack as a context, which is still the normal way: it comes when the watch app was closed meanwhile, and brings the swap choices when the reply had none.
+- The watch takes a reply only when it is newer than the pack it holds. So a late one never replaces a newer or fuller pack.
+- With no answer in 15 seconds, the watch says so and what to do. An older iPhone app gives no answer.
+
+### A pack the watch cannot read
+- It is never shown as "No data yet". The watch says that it could not be read, and to update mTOR on both. The log names the field and what is wrong with it, never the value. The iPhone's log does the same before the pack leaves.
+- The last readable pack stays, and the watch works from it. Entries that wait stay and are sent.
+- The unreadable one is kept in `pack.unread` and read again when the app starts, as an update may read it. The next readable pack removes it.
+
 ### When a workout is done
 Sergio chose on Dec 25, 2026: saving a workout on the watch finishes it, also with sets left.
 
@@ -71,7 +94,7 @@ Sergio chose on Dec 25, 2026: saving a workout on the watch finishes it, also wi
 - An exercise with nothing to swap to has no `swaps`. The watch then shows no Swap button, also for a pack from an older iPhone app.
 - When a set from the watch swapped the slot, the exercise also carries `before`: what the phone puts back when the watch takes back every set of it. The watch then does not read that as a swap made on the phone.
 - An older watch app passes over these fields, so the pack's version stays 1.
-- The system limits the size of the message. When it refuses a pack, the iPhone sends it again without `swaps`: the watch loses Swap and keeps everything else.
+- The system limits the size of the message. When it refuses a pack, the iPhone sends it again without `swaps`: the watch loses Swap and keeps everything else ("Getting the pack out" above).
 
 ### Warm-up sets in the pack
 - `warmups`, on an exercise and on each swap choice: each warm-up set as it stands, `{percent, reps, weight, done}`. `weight` and `reps` are the changed numbers where he changed them, on either side, else the suggestion worked out from the program. `reps` is text, such as "8" or "8-10".
@@ -316,6 +339,8 @@ Restore a snapshot and Import backup put older data on the phone. So does a rest
 | Meal names a saved food deleted on the phone | still added: the entry carries its own kcal and grams |
 | Phone restored from an older backup | the watch sends again what it still holds and the backup lacks, about 2 days ("After a restore" above). It is told to drop entries only if Sergio says so on the phone: Backup offers it after an import or restore, and keeps offering it until he uses it, however long ago that was. The pack then carries `dropBefore`, the time of the restore. Entries made after it are added as usual |
 | Watch erased or app reinstalled | waiting entries are lost. The watch shows the count that waits, so he can open the phone first |
+| Watch app installed again, and nothing new saved on the iPhone | the same pack goes again, also with the page closed, and the watch asks for it |
+| A pack comes that the watch cannot read | it says so and names the field in its log. The last readable pack and what waits stay |
 | Clocks differ, or he travels | `day` is the watch's local date. Nothing is re-dated |
 | Pack older than the entries the watch already holds | the watch keeps showing its own waiting numbers on top of the pack |
 
@@ -398,6 +423,6 @@ The live ATP is worked out on the watch only, and the Mac often cannot reach the
 **On the Mac**, `node apple/why-atp.mjs` copies the file, prints it in plain words with its age, and deletes its copy. It writes nothing to the phone. When it cannot read, it says why.
 
 ## Tests without simulators
-The page's rules are tested in `test/data.test.mjs`, the two ends in `FuelCoreTests/SyncTests.swift`. `Fixtures/entries.json` is read by both: the Swift tests check the watch writes exactly that, and the Node tests add it. `Fixtures/felt-entries.json` (a workout from another time zone, and the answers after it) and `Fixtures/pack-felt.json` (the page's pack after them) are for the same two sides.
+The page's rules are tested in `test/data.test.mjs`, the two ends in `FuelCoreTests/SyncTests.swift` and `PackOutboxTests.swift`. `data.test.mjs` also reads the fields in `Pack.swift` and holds a pack from odd data against each. One of those is `Fixtures/pack-odd.json`, which the Swift tests read. `Fixtures/entries.json` is read by both: the Swift tests check the watch writes exactly that, and the Node tests add it. `Fixtures/felt-entries.json` (a workout from another time zone, and the answers after it) and `Fixtures/pack-felt.json` (the page's pack after them) are for the same two sides.
 
 `transferUserInfo` has a history of not delivering between simulators. So the rules above live in `FuelCore` behind a small "transport" that tests replace: deliver twice, out of order, drop the confirmation, restart either side. The simulator check at the end of the goal then only has to prove the wiring.

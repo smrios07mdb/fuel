@@ -204,6 +204,8 @@ struct MessageScreen: View {
     /// Tor asleep beside the title, where there is no program yet.
     var tor = false
     var retry: (() -> Void)?
+    /// True while the iPhone is asked, after a tap on the button.
+    var asking = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -222,8 +224,9 @@ struct MessageScreen: View {
             .padding(.top, 14)
             Spacer(minLength: 0)
             if let retry {
-                Button("Try again", action: retry)
+                Button(asking ? "Asking your iPhone…" : "Try again", action: retry)
                     .buttonStyle(PillStyle())
+                    .disabled(asking)
                     .padding(.horizontal, Screen.side)
                     .padding(.bottom, Screen.pageFoot)
             }
