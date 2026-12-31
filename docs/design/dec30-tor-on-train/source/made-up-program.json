@@ -1,0 +1,36 @@
+{
+  "format": "fuel-program",
+  "version": 1,
+  "block": "made-up-tor",
+  "name": "Made-up block",
+  "unit": "lb",
+  "exercises": {
+    "bench-press": { "name": "Bench press", "muscles": ["Chest"], "rest": 120 },
+    "back-squat": { "name": "Back squat", "muscles": ["Quads"], "rest": 150 },
+    "lat-pulldown": { "name": "Lat pulldown", "muscles": ["Lats"], "rest": 90 },
+    "teapot-row": { "name": "Teapot row" },
+    "kettle-raise": { "name": "Kettle raise" }
+  },
+  "rules": { "climb": { "kind": "double", "text": "Add reps, then add load." }, "steady": { "kind": "reps", "text": "Add reps only." } },
+  "warmup": { "roundTo": 5, "rest": { "between": 35, "last": 55 }, "ramp": { "1": [{ "percent": 55, "reps": "7" }], "2": [{ "percent": 40, "reps": "9" }, { "percent": 70, "reps": "4" }] } },
+  "history": {
+    "bench-press": { "label": "Made-up block, cycle 1", "sets": [{ "load": 95, "reps": 9 }, { "load": 95, "reps": 8 }, { "load": 95, "reps": 8 }] },
+    "back-squat": { "label": "Made-up block, cycle 1", "sets": [{ "load": 115, "reps": 7 }, { "load": 115, "reps": 7 }, { "load": 115, "reps": 6 }] },
+    "lat-pulldown": { "label": "Made-up block, cycle 1", "sets": [{ "load": 70, "reps": 11 }, { "load": 70, "reps": 10 }, { "load": 70, "reps": 10 }] }
+  },
+  "plans": {
+    "usual": [
+      {
+        "name": "Made-up day",
+        "slots": [
+          { "exercise": "bench-press", "sets": 3, "reps": "8-10", "repsLow": 8, "repsHigh": 10, "rule": "climb", "step": 5, "warmups": { "min": 1, "usual": 1, "max": 1 } },
+          { "exercise": "back-squat", "sets": 3, "reps": "6-8", "repsLow": 6, "repsHigh": 8, "rule": "climb", "step": 5, "warmups": { "min": 1, "usual": 1, "max": 1 } },
+          { "exercise": "lat-pulldown", "sets": 3, "reps": "10-12", "repsLow": 10, "repsHigh": 12, "rule": "climb", "step": 5, "warmups": { "min": 1, "usual": 2, "max": 2 }, "flag": "Easy on the left elbow" },
+          { "exercise": "teapot-row", "sets": 3, "reps": "10", "rule": "steady" },
+          { "exercise": "kettle-raise", "sets": 3, "reps": "12", "rule": "steady" }
+        ]
+      }
+    ]
+  },
+  "cycles": [{ "plan": "usual", "name": "Start" }, { "plan": "usual" }]
+}
