@@ -1,4 +1,5 @@
 import Foundation
+import HealthKit
 import Testing
 
 @testable import FuelCore
@@ -88,6 +89,24 @@ private actor Health: BodyStore.Source {
         #expect(page("Squash").mixed == true)
         // They are compared all the same: the usual and the earlier ones are what they were.
         #expect(page("Squash").last == page("Jump rope").last)
+    }
+
+    // A node test holds this list against `HealthReader.name` and `kindOf`, so the watch says the iPhone's words.
+    @Test func theWatchHasTheWordsOfTheIPhoneForEveryKind() {
+        let named: [(HKWorkoutActivityType, String)] = [
+            (.walking, "Walk"), (.running, "Run"), (.cycling, "Bike"), (.hiking, "Hike"), (.swimming, "Swim"),
+            (.rowing, "Rowing"), (.elliptical, "Elliptical"), (.stairClimbing, "Stairs"), (.stairs, "Stairs"),
+            (.traditionalStrengthTraining, "Weights"), (.functionalStrengthTraining, "Functional strength"),
+            (.coreTraining, "Core"), (.highIntensityIntervalTraining, "HIIT"), (.crossTraining, "Cross training"),
+            (.mixedCardio, "Mixed cardio"), (.yoga, "Yoga"), (.pilates, "Pilates"), (.flexibility, "Flexibility"),
+            (.cooldown, "Cooldown"), (.cardioDance, "Dance"), (.socialDance, "Dance"), (.boxing, "Boxing"),
+            (.kickboxing, "Boxing"), (.martialArts, "Martial arts"), (.climbing, "Climbing"), (.tennis, "Tennis"),
+            (.pickleball, "Pickleball"), (.basketball, "Basketball"), (.soccer, "Soccer"), (.golf, "Golf"),
+            (.downhillSkiing, "Skiing"), (.crossCountrySkiing, "Skiing"), (.snowboarding, "Snowboarding"),
+        ]
+        for (type, words) in named { #expect(WorkoutKind.shown(type.rawValue) == words) }
+        #expect(WorkoutKind.shown(HKWorkoutActivityType.jumpRope.rawValue) == "Jump rope")
+        #expect(WorkoutKind.shown(HKWorkoutActivityType.other.rawValue) == nil)
     }
 
     @Test func whatMovedItNamesOneWorkoutOfTwoRecordsOnce() {
