@@ -10,6 +10,15 @@ public enum BodyWorkout {
         public var load: Double
     }
 
+    public struct Zone: Codable, Equatable, Sendable {
+        /// The heart rate it starts at, in whole beats. Nil for the first. It ends where the next one starts.
+        public var from: Double?
+        public var minutes: Int
+        /// How many of its minutes count for Load, and the points of effort they earned.
+        public var counted: Int
+        public var points: Double
+    }
+
     /// The page (`index.html`) reads these exact field names. Nil is not known, never zero.
     public struct Reply: Codable, Equatable, Sendable {
         public var ok: Bool
@@ -30,12 +39,14 @@ public enum BodyWorkout {
         public var beats: [Double?]?
         /// Over the minutes that have one.
         public var mean, top: Double?
-        /// The heart rates from which a minute counts, and from which it is hard.
-        public var steadyFrom, hardFrom: Double?
-        /// Minutes that count nothing, steady ones and hard ones. They add up to `covered`.
-        public var easy, steady, hard: Int?
-        /// The points of effort the steady and the hard minutes earned, to say which made more.
-        public var steadyPoints, hardPoints: Double?
+        /// The heart rate from which a minute counts for Load.
+        public var countsFrom: Double?
+        /// The five heart rate zones, lowest first. Their minutes add up to `covered`. Nil with no heart rate.
+        public var zones: [Zone]?
+        /// True when the limits of the zones are Apple's, and nil when they are mTOR's own.
+        public var appleZones: Bool?
+        /// Minutes from `hardFraction` up, whatever their zone.
+        public var hard: Int?
         /// The Load its heart rate alone would give.
         public var heartLoad: Double?
         /// Minutes of lifting that add to its Load, and the points each adds.
@@ -57,9 +68,10 @@ public enum BodyWorkout {
     }
 
     /// The workout of the day `day`, yyyy-MM-dd, that began at `start` and has the name `name`, from the files in
-    /// `folder`, the one `fuel.json` is in.
+    /// `folder`, the one `fuel.json` is in. `apple`: the limits of his zones in Apple Health (`HealthReads.zones`).
     public static func reply(
-        folder: URL, day: String, start: Double, name: String, now: Date = .now, calendar: Calendar
+        folder: URL, day: String, start: Double, name: String, apple: [Double]? = nil, now: Date = .now,
+        calendar: Calendar
     ) throws -> Reply {
         guard let date = HealthDays.start(of: day, calendar: calendar) else { return .failed(day, start, name) }
         let store = BodyStore(folder: folder)
@@ -74,13 +86,14 @@ public enum BodyWorkout {
             from: HealthDays.key(BodyScores.first(for: from, settings, calendar), calendar),
             through: BodyScores.lastRecord(for: date, calendar), calendar: calendar, now: now)
         let log = try Files.read(folder.appending(path: FileStore.dataFile)).map(TrainingLog.init) ?? TrainingLog()
-        return reply(days, log, day: date, start: start, name: name, settings: settings, calendar: calendar)
+        return reply(
+            days, log, day: date, start: start, name: name, apple: apple, settings: settings, calendar: calendar)
     }
 
     /// `days` should go back to `BodyScores.first(for:)` of the day `workoutPage.lastDays` before `day`.
     static func reply(
         _ days: [BodyDays.Day], _ log: TrainingLog, day date: Date, start: Double, name: String,
-        settings: ScoreSettings, calendar: Calendar
+        apple: [Double]? = nil, settings: ScoreSettings, calendar: Calendar
     ) -> Reply {
         let day = calendar.startOfDay(for: date)
         let k = HealthDays.key(day, calendar)
@@ -113,18 +126,31 @@ public enum BodyWorkout {
             reply.mean = BodyScores.mean(known.map(\.bpm))?.rounded()
             reply.top = known.map(\.bpm).max()?.rounded()
         }
-        if let range = found.ranges[k] {
-            func rate(_ fraction: Double) -> Double { (range.resting + fraction * (range.top - range.resting)).rounded() }
-            (reply.steadyFrom, reply.hardFrom) = (rate(settings.load.leastFraction), rate(page.hardFraction))
-        }
-        let counted = known.filter { $0.fraction >= settings.load.leastFraction }
-        let hard = counted.filter { $0.fraction >= page.hardFraction }
-        let steady = counted.filter { $0.fraction < page.hardFraction }
-        (reply.easy, reply.steady, reply.hard) = (known.count - counted.count, steady.count, hard.count)
         func points(_ some: [(bpm: Double, fraction: Double)]) -> Double {
             some.reduce(0) { $0 + BodyScores.points($1.fraction, settings.load) }
         }
-        (reply.steadyPoints, reply.hardPoints) = (tenth(points(steady)), tenth(points(hard)))
+        reply.hard = known.count { $0.fraction >= page.hardFraction }
+        if let range = found.ranges[k] {
+            func rate(_ fraction: Double) -> Double { (range.resting + fraction * (range.top - range.resting)).rounded() }
+            reply.countsFrom = rate(settings.load.leastFraction)
+            if !known.isEmpty {
+                // Apple's by the whole beats the page shows, mTOR's own by the very fractions Load goes by.
+                let limits = apple.flatMap(whole)
+                let sorted = Dictionary(grouping: known) { minute in
+                    limits.map { $0.count { minute.bpm.rounded() >= $0 } }
+                        ?? page.zoneFractions.count { minute.fraction >= $0 }
+                }
+                let starts = limits ?? page.zoneFractions.map(rate)
+                reply.zones = (0...starts.count).map { n in
+                    let minutes = sorted[n] ?? []
+                    let counted = minutes.filter { $0.fraction >= settings.load.leastFraction }
+                    return Zone(
+                        from: n == 0 ? nil : starts[n - 1], minutes: minutes.count, counted: counted.count,
+                        points: tenth(points(counted)))
+                }
+                reply.appleZones = limits == nil ? nil : true
+            }
+        }
         // Over the very minutes Load counts.
         let scored = BodyScores.minutes(from: start, to: end)
         let heart = scored.compactMap { found.beats[$0] }.filter { $0.fraction >= settings.load.leastFraction }
@@ -132,6 +158,14 @@ public enum BodyWorkout {
         let lifts = BodyScores.isLifting(.init(start: start, end: end, name: name, fuel: workout.fuel))
         reply.lifting = lifts ? scored.count(where: found.lifting.contains) : 0
         reply.liftingPoints = settings.load.pointsPerLiftingMinute
+
+        /// Apple's limits in whole beats, or nil when they do not make five zones.
+        func whole(_ limits: [Double]) -> [Double]? {
+            let limits = limits.map { $0.rounded() }
+            guard limits.count == page.zoneFractions.count, zip(limits, limits.dropFirst()).allSatisfy({ $0 < $1 })
+            else { return nil }
+            return limits
+        }
 
         /// The name workouts are compared by: a program day's, else the one in Health, whatever the kind.
         func called(_ one: BodyScores.Workout, on k: String) -> String {

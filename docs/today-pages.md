@@ -297,8 +297,8 @@ Where the page differs from the pictures:
 One page for a walk, a workout from another app and a workout done in mTOR:
 
 1. Its Load, its time, and how it compares with the usual workout of that name.
-2. Heart rate through it as a line, with steady and hard as bands.
-3. What made its Load: minutes that were easy, steady and hard, and what lifting added. A note says whether Load came from heart rate or from the effort score.
+2. Heart rate through it as a line, over the five heart rate zones as bands.
+3. What made its Load: the minutes in each zone, and what lifting added. A note says whether Load came from heart rate or from the effort score.
 4. The last three of that name.
 5. What you can do. A workout done in mTOR has a row to its sets in Train.
 
@@ -314,12 +314,25 @@ On made-up data, drawn beside built, in Light:
 
 Where the pages differ from the pictures:
 
-- The title over the minutes does not repeat the Load: "Steady minutes made all of it", not "They make the 3.4".
-- A walk "with no hard minutes" fits every day, not "an easy walk like this": most of its minutes are steady.
+- The title over the minutes does not repeat the Load: "Zone 3 made most of it", not "They make the 3.4".
+- A walk "with no hard minutes" fits every day, not "an easy walk like this": most of its minutes count for Load.
 - A lift's heart rate card says what its minutes were, as a walk's does. "Up and down with each set" is not something the minutes show.
-- On a lift, easy minutes have "no heart rate points": lifting still adds its own.
+- On a lift, the zones that count nothing "add no heart rate points": lifting still adds its own.
 - With only two earlier ones, the title says whether the later one was higher or lower.
 - A workout known only from its ticks in Train says "Not read yet" until Apple Health is read after its end, with no Load, as that would be from lifting time alone. An open page moves to Health's own workout once it comes in.
+
+### Five heart rate zones
+
+Sergio, Dec 30, 2026: "This should have hr zones", and no drawings first. Zones took the place of easy, steady and hard, which the pictures above still show.
+
+![A made-up run in Apple's zones, and a walk in mTOR's own](today-pages/built/workout-zones.png)
+
+- Each of the five has a row: its name, its range in bpm and its minutes, also when they are 0. "No heart rate" keeps a row of its own. The bar has the same parts in the same order.
+- The chart has the zones as bands, each with its number and a line where it starts, and a key.
+- The tones go from nearly white to the full Load color he chose. No zone is told by its tone alone: the number or the name is beside it. A part of the bar too narrow for its number is known by its place, which is the order of the rows.
+- The title names the zone that made most of the Load, by the points its minutes earned.
+- One note says which zones count nothing, or from what heart rate the first one counts, that Zone 5 counts most, and whose zones these are. `docs/body.md`, "What a workout's page is given", has where they come from.
+- The watch shows no minutes by effort, so nothing changed there.
 
 ## A day without a reading
 

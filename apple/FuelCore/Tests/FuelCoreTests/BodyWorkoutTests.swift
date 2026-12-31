@@ -4,7 +4,8 @@ import Testing
 @testable import FuelCore
 
 // The page behind a walk or a workout. Every number here is made up. Day 0 is the day of the page. At 40 the top heart
-// rate is 180, and with a resting one of 60 a minute counts from 90 bpm and is hard from 132.
+// rate is 180, and with a resting one of 60 a minute counts from 90 bpm and is hard from 132. So mTOR's own zones start at
+// 90, 108, 132 and 156.
 private let calendar = HealthDays.calendar(TimeZone(identifier: "America/New_York")!)
 private let settings = try! ScoreSettings.bundled()
 private let today = calendar.date(from: DateComponents(year: 2030, month: 6, day: 20))!
@@ -44,11 +45,14 @@ private func rates(_ stretches: (minutes: Int, bpm: Double)...) -> [Double] {
 
 private func page(
     _ days: [BodyDays.Day], _ start: Double, _ name: String = "Walking",
-    log: TrainingLog = TrainingLog(age: 40), day: Int = 0
+    log: TrainingLog = TrainingLog(age: 40), day: Int = 0, apple: [Double]? = nil
 ) -> BodyWorkout.Reply {
     BodyWorkout.reply(
-        days, log, day: date(day), start: start, name: name, settings: settings, calendar: calendar)
+        days, log, day: date(day), start: start, name: name, apple: apple, settings: settings, calendar: calendar)
 }
+
+private func minutes(_ reply: BodyWorkout.Reply) -> [Int]? { reply.zones?.map(\.minutes) }
+private func counted(_ reply: BodyWorkout.Reply) -> [Int]? { reply.zones?.map(\.counted) }
 
 /// What Today gives the same day, for the Load the page must agree with.
 private func today(_ days: [BodyDays.Day], _ log: TrainingLog = TrainingLog(age: 40)) -> BodyScores.Row {
@@ -63,25 +67,77 @@ private func today(_ days: [BodyDays.Day], _ log: TrainingLog = TrainingLog(age:
         #expect(reply.ok && reply.k == key(0))
         #expect(reply.load == today(days).workouts[0].load && reply.load! > 0)
         #expect((reply.minutes, reply.covered) == (35, 35))
-        #expect((reply.easy, reply.steady, reply.hard) == (6, 29, 0))
-        #expect((reply.steadyFrom, reply.hardFrom) == (90, 132))
+        #expect(minutes(reply) == [6, 29, 0, 0, 0] && counted(reply) == [0, 29, 0, 0, 0])
+        #expect(reply.zones?.map(\.from) == [nil, 90, 108, 132, 156])
+        #expect(reply.countsFrom == 90 && reply.hard == 0 && reply.appleZones == nil)
         #expect((reply.mean, reply.top) == (97, 100))
         #expect(reply.beats?.count == 35 && reply.beats?.first == 80 && reply.beats?.last == 100)
         #expect(reply.effort == nil && reply.lifting == 0 && reply.heartLoad == reply.load)
-        #expect(reply.hardPoints == 0 && reply.steadyPoints! > 0)
+        #expect(reply.zones?.map { $0.points > 0 } == [false, true, false, false, false])
     }
 
-    @Test func aMinuteAtTheLineIsSteadyAndOneAtTheHardLineIsHard() {
-        let walk = workout(0, from: 12, minutes: 4)
-        let reply = page([record(0, [walk], heart: [(720, [89, 90, 131, 132])])], walk.start)
-        #expect((reply.easy, reply.steady, reply.hard) == (1, 2, 1))
+    @Test func aMinuteAtTheLimitIsInTheZoneThatStartsThere() {
+        let walk = workout(0, from: 12, minutes: 8)
+        let days = [record(0, [walk], heart: [(720, [89, 90, 107, 108, 131, 132, 155, 156])])]
+        let own = page(days, walk.start)
+        #expect(minutes(own) == [1, 2, 2, 2, 1] && own.hard == 3)
+        // The same minutes in zones of Apple's, whose limits are not whole beats.
+        let apple = page(days, walk.start, apple: [106.8, 131.6, 154.6, 170.2])
+        #expect(apple.zones?.map(\.from) == [nil, 107, 132, 155, 170])
+        #expect(minutes(apple) == [2, 3, 1, 2, 0] && apple.appleZones == true)
+        // Load starts to count inside the first of them.
+        #expect(counted(apple) == [1, 3, 1, 2, 0] && apple.countsFrom == 90)
+    }
+
+    @Test func aGapIsInNoZone() {
+        let run = workout(0, from: 12, minutes: 30, "Running")
+        let days = [record(0, [run], heart: [(720, rates((10, 100))), (740, rates((10, 140)))])]
+        for apple in [nil, [120.0, 135, 150, 165]] {
+            let reply = page(days, run.start, "Running", apple: apple)
+            #expect((reply.minutes, reply.covered) == (30, 20))
+            #expect(minutes(reply)?.reduce(0, +) == 20)
+            #expect(reply.beats?.filter { $0 == nil }.count == 10)
+        }
+    }
+
+    @Test func theZonesNeverMoveTheLoad() {
+        let run = workout(0, from: 7.5, minutes: 35, "Running")
+        let lift = workout(0, from: 12, minutes: 70, "Strength training", fuel: true)
+        let days = [
+            record(0, [run, lift], heart: [(450, rates((6, 80), (14, 118), (15, 151))), (720, rates((22, 80), (41, 110), (7, 140)))])
+        ]
+        // Worked out by hand from the rule in docs/body.md, "Load", which knows no zones.
+        for (one, load) in [(run, 10.8), (lift, 12.3)] {
+            for apple in [nil, [120.0, 135, 150, 165], [70, 75, 80, 85]] {
+                let reply = page(days, one.start, one.name, apple: apple)
+                #expect(reply.load == load && reply.load == today(days).workouts.first { $0.start == one.start }?.load)
+                let own = page(days, one.start, one.name)
+                #expect(reply.heartLoad == own.heartLoad && reply.hard == own.hard)
+                #expect(counted(reply)?.reduce(0, +) == counted(own)?.reduce(0, +))
+            }
+        }
+    }
+
+    @Test func limitsThatDoNotMakeFiveZonesLeaveMtorsOwn() {
+        let walk = workout(0, from: 7.5, minutes: 35)
+        let days = [record(0, [walk], heart: [(450, rates((35, 100)))])]
+        for odd in [[], [120, 140], [120, 130, 140, 150, 160], [120, 120.2, 140, 160], [160, 150, 140, 130]] {
+            let reply = page(days, walk.start, apple: odd)
+            #expect(reply == page(days, walk.start) && reply.zones?.count == 5)
+        }
+    }
+
+    @Test func mtorsOwnZonesStartWhereLoadCountsAndWhereAMinuteIsHard() {
+        let own = settings.workoutPage.zoneFractions
+        #expect(own.count == 4 && own == own.sorted())
+        #expect(own[0] == settings.load.leastFraction && own[2] == settings.workoutPage.hardFraction)
     }
 
     @Test func liftingAddsToWhatHeartRateGave() {
         let own = workout(0, from: 12, minutes: 70, "Strength training", fuel: true)
         let days = [record(0, [own], heart: [(720, rates((22, 80), (41, 110), (7, 140)))])]
         let reply = page(days, own.start, "Strength training")
-        #expect((reply.easy, reply.steady, reply.hard) == (22, 41, 7))
+        #expect(minutes(reply) == [22, 0, 41, 7, 0] && reply.hard == 7)
         #expect(reply.lifting == 70 && reply.liftingPoints == 2.4)
         #expect(reply.load == today(days).workouts[0].load && reply.heartLoad! < reply.load!)
     }
@@ -98,6 +154,7 @@ private func today(_ days: [BodyDays.Day], _ log: TrainingLog = TrainingLog(age:
         let none = workout(0, from: 7.5, minutes: 35, effort: 3)
         let reply = page([record(0, [none])], none.start)
         #expect(reply.effort == 3 && reply.covered == 0 && reply.beats == nil && reply.mean == nil)
+        #expect(reply.zones == nil && reply.appleZones == nil)
     }
 
     @Test func withNoHeartRateAndNoEffortThereIsNoLoadWhichIsNotZero() {
@@ -112,7 +169,7 @@ private func today(_ days: [BodyDays.Day], _ log: TrainingLog = TrainingLog(age:
     @Test func allEasyMinutesAreARealZero() {
         let walk = workout(0, from: 7.5, minutes: 20)
         let reply = page([record(0, [walk], heart: [(450, rates((20, 75)))])], walk.start)
-        #expect(reply.load == 0 && reply.easy == 20 && reply.steady == 0 && reply.hard == 0)
+        #expect(reply.load == 0 && minutes(reply) == [20, 0, 0, 0, 0] && counted(reply) == [0, 0, 0, 0, 0])
     }
 
     /// Walks of 35 minutes at 7:30, `bpm` all through, this many days before.

@@ -34,7 +34,20 @@ public enum HealthRead {
         func workouts(from start: Date, to end: Date?) async throws -> [(session: Session, workout: Workout)]
         /// The scores tied to a workout, as Health orders them. `estimated`: Apple's own guess.
         func efforts(of session: Session, estimated: Bool) async throws -> [Double]
+        /// The heart rate zones saved on a workout, which the Fitness app shows for it. Nil with none.
+        func zones(of session: Session) async throws -> Zones?
+        /// His heart rate zones as the Health app has them now. Nil with none, as before iOS 27.
+        func zones() async throws -> Zones?
         func log(_ line: String, failed: Bool)
+    }
+
+    public struct Zones: Equatable, Sendable {
+        /// Where each zone but the first starts, in beats a minute.
+        public var limits: [Double]
+        /// True when an app gave this one workout limits of its own, so they are not his.
+        public var ofAnApp: Bool
+
+        public init(limits: [Double], ofAnApp: Bool = false) { (self.limits, self.ofAnApp) = (limits, ofAnApp) }
     }
 
     public enum Failure: Sendable {
@@ -161,6 +174,26 @@ public struct HealthReads<Health: HealthRead.Health>: Sendable {
         } catch {
             health.log("Workouts were not named: \(error.localizedDescription)", failed: true)
             return .failed
+        }
+    }
+
+    /// Where his heart rate zones 2 to 5 start for the workout that began at `start`, in milliseconds, and has this
+    /// name in Health: the ones saved on it, so its page has the zones the Fitness app shows, else those he has now.
+    /// Nil when Health gives none. It asks for no permission: these come with workouts and heart rate.
+    public func zones(start: Double, name: String) async -> [Double]? {
+        guard health.isAvailable else { return nil }
+        let at = Date(timeIntervalSince1970: start / 1000)
+        do {
+            // A second to each side: the page's time is in whole milliseconds.
+            let session = try await health.workouts(from: at.addingTimeInterval(-1), to: at.addingTimeInterval(1))
+                .filter { $0.workout.name == name }
+                .min { abs($0.workout.start.timeIntervalSince(at)) < abs($1.workout.start.timeIntervalSince(at)) }?
+                .session
+            if let session, let own = try await health.zones(of: session), !own.ofAnApp { return own.limits }
+            return try await health.zones()?.limits
+        } catch {
+            health.log("Heart rate zones were not read: \(error.localizedDescription)", failed: true)
+            return nil
         }
     }
 

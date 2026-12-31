@@ -373,8 +373,11 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
 
     /// The page behind a walk or a workout (`BodyWorkout`).
     public struct WorkoutPage: Codable, Equatable, Sendable {
-        /// A minute this far from resting to top heart rate, or further, is hard. One that counts and is not is steady.
+        /// A minute this far from resting to top heart rate, or further, is hard.
         public var hardFraction: Double
+        /// Where mTOR's own zones 2 to 5 start, from resting to top heart rate, for when Apple Health gives none. The
+        /// first is `load.leastFraction` and the third is `hardFraction`.
+        public var zoneFractions: [Double]
         /// A name has a usual Load once this many earlier workouts of it, in the last `usual.days`, have one.
         public var usualLeast: Int
         /// The page lists this many earlier ones of the name, from the last `lastDays`.

@@ -257,6 +257,24 @@ final class HealthReader: HealthRead.Health {
         return try await query.result(for: store).map { $0.quantity.doubleValue(for: .appleEffortScore()) }
     }
 
+    func zones(of workout: HKWorkout) async throws -> HealthRead.Zones? {
+        guard #available(iOS 27.0, *) else { return nil }
+        return workout.zoneGroup(for: HKQuantityType(.heartRate)).map { Self.zones($0.configuration) }
+    }
+
+    func zones() async throws -> HealthRead.Zones? {
+        guard #available(iOS 27.0, *) else { return nil }
+        return try await store.preferredWorkoutZoneConfiguration(for: HKQuantityType(.heartRate)).map(Self.zones)
+    }
+
+    /// The first zone has no lower end.
+    @available(iOS 27.0, *)
+    private static func zones(_ of: HKWorkoutZoneConfiguration) -> HealthRead.Zones {
+        HealthRead.Zones(
+            limits: of.zones.dropFirst().compactMap { $0.minimum?.doubleValue(for: perMinute) },
+            ofAnApp: of.source == .app)
+    }
+
     /// Health gives a number for the activity and no name. Load goes by these words: those of the rest are in
     /// `WorkoutKind`.
     private static func name(_ type: HKWorkoutActivityType) -> String {

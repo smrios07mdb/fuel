@@ -18,6 +18,7 @@ final class MadeUpHealth: HealthRead.Health, @unchecked Sendable {
         var workout: HealthRead.Workout
         var rated: [Double] = []
         var estimated: [Double] = []
+        var zones: HealthRead.Zones?
     }
 
     struct Held {
@@ -25,6 +26,8 @@ final class MadeUpHealth: HealthRead.Health, @unchecked Sendable {
         var samples: [HealthRead.Measure: [Sample]] = [:]
         var sleep: [BodyDays.Sleep] = []
         var sessions: [Session] = []
+        /// His own, as the Health app has them.
+        var zones: HealthRead.Zones?
     }
 
     static let watch = "com.apple.health.WATCH"
@@ -199,6 +202,16 @@ final class MadeUpHealth: HealthRead.Health, @unchecked Sendable {
         try question()
         return sessions.map { ($0, $0.workout) }
             .filter { $0.1.start >= start && $0.1.start < end ?? .distantFuture }
+    }
+
+    func zones(of session: Session) async throws -> HealthRead.Zones? {
+        try question()
+        return session.zones
+    }
+
+    func zones() async throws -> HealthRead.Zones? {
+        try question()
+        return held.zones
     }
 
     func efforts(of session: Session, estimated: Bool) async throws -> [Double] {

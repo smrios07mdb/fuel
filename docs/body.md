@@ -594,10 +594,16 @@ The title of a week or a month is the first that fits: no Load in it; no usual y
 
 ## What a workout's page is given
 
-`BodyWorkout.swift` in FuelCore works out the page behind a walk or a workout in My day (`docs/today-pages.md`): its minutes by effort, its heart rate, the usual Load of its name and the earlier ones. The page asks with `bodyWorkout(day, start, name)` and is answered at `window.fuelBodyWorkout`. The page draws it and picks the words (`docs/today-pages.md`, "Task 7, as built").
+`BodyWorkout.swift` in FuelCore works out the page behind a walk or a workout in My day (`docs/today-pages.md`): its minutes by heart rate zone, its heart rate, the usual Load of its name and the earlier ones. The page asks with `bodyWorkout(day, start, name)` and is answered at `window.fuelBodyWorkout`. The page draws it and picks the words (`docs/today-pages.md`, "Task 7, as built").
 
 - **The Load is Today's,** from the same code, so the two cannot differ.
-- **Minutes by effort.** Easy is under a quarter of the way from resting to top heart rate, and counts nothing. Hard is 0.6 of the way or more, where exercise science (ACSM) starts "vigorous". Steady is between. A minute with no heart rate is none of the three.
+- **Five heart rate zones**, asked for by Sergio on Dec 30, 2026. They only sort the minutes: Load never reads them. Each zone has its minutes, how many of them count for Load, and the points those earned. A minute with no heart rate is in none, so the zones add up to the minutes with one.
+  - **They are Apple's.** From iOS 27 a workout in Apple Health keeps the zones it was measured by (`zoneGroup(for:)`), and Health gives the ones he has now (`preferredWorkoutZoneConfiguration(for:)`). [Apple's page](https://developer.apple.com/documentation/healthkit/accessing-workout-zone-data) asks for access to workouts and heart rate, which mTOR has, so there is no new permission. The workout's own come first, so its page has the limits the Fitness app has for it, then the ones he has now. Limits another app gave one workout are not his and are left out.
+  - The minutes can differ a little from Fitness. mTOR sorts one mean a minute, the one Load goes by. Apple adds up seconds.
+  - A minute is sorted by its whole beats, and Apple's limits are rounded to whole beats, as the page shows both.
+  - **mTOR's own five** stand in when Health gives none, such as before iOS 27, or gives limits that do not make five zones. They go by the resting and top heart rate of Load and start at 0.25, 0.4, 0.6 and 0.8 of the way (`zoneFractions`). So Load starts to count exactly where Zone 2 starts, and hard minutes start with Zone 4. 0.4 and 0.6 are where exercise science (ACSM) starts "moderate" and "vigorous".
+  - **Apple's limits do not meet Load's.** Load counts from a quarter of the way, which is usually inside Apple's Zone 1. So the page is sent that heart rate (`countsFrom`), and the card says from where in the zone minutes count and how many did.
+- **Hard minutes** are 0.6 of the way or more, whatever their zone. They decide only whether a walk "with no hard minutes" fits every day.
 - **Heart rate or effort score.** The page is told the effort score only when the Load came from it, and whether it is Apple's guess. What heart rate alone would give is sent too, so a lift can say what lifting added.
 - **A workout's name** is what the page calls it. One done in mTOR is called by the program day ticked inside it, or else the last one ticked that day.
 - **The usual** is the mean Load of earlier workouts of that name in the 30 days before, once there are 3. Until then the page is told how many are in.
