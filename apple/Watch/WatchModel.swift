@@ -293,7 +293,8 @@ final class WatchModel: NSObject {
                 endedByPack += 1
             }
             if store?.pack?.body?.off == true { outbox.clear() }
-            if store?.pack?.body != before {
+            // Today's readings change at every read of Apple Health, and no face part shows them.
+            if store?.pack?.body?.withoutReadings != before?.withoutReadings {
                 ready = LiveReader.kept(store?.pack?.body)
                 slept = LiveReader.slept(store?.pack?.body)
                 why = LiveReader.why(ready)

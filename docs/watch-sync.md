@@ -50,6 +50,7 @@ The pack and the entry carry `format` and `version`, like backups do, inside the
 - `dropBefore` and `sendAgainFrom`: see "After a restore".
 - No `loadLook`: an older iPhone app sends one, and the watch ignores it ("The Load look" below).
 - `colours`: Load's colour and the card, as chosen in Settings ("The two colours in the pack" below).
+- `chosen`: the readings ticked in Edit on Today, in his order ("Today's readings in the pack" below).
 - `body`: Sleep, Ready and Load, which the app adds (below). The page does not write it.
 
 
@@ -149,6 +150,22 @@ Settings on the iPhone has two choices for the scores (`docs/three-cells.md`, "T
 - An older watch app passes over `colours`, and a new watch app with an older iPhone app gets none. So the pack's version stays 1.
 - The names are not those of the Load look below. `loadLook`, `load-look.txt` and `load-look.sent` stay retired.
 
+### Today's readings in the pack
+Today's list "Health today, against usual" goes to the watch (`docs/design/dec31-watch-readings/README.md`). The iPhone works it all out. The watch shows what it is sent and works out none of it.
+
+- `chosen`, at the top of the pack: the ids of the readings ticked in Edit on Today, in his order. The page owns it, as Edit is kept in the page's own storage, and a change there sends a new pack. With none ticked it is an empty list. No field means an iPhone app from before it: the watch then shows its two tiles.
+- The ids: `hrv`, `resting`, `breathing`, `steps`, `onTime`, `burn`, `wrist`, `vo2max`, `weight` and `asleep`. The watch passes over one it does not know.
+- `body.numbers`: all ten readings of `body.day`, ticked or not, each as Today gets it (`BodyScreen.Number`): `{id, value, usual, diff, tone, measured, nights, daily}`. A field that is not known is left out. With no value for any of them, such as on a phone with no readings, `numbers` itself is left out.
+  - `value` and `usual` are rounded as they are shown. Heart rate variability is ms, wrist temperature degrees C, hours of sleep are seconds, weight is kg.
+  - `diff` is `value` less `usual`, 0 for "same". Weight's is in his unit, lb or kg, as Today shows it: each side is turned into the unit and rounded to one decimal before one is taken from the other. That rule is in the page too (`reading` in `page/today.js`).
+  - `tone` is the colour, "good" or "look". No field is neither.
+  - `measured` is the day of a VO2 max that is from another day than `body.day`. `daily` is true when resting heart rate is Apple's value for the day. `nights` is the count behind sleep on time.
+- `body.counted`: the time that steps and burn were counted up to, milliseconds since 1970. It is the last read of Apple Health, never later than the end of `body.day`. No field means nothing was read that day.
+- While Apple Health is not connected, `numbers` and `counted` are left out, as the scores are.
+- These usuals are Today's, over 30 days. The ones in `live` cover 49, so the two are never mixed.
+- These fields change at every read of Apple Health. So the watch app does not have its face parts drawn again for a pack in which only they changed.
+- An older watch app passes over all three, and a new watch app with an older iPhone app gets none. So the pack's version stays 1.
+
 ### Body in the pack
 The scores are worked out in Swift from the readings on the phone, so the app adds `body` to the page's pack before it sends it. `PackBody.swift` makes it. A field that is not known is left out, never zero.
 
@@ -176,7 +193,8 @@ The scores of the watch and the widgets are worked out again only when something
   - `hrvByHour`: his usual heart rate variability (RMSSD) by day, a list of 24, one for each hour of the clock, each `{mean, spread}` or null. `rmssd` above is the night's usual, and the two are never mixed.
   - `night`: last night's readings, each with the usual it is set against: `hrv`, `resting`, `breathing`, `wrist` and `oxygen`, each `{value, mean, spread}`.
   - These usuals cover 49 days and nights of 4 hours or more, but for `hoursAwake`, `bedtime` and `zone`: those cover every night of the 28 days before, from 10 (`docs/body.md`, "Up past his usual"). The rest of `body` keeps its 30 days.
-- `off`: true while Apple Health is not connected on the phone. The three scores, `learning`, `why`, `warnings` and `live` are then left out. It is sent also when there are no readings at all.
+- `numbers` and `counted`: Today's readings ("Today's readings in the pack" above).
+- `off`: true while Apple Health is not connected on the phone. The three scores, `learning`, `why`, `warnings`, `live`, `numbers` and `counted` are then left out. It is sent also when there are no readings at all.
 
 With no readings, `body` still holds `day`, so the watch can tell a phone that has nothing from one that was not opened today.
 
