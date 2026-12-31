@@ -34,6 +34,8 @@ struct SettingsScreen: View {
                         if watch.needsUpdate {
                             Text("Update mTOR on your watch").font(Type.sans(16)).foregroundStyle(look.text)
                                 .padding(.top, 8)
+                        } else if watch.unread != nil {
+                            Unread().padding(.top, 8)
                         }
                     }
                 }

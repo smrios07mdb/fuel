@@ -231,7 +231,8 @@ Exact text. Numbers and names are examples.
 | Note, from a tap on the note under the name | NOTE | "Back to set" | exercise name, the whole note, "Change it on the iPhone." |
 | Superset | SUPERSET A 1/2 | "Done, next" with a tick before it | exercise name, "Then Lateral raise, no rest", "LB", "REPS" |
 | Warm-up | WARM-UP 1/2 | "Done" with a tick before it | exercise name, "Working sets start at 185", "LB", "REPS" |
-| No data yet | mTOR | "Try again" | "No data yet", "Open mTOR on your iPhone once, near the watch. After that the watch works alone." |
+| No data yet | mTOR | "Try again" | "No data yet", "Open mTOR on your iPhone once, near the watch. After that the watch works alone." While it asks, the button is "Asking your iPhone…". With no answer: "Your iPhone did not answer. Unlock it, bring it near and open mTOR." When the iPhone has none: "Your iPhone has nothing to send yet. Open mTOR on it, then try again." |
+| A pack that cannot be read | mTOR | "Try again" | "Not readable", "This watch cannot read what your iPhone sent. Update mTOR on both, then try again." With an older pack there is no such screen: Food and Settings say "New iPhone data could not be read. Update mTOR on both." |
 | Wrist down | REST | none | "1:24", "Next: 185 × 8" |
 | Settings | SETTINGS | "Black", "Light" | title "Look", title "Workout vibration" with the chosen pattern's name under its switch ("One long, three short", "Long, short, long" or "Four even taps"), chip "NOT SYNCED YET", "3 entries wait for your iPhone.", "They send when it is near." With 1 entry: "1 entry waits for your iPhone." |
 | Phone away, today | TRAIN | "Start" | chip "NOT SYNCED YET", "2 workouts" |

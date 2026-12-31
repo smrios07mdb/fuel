@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { read, flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replace, pickFile, importFile, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, loadProgram, eraseAll, setClock, onTrain, shown, under, onExercise, block, phoneInbox, watchApp, arrive, tapTime, entryOf, meal, KEY, setEntry, watchWithProgram, slotHolds, swapped, healthApp, answer, readHealthNow, writePhone, connected, bodyPhone, made, zoneAt, warmEntry, typeWarm, LB, warmPack, burnApp, range, eatDays, moveTo } from './helpers.mjs';
+import { read, flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replace, pickFile, importFile, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, loadProgram, eraseAll, setClock, onTrain, shown, under, onExercise, block, phoneInbox, watchApp, arrive, tapTime, entryOf, meal, KEY, setEntry, watchWithProgram, slotHolds, swapped, healthApp, answer, readHealthNow, writePhone, connected, bodyPhone, made, zoneAt, warmEntry, typeWarm, LB, warmPack, burnApp, range, eatDays, moveTo, packTypes, packFaults } from './helpers.mjs';
 
 const meals = app => app.json('S.meals.map(m => m.name)');
 
@@ -1629,6 +1629,92 @@ test('the pack holds the targets, today, the meals and the days left, as the pag
   const skipped = pack.program.days[2].exercises[1];
   assert.deepEqual([skipped.skipped, skipped.skipFrom], [true, 'n2']);
   assert.ok(!('skipFrom' in press), 'an exercise that is not skipped has no field');
+});
+
+// A pack the watch cannot read leaves it with nothing. So each field the watch asks for is held against data that is odd
+// and still opens: Swift takes no null, no missing field, no fraction for a whole number, and no half of an emoji.
+const ODD_FIXTURE = new URL('../apple/FuelCore/Tests/FuelCoreTests/Fixtures/pack-odd.json', import.meta.url);
+const HALF = '\ud83c'; // the first half of an emoji, as a cut in its middle leaves it
+const oddProgram = () => {
+  const p = JSON.parse(PROGRAM_A);
+  p.unit = 'kg';
+  p.warmup = { ramp: { 1: [{ percent: 47.5, reps: 'easy, until warm' }], 2: [{ percent: 35, reps: '9' }, { percent: 66.6, reps: '3-5' }] } }; // no general, rest or roundTo
+  delete p.history; delete p.volume; delete p.guide; delete p.minuteCap;
+  p.exercises['alt:mop-twirl'].name = 'Mop twirl ' + HALF;
+  const [first] = p.plans.usual;
+  delete first.minutes; delete first.slots[0].rest; delete first.slots[0].step;
+  first.slots[0].reps = '6–8, then rest'; first.slots[0].rest = 62.5;
+  p.cycles.forEach(c => { delete c.name; });
+  return JSON.stringify(p);
+};
+const ODD_STATES = {
+  'a new phone': '',
+  'nothing but the food log': 'S.meals=[];S.foods=[];S.weights={}',
+  'targets of zero, by percent': "Object.assign(S.targets,{kcal:0,p:0,c:0,f:0,mode:'pct',trainOn:true,trainFrom:'rest',trainDays:3,trainKcal:0})",
+  'a marked day and nothing eaten': "S.log[today()]={entries:[],train:false}",
+  'fractions, a deleted food, and no grams': `S.foods=[{id:'f1',name:'Stew ${HALF}',kcal:133.3333333333,p:0,c:0.1,f:1e-9}];
+    S.meals=[{id:'m1',name:'${HALF} bowl',items:[{foodId:'f1',g:0.1},{foodId:'gone',g:10},{foodId:'f1',g:0}]},{id:'m2',name:'',items:[]}];
+    S.log[today()]={entries:[{id:'e1',slot:'Lunch',foodId:'gone',name:'Gone',g:0,kcal:1/3,p:0,c:0,f:0,amt:'one ${HALF}'}]};S.weights={'2030-01-01':82.123456789}`,
+};
+const ODD_TRAINING = {
+  'no set yet': '',
+  'sets with holes, more sets than planned, no numbers, halves': `for(const [set,rest] of [[0,{weight:null,reps:null,done:true}],[4,{weight:20.4116,reps:8.5,done:true}],[2,{weight:null,reps:7,done:false}]])
+    b.sets.push({block:'made-up-a',cycle:0,day:0,slot:0,set,exercise:'wobble-press',name:'Wobble press',date:null,...rest});
+    setNote('wobble-press','Seat at 4 ${HALF}')`,
+  'a swap, a cut, a skip and a rest of his own': `b.swaps['0|0|0']='alt:mop-twirl';b.cuts['0|0|0']=9;b.cutFor['0|0|0']='alt:mop-twirl';b.skips['0|0|1']=true;b.skipFrom={'0|0|1':'n1'};
+    b.swapFrom={'0|0|0':{was:'wobble-press',to:'alt:mop-twirl'}};b.rest['alt:mop-twirl']=33.3;b.steps['alt:mop-twirl']=0`,
+  'warm-ups added, ticked and changed': `b.warmCounts['0|0|0']=99;b.warmTicks['0|0|0']=[true];
+    b.warmSets.push({cycle:0,day:0,slot:0,set:1,exercise:'wobble-press',weight:0,reps:2.5,done:false})`,
+  'every day done': `for(const x of trDays(b)){(b.saved||(b.saved={}))[trKey(x.c,x.d)]='n1'}`,
+  'one answer after lifting': `b.sets.push({block:'made-up-a',cycle:0,day:0,slot:0,set:0,exercise:'wobble-press',name:'Wobble press',weight:20,reps:8,done:true,date:today(),at:1});
+    b.felt={'0|0':{effort:7}}`,
+};
+test('the watch can read every field of a pack made from odd data', async () => {
+  const types = packTypes(), seen = new Set(), last = {};
+  for (const [name, fields] of [['Pack', 'body'], ['Pack', 'added'], ['Exercise', 'rest'], ['Choice', 'rows'], ['Item', 'foodId'], ['Row', 'done']]) assert.ok(types[name][fields], `${name}.${fields} is read from Pack.swift`);
+  for (const [state, code] of Object.entries(ODD_STATES)) {
+    for (const [training, more] of [['no program', null], ...Object.entries(ODD_TRAINING)]) {
+      const phone = phoneInbox(), app = watchApp(phone);
+      setClock(app, '2030-01-01T12:00:00');
+      if (more !== null) await loadProgram(app, oddProgram());
+      app.run(code);
+      if (more !== null) app.run(`{const b=blocks()['made-up-a'];${more}}`);
+      app.run('save();sendPack()');
+      assert.equal(app.run('okData(JSON.parse(JSON.stringify(S)))'), true, `${state}, ${training}: data that opens`);
+      assert.deepEqual(packFaults(phone.lastPack(), types, seen), [], `${state}, ${training}`);
+      last[state + training] = phone.lastPack();
+    }
+  }
+  const asked = Object.entries(types).filter(([name]) => name in { Pack: 1, Macros: 1, Targets: 1, Meal: 1, Weight: 1, Program: 1, Position: 1, Workout: 1, Step: 1, Rest: 1, Exercise: 1, Load: 1, Row: 1, Warmup: 1, Choice: 1, Item: 1 })
+    .flatMap(([name, fields]) => Object.entries(fields).filter(([, type]) => !type.endsWith('?')).map(([field]) => `${name}.${field}`));
+  assert.deepEqual(asked.filter(field => !seen.has(field) && !field.startsWith('Step.')), [], 'every field the watch asks for had a value to check');
+  const pack = { ...last['fractions, a deleted food, and no gramssets with holes, more sets than planned, no numbers, halves'], at: 1893506400000, day: '2030-01-01' };
+  if (process.env.UPDATE_FIXTURES) writeFileSync(ODD_FIXTURE, JSON.stringify(pack, null, 1) + '\n');
+  assert.deepEqual(pack, JSON.parse(readFileSync(ODD_FIXTURE, 'utf8')), 'run with UPDATE_FIXTURES=1 if the pack changed on purpose');
+});
+
+test('a text cut in the middle of an emoji keeps the rest of the pack, and the data keeps the text', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  app.run(String.raw`setNote('wobble-press','Seat 4 \ud83c');setNote('teapot-row','A \\ud83c typed out, and a whole 🍕');save();sendPack()`);
+  const [press, row] = phone.lastPack().program.days[0].exercises;
+  assert.deepEqual([press.myNote, row.myNote], ['Seat 4 \ufffd', 'A \\ud83c typed out, and a whole 🍕']);
+  assert.equal(app.run("noteOf('wobble-press')"), 'Seat 4 ' + HALF);
+});
+
+// The rules are in FuelCore, where PackOutboxTests.swift tests them. This is where the apps call them.
+test('the apps send the pack each time it can go, and ask for it on a watch that has none', () => {
+  const phone = read('apple/Phone/PhoneLink.swift'), model = read('apple/Watch/WatchModel.swift'), food = read('apple/Watch/Food/FoodScreen.swift');
+  const body = (swift, name) => swift.split(name)[1].split('\n    }\n')[0];
+  assert.match(phone, /selector: #selector\(shown\), name: UIApplication\.willEnterForegroundNotification/);
+  assert.match(body(phone, 'func shown()'), /outbox\.again\(\)/);
+  assert.match(body(phone, 'activationDidCompleteWith'), /outbox\.again\(\)/);
+  assert.match(phone, /func sessionWatchStateDidChange\(_ session: WCSession\) \{ outbox\.watchChanged\(\) \}/);
+  assert.match(body(phone, 'didReceiveMessage'), /replyHandler\(outbox\.answer\(message\)/);
+  assert.match(body(model, 'func retry()'), /askForPack\(tapped: true\)/);
+  assert.match(body(model, 'activationDidCompleteWith'), /askQuietly\(\)/);
+  assert.match(body(model, 'func askForPack('), /store\.pack == nil/);
+  const message = food.split('struct NoPack')[1];
+  assert.ok(message.indexOf('unread != nil') < message.indexOf('No data yet'), 'one that cannot be read is not called no data');
 });
 
 test('the pack reads the sets once, sorted by exercise, and is the same as when it searches them all', async () => {

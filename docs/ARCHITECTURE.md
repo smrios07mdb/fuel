@@ -107,7 +107,9 @@ A cut or a bulk ends at the goal weight. Only the page works it out (`checkGoal`
 | Snapshots, in browser or app | whole copies | nothing: gone with the app or Safari data |
 | iPhone: `inbox.json` | entries not yet added | the watch keeps them until confirmed |
 | iPhone: `Body`, `Apple`, `ATP` folders | scores, readings, typed Apple scores | nothing: left out of the iPhone's backup |
-| Watch: `pack.json` | the last pack | the phone makes a new one |
+| iPhone: `watch-pack.json` | the last pack, without scores, for a watch that asks while the page is closed | the page makes a new one |
+| Watch: `pack.json` | the last pack | the watch asks the iPhone for it |
+| Watch: `pack.unread` | a pack the watch could not read, until one it can | the phone makes a new one |
 | Watch: `entries.json` | entries made on the watch | the phone, once it confirms them |
 
 - `fuel.previous.json` is the last readable data before the latest change. No screen reads it. If `fuel.json` were ever gone and it is not, the page is given it, so that starter data is never saved over a phone that has data (`FileStore.swift`).
