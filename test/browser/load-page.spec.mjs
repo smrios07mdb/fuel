@@ -307,9 +307,9 @@ test('while it is worked out, when it cannot be, and after an update', async ({ 
   const phone = await open(context, { reply: null });
   const { page } = phone;
   await expect(heart(page)).toHaveAccessibleName('Load 12.6, aim 11.5 to 14.5'); // Today's own numbers show at once
-  await expect(page.locator('#app .bcard:not(.openrow)')).toHaveText('Working out these days…');
+  await expect(page.locator('#app .wait')).toHaveText('Working out these days…');
   await phone.answerLoad({ ok: false, k: TODAY });
-  await expect(page.locator('#app .bcard:not(.openrow)')).toContainText('These days could not be worked out.');
+  await expect(page.locator('#app .fail')).toContainText('These days could not be worked out.');
   const asked = phone.loads.length;
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect.poll(() => phone.loads.length).toBe(asked + 1);

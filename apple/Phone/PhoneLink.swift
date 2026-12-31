@@ -1,6 +1,7 @@
 import FuelCore
 import Foundation
 import OSLog
+import UIKit
 import WatchConnectivity
 
 /// The iPhone's end of watch sync (`docs/watch-sync.md`): an arriving entry goes into the inbox file, and the
@@ -20,11 +21,13 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     private static let folder = URL.applicationSupportDirectory.appending(path: "Fuel")
     private let log = Logger(subsystem: "io.github.smrios07mdb.fuel", category: "watch")
     private let lock = NSLock()
-    private var pack: Data?
-    /// Sleep, Ready and Load, which go out in every pack, and whether Apple Health is connected.
-    private var body = PackBody.kept(in: PhoneLink.folder)
-    private var scores = false
-    /// They are worked out here, one at a time.
+    /// The newest pack and the scores that go in it. It decides when and how much is sent.
+    private lazy var outbox = PackOutbox(
+        folder: Self.folder, transport: PackLink(),
+        // Without their ids the watch only sends them again.
+        added: { [apple] in (try? apple.added()) ?? [] },
+        say: { [log] in log.error("\($0, privacy: .public)") })
+    /// The scores are worked out here, one at a time.
     private let scoring = DispatchQueue(label: "io.github.smrios07mdb.fuel.scores", qos: .utility)
     private var scoringWaits = false
     private var widgetsWait = false
@@ -34,20 +37,25 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     private var gate = ScoreGate()
 
     func start() {
+        // Made here, before anything can call from another thread.
+        _ = outbox
         guard WCSession.isSupported() else { return }
         WCSession.default.delegate = self
         WCSession.default.activate()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(shown), name: UIApplication.willEnterForegroundNotification, object: nil)
+    }
+
+    /// The watch says "Open mTOR on your iPhone", so that sends the pack, also with nothing new to save.
+    @objc private func shown() {
+        if WCSession.default.activationState == .notActivated { WCSession.default.activate() }
+        outbox.again()
     }
 
     /// Only the newest pack matters. It is held until there is a watch app to take it. It goes at once with the last
     /// known scores, and again if what was just saved changed them.
     func send(_ json: Data, scores: Bool) {
-        lock.lock()
-        (pack, self.scores) = (json, scores)
-        // Closed to an app that Health started while the phone was locked. The page is open now, so the phone is too.
-        body = body ?? PackBody.kept(in: Self.folder)
-        lock.unlock()
-        push()
+        outbox.take(json, scores: scores)
         do {
             try why.connected(scores)
         } catch {
@@ -55,6 +63,12 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
             log.error("the ATP records were not updated: \(error.localizedDescription, privacy: .public)")
         }
         scoring.async {
+            do {
+                try self.outbox.keep()
+            } catch {
+                // The next save writes it.
+                self.log.error("the pack was not kept: \(error.localizedDescription, privacy: .public)")
+            }
             // Widgets whose scores were just turned on and not worked out get them at the next turn.
             if !self.widgets.take(pack: json, scores: scores, inbox: self.inbox, from: Self.folder) { self.gate.forget() }
         }
@@ -85,8 +99,8 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     private func score() {
         lock.lock()
         scoringWaits = false
-        let (last, connected) = (body, scores)
         lock.unlock()
+        let (last, connected) = (outbox.body, outbox.scores)
         // Before the work, so that a change that comes during it counts at the next turn.
         let inputs = try? ScoreInputs(folder: Self.folder, connected: connected, calendar: HealthDays.calendar())
         gate.run(inputs) {
@@ -94,10 +108,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
             do {
                 let new = try PackBody.next(after: last, folder: Self.folder, calendar: HealthDays.calendar())
                 guard new != last else { return widgetsDone }
-                lock.lock()
-                body = new
-                lock.unlock()
-                push()
+                outbox.take(new)
                 try new.keep(in: Self.folder)
                 return widgetsDone
             } catch {
@@ -126,36 +137,11 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         }
     }
 
-    private func push() {
-        lock.lock()
-        defer { lock.unlock() }
-        guard WCSession.isSupported() else { return }
-        let session = WCSession.default
-        guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled, let pack else {
-            return
-        }
-        do {
-            // Without their ids the watch only sends them again.
-            let added = (try? apple.added()) ?? []
-            let sent = try Wire.adding(PackBody.sent(body, scores: scores), added: added, to: pack)
-            do {
-                try session.updateApplicationContext(Wire.pack(sent))
-            } catch {
-                // Such as over the system's size limit: without the swap choices it is far smaller.
-                log.error("the pack goes without swaps: \(error.localizedDescription, privacy: .public)")
-                try session.updateApplicationContext(Wire.pack(Wire.withoutSwaps(sent)))
-            }
-        } catch {
-            // The next save makes a new pack and tries again.
-            log.error("the pack was not sent: \(error.localizedDescription, privacy: .public)")
-        }
-    }
-
     /// Takes Apple's scores out of the inbox, and tells the watch. At each arrival, and before the page is told what
     /// waits: an older app may have left some there.
     func takeApple() {
         do {
-            if try apple.take(from: inbox) { push() }
+            if try apple.take(from: inbox) { outbox.again() }
         } catch {
             // They stay in the inbox for the next time.
             log.error("Apple's scores were not kept: \(error.localizedDescription, privacy: .public)")
@@ -198,12 +184,34 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     func session(
         _ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: (any Error)?
     ) {
-        push()
+        if let error { log.error("the link to the watch is not up: \(error.localizedDescription, privacy: .public)") }
+        outbox.again()
     }
 
-    func sessionWatchStateDidChange(_ session: WCSession) { push() }
+    /// A watch with no pack asks for it. The system starts this app for that, also with the page closed.
+    func session(
+        _ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void
+    ) {
+        replyHandler(outbox.answer(message) ?? [:])
+    }
+
+    /// Paired, or the watch app installed or gone.
+    func sessionWatchStateDidChange(_ session: WCSession) { outbox.watchChanged() }
     func sessionDidBecomeInactive(_ session: WCSession) {}
 
     // He changed to another watch.
     func sessionDidDeactivate(_ session: WCSession) { session.activate() }
+}
+
+/// `updateApplicationContext`: the system keeps the newest pack and delivers it when it can.
+private final class PackLink: PackTransport {
+    var shut: String? {
+        guard WCSession.isSupported() else { return "no watch can be paired with this device" }
+        let session = WCSession.default
+        if session.activationState != .activated { return "the link is not up" }
+        if !session.isPaired { return "no watch is paired" }
+        return session.isWatchAppInstalled ? nil : "the watch app is not installed"
+    }
+
+    func update(_ context: [String: Any]) throws { try WCSession.default.updateApplicationContext(context) }
 }

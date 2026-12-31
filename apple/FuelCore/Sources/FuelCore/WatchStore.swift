@@ -6,6 +6,7 @@ public final class WatchStore {
     public static let entriesFile = "entries.json"
     public static let packFile = "pack.json"
     public static let newerPackFile = "pack.newer"
+    public static let unreadPackFile = "pack.unread"
 
     /// A confirmed entry stays this long, so today's numbers can still take it back after an Undo.
     static let keepConfirmed: Int64 = 2 * 86_400_000
@@ -23,6 +24,9 @@ public final class WatchStore {
     public private(set) var pack: Pack?
     /// A newer phone app sent something this version cannot read. It is kept and nothing is changed.
     public private(set) var needsUpdate: Bool
+    /// The newest pack could not be read: the field and what is wrong with it, for the log. `pack` is then the last one
+    /// that could, or nil. Never shown as if nothing had come.
+    public private(set) var unread: String?
 
     /// `readOnly` is for the watch face, which runs beside the app: it gets the same numbers and writes nothing.
     public init(folder: URL, now: Date = .now, readOnly: Bool = false) throws {
@@ -34,10 +38,15 @@ public final class WatchStore {
             readOnly
             ? try Files.read(entries).flatMap { try? JSONDecoder().decode([Stored].self, from: $0) } ?? []
             : try Files.list(Stored.self, at: entries)
-        pack = try Files.read(folder.appending(path: Self.packFile)).flatMap {
-            try? JSONDecoder().decode(Pack.self, from: $0)
-        }
         needsUpdate = FileManager.default.fileExists(atPath: folder.appending(path: Self.newerPackFile).path)
+        if let data = try Files.read(folder.appending(path: Self.packFile)) {
+            do { pack = try JSONDecoder().decode(Pack.self, from: data) } catch { unread = Pack.fault(in: data) }
+        }
+        // This version of the app may read what the one before could not.
+        if !readOnly, let data = try Files.read(folder.appending(path: Self.unreadPackFile)) {
+            // `unread` says so when it still does not read.
+            try? receive(.pack(data), now: now)
+        }
         // The app may have been stopped between keeping a pack and acting on it.
         try apply(now: now)
     }
@@ -55,21 +64,44 @@ public final class WatchStore {
         try save(stored + new.map { Stored(entry: $0) })
     }
 
+    /// Takes the reply to an ask, unless a pack as new came the usual way meanwhile: a reply can hold less.
+    public func receive(reply: Wire.Received, now: Date = .now) throws {
+        if case .pack(let data) = reply, let held = pack?.at,
+            let at = try? JSONDecoder().decode(Envelope.self, from: data).at, at <= held
+        {
+            return
+        }
+        try receive(reply, now: now)
+    }
+
+    /// Throws only when a file could not be written. A pack that cannot be read is kept aside and named in `unread`.
     public func receive(_ message: Wire.Received, now: Date = .now) throws {
         let newer = folder.appending(path: Self.newerPackFile)
+        let aside = folder.appending(path: Self.unreadPackFile)
         switch message {
         case .newer(let data):
             try Files.write(data, to: newer)
             needsUpdate = true
+        case .damaged(let data):
+            unread = "the pack does not open"
+            try Files.write(data, to: aside)
         case .pack(let data):
-            let envelope = try JSONDecoder().decode(Envelope.self, from: data)
-            guard envelope.format == Wire.packFormat else { return }
-            if envelope.version > Wire.packVersion { return try receive(.newer(data), now: now) }
-            let next = try JSONDecoder().decode(Pack.self, from: data)
+            let next: Pack
+            do {
+                let envelope = try JSONDecoder().decode(Envelope.self, from: data)
+                guard envelope.format == Wire.packFormat else { return }
+                if envelope.version > Wire.packVersion { return try receive(.newer(data), now: now) }
+                next = try JSONDecoder().decode(Pack.self, from: data)
+            } catch let error as DecodingError {
+                unread = Pack.fault(in: data) ?? Pack.words(error)
+                return try Files.write(data, to: aside)
+            }
             try Files.write(data, to: folder.appending(path: Self.packFile))
             pack = next
             if needsUpdate { try FileManager.default.removeItem(at: newer) }
             needsUpdate = false
+            if FileManager.default.fileExists(atPath: aside.path) { try FileManager.default.removeItem(at: aside) }
+            unread = nil
             try apply(now: now)
         }
     }

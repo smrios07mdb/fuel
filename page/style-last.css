@@ -164,7 +164,7 @@ body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transp
 .unopen{display:flex;flex-direction:column;justify-content:center;gap:20px;min-height:calc(100vh - 160px);min-height:calc(100dvh - 160px)}
 .unopen>.mark{align-self:flex-start;font-size:var(--f-sheet)}
 .unopen>.tor{width:104px;height:98px}
-.unopen .lead{margin:0}
+.unopen .fail{text-align:left}
 
 /* Wide screens (docs/today-health.md, "iPad and the website"). Under 700 wide nothing here applies: the wrappers are
    not boxes there, and what only a wide screen shows is hidden. .broad marks a screen that uses the width; the others

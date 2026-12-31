@@ -161,11 +161,15 @@ A line height given in px is multiplied by `--grow`. A chart places its words by
 .btn:active:not(:disabled){transform:translate(3px,3px);box-shadow:none}
 ```
 
-Give `btn` to every control that has the button shadow: the pill buttons, the round ones (add, close, day arrows, set check) and the plus in the tab bar. List rows, tabs, segment choices and the week summary are buttons too, but they have no shadow and do not move.
+Give `btn` to every control that has the button shadow: the pill buttons, the round ones (add, close, set check) and the plus in the tab bar. The day arrows are smaller and have their own shadow ("Day arrows"). List rows, tabs, segment choices and the week summary are buttons too, but they have no shadow and do not move.
 
 The browser chrome is light too: `theme-color` and both manifest colours are the page colour, and the status bar style is `default` so its text is dark.
 
 ## Parts
+
+### Day arrows
+
+On Today and Foods the arrows hold the date between them, under the title: one to the day before at its left, one to the day after at its right. Today has only the left one, as there is no day after. They are round, 36 across with a 2px shadow, and the area that takes a tap is 44. The date is ink, bold. At the top right stays only the gear: an arrow there reads as Back.
 
 ### Hero block
 
@@ -259,6 +263,15 @@ The sheet's main button is lime, full width and the last thing on the sheet: a p
 The bar that says a change was not saved, or saved data could not be read. It sits at the top, above every screen and open sheet, until the problem is gone. Coral, ink border along the bottom, ink text in DM Sans 16, its two buttons in card colour. It is not a message: it has no close button and does not fade.
 
 A passing message ("Backup saved") is an ink pill with white text above the tabs, its Undo underlined.
+
+### Waiting and failure
+
+One look each, on every screen (`waitRow` and `failBox` in `page/app.js`).
+
+- **Waiting**, wherever mTOR is still reading or working something out: a row with a dashed ink line, corners 14, on locked, its words in ink 16. No shadow, and nothing to tap. In the place of a card it spans the page. As the first line of a screen, or a line under a heading, it is as wide as its words.
+- **Failed**, wherever something did not work: a plain coral tint box with an ink line all round, corners 14, no shadow and no bar at any edge. It says what failed, with one button for the next step, "Try again", in card colour. The button reads again. Only "This data is from a newer mTOR" has none, as trying again cannot help.
+
+The save bar and the sheet that replaces data keep their own shapes. An empty state ("No readings for this day.") is neither, and stays a card.
 
 ### Tabs
 

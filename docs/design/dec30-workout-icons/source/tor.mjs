@@ -26,14 +26,14 @@ const mito = (x, y, rx, ry, turn = 0) => `<g transform="rotate(${turn} ${x} ${y}
 const cell = (x, y, r, fill = PINK) => dot(x, y, r, fill, 1.8) + `<circle cx="${n(x + r * .25)}" cy="${n(y - r * .2)}" r="${n(r * .42)}" fill="${VIOLET}"/>`;
 const virus = (x, y, r) => Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return line(`M${n(x + r * Math.cos(a))} ${n(y + r * Math.sin(a))}L${n(x + (r + 1.7) * Math.cos(a))} ${n(y + (r + 1.7) * Math.sin(a))}`, 1.5); }).join('') + dot(x, y, r, VIOLET, 1.6);
 
-/* Tor: the body in flat lime, two eyes and a smile. r: half his width. turn: degrees. eyes: open, happy or shut. look: eyes moved sideways */
+/* Tor: the body in flat lime, two eyes and a smile. r: half his width. turn: degrees. eyes: open, happy, shut or none. look: eyes moved sideways */
 function tor(x, y, r = 7, { turn = 0, eyes = 'open', look = 0, flex = false, mouth = true } = {}) {
   const k = r / 26.2;
   const arms = flex ? `<path d="M5.500 36c-8 0-11-8-7.500-15M50.500 36c8 0 11-8 7.500-15" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`
     + [-2.5, 58.5].map(cx => `<circle cx="${cx}" cy="19" r="5.500" fill="${LIME}" stroke="${INK}" stroke-width="1.600" vector-effect="non-scaling-stroke"/>`).join('') : '';
   const body = `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${n(k)}) translate(-28 -28)">${arms}<path d="${BODY}" fill="${LIME}" stroke="${INK}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g>`;
   const e = r * .34, ey = -r * .2, er = Math.max(1, r * .16);
-  const eye = cx => eyes === 'open' ? `<circle cx="${n(cx)}" cy="${n(ey)}" r="${n(er)}" fill="${INK}"/>`
+  const eye = cx => eyes === 'none' ? '' : eyes === 'open' ? `<circle cx="${n(cx)}" cy="${n(ey)}" r="${n(er)}" fill="${INK}"/>`
     : line(eyes === 'happy' ? `M${n(cx - er * 1.2)} ${n(ey + .5)}q${n(er * 1.2)}-${n(er * 1.7)} ${n(er * 2.4)} 0` : `M${n(cx - er * 1.2)} ${n(ey - .3)}q${n(er * 1.2)} ${n(er * 1.6)} ${n(er * 2.4)} 0`, 1.3);
   const face = `<g transform="translate(${x} ${y}) rotate(${turn}) translate(${look} 0)">${eye(-e)}${eye(e)}${mouth ? line(`M${n(-r * .27)} ${n(r * .22)}q${n(r * .27)} ${n(r * .3)} ${n(r * .54)} 0`, 1.3) : ''}</g>`;
   return body + face;
@@ -105,3 +105,6 @@ export const tile = ([, , ground, art], size) => {
   const side = Math.round(size * 44 / 32), r = Math.round(side * 14 / 44), edge = Math.max(2, Math.round(side * 2 / 44));
   return `<span class="tile" style="width:${side}px;height:${side}px;border-radius:${r}px;border-width:${edge}px;background:${GROUNDS[ground]}"><svg viewBox="0 0 32 32" width="${size}" height="${size}">${art}</svg></span>`;
 };
+
+// for other drawings of Tor (docs/design/dec30-tor-on-train)
+export { tor, mito, line, shape, dot, oval, box, sweat };

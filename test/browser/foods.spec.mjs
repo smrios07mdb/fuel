@@ -188,7 +188,9 @@ test('a double tap on Add in the meal picker logs one food, and a tap after the 
   expect(await eaten(page)).toEqual([expect.stringMatching(/^Lunch: Chicken breast/)]);
 
   await page.waitForTimeout(500);
-  await page.mouse.click(...at); // the same spot, now a tap on what is there
+  // the same spot, now a tap on what is there: the Add of a usual food, brought under it
+  await page.locator('#app [data-a="addUsual"]').last().evaluate((b, y) => { const r = b.getBoundingClientRect(); scrollBy(0, r.top + r.height / 2 - y); }, at[1]);
+  await page.mouse.click(...at);
   expect((await eaten(page)).length).toBeGreaterThan(1);
 });
 

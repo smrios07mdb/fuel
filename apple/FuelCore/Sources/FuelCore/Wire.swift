@@ -60,7 +60,38 @@ public enum Wire {
         else { return json }
         if let body { pack["body"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(body)) }
         if !added.isEmpty { pack["added"] = (pack["added"] as? [String] ?? []) + added }
-        return try JSONSerialization.data(withJSONObject: pack)
+        return try JSONSerialization.data(withJSONObject: pack, options: .sortedKeys)
+    }
+
+    /// How much of a pack goes, the fullest first. A smaller one is for when the system refuses the one before it.
+    enum PackSize: String, CaseIterable {
+        case whole
+        case withoutSwaps = "without swaps"
+        case nextOnly = "with the next workout only"
+    }
+
+    static func cut(_ json: Data, to size: PackSize) throws -> Data {
+        switch size {
+        case .whole: json
+        case .withoutSwaps: try withoutSwaps(json)
+        case .nextOnly: try withNextOnly(withoutSwaps(json))
+        }
+    }
+
+    /// The same pack with only the next workout and those with a set done, which the watch may be in the middle of.
+    private static func withNextOnly(_ json: Data) throws -> Data {
+        guard var pack = try JSONSerialization.jsonObject(with: json) as? [String: Any],
+            var program = pack["program"] as? [String: Any], let days = program["days"] as? [[String: Any]],
+            let next = program["next"] as? [String: Any]
+        else { return json }
+        program["days"] = days.filter { day in
+            let begun = (day["exercises"] as? [[String: Any]] ?? []).contains { exercise in
+                (exercise["rows"] as? [[String: Any]] ?? []).contains { $0["done"] as? Bool == true }
+            }
+            return begun || day["cycle"] as? Int == next["cycle"] as? Int && day["day"] as? Int == next["day"] as? Int
+        }
+        pack["program"] = program
+        return try JSONSerialization.data(withJSONObject: pack, options: .sortedKeys)
     }
 
     /// The same pack without the swap choices, which are most of its size. For a pack the system refuses: the watch
@@ -75,21 +106,30 @@ public enum Wire {
             return day
         }
         pack["program"] = program
-        return try JSONSerialization.data(withJSONObject: pack)
+        return try JSONSerialization.data(withJSONObject: pack, options: .sortedKeys)
     }
 
     public enum Received: Equatable, Sendable {
         case pack(Data)
         /// From a newer phone app, which may compress or lay it out another way. Kept as it came.
         case newer(Data)
+        /// A pack of this version that does not open. Its bytes, empty when it had none.
+        case damaged(Data)
     }
 
+    public static let askFormat = "fuel-ask"
+    public static let askVersion = 1
+
+    /// "Send me the pack", from a watch that has none, for `sendMessage`. It is also the reply of a phone that has none.
+    public static var ask: [String: Any] { ["format": askFormat, "version": askVersion] }
+
+    static func isAsk(_ message: [String: Any]) -> Bool { message["format"] as? String == askFormat }
+
     public static func received(_ message: [String: Any]) -> Received? {
-        guard message["format"] as? String == packFormat, let version = message["version"] as? Int,
-            let data = message["pack"] as? Data
-        else { return nil }
+        guard message["format"] as? String == packFormat else { return nil }
+        guard let version = message["version"] as? Int, let data = message["pack"] as? Data else { return .damaged(Data()) }
         if version > packVersion { return .newer(data) }
-        guard let json = try? (data as NSData).decompressed(using: .zlib) else { return nil }
+        guard let json = try? (data as NSData).decompressed(using: .zlib) else { return .damaged(data) }
         return .pack(json as Data)
     }
 }
@@ -98,4 +138,6 @@ public enum Wire {
 struct Envelope: Decodable {
     let format: String
     let version: Int
+    /// When the phone made the pack.
+    let at: Int64?
 }

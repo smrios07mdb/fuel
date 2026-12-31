@@ -3045,3 +3045,26 @@ test('the website has no Today, so its Settings has no switch for the note', asy
   assert.match(words(app.screen()), /You Daily targets /);
   assert.doesNotMatch(app.screen(), /morningNote|Morning note/);
 });
+
+test('an iCloud problem is the notice on Backup, and Try again looks again and sends the copy again', async () => {
+  const phone = cloudPhone(), app = openCloud(phone);
+  await logSomething(app);
+  app.arrives({ problem: 'unreachable' });
+  const screen = await backupScreen(app);
+  assert.match(screen, /<div id="backline"><div class="fail"><span class="ft" id="leadp">Not copied to iCloud Drive\. iCloud cannot be reached\.[^<]*<\/span><button class="btn sm" data-a="cloudAgain">Try again<\/button>/);
+  const checks = phone.checks, sent = phone.sent.length;
+  await app.tap('cloudAgain');
+  assert.equal(phone.checks, checks + 1);
+  assert.equal(phone.sent.length, sent + 1);
+  assert.ok(app.screen().includes('<p class="wait" id="leadp">Checking iCloud Drive…</p>'));
+  app.arrives({ day: app.run('today()'), uploaded: app.run('today()') });
+  assert.match(app.run("$('#backline').innerHTML"), /^<p id="leadp">Newest copy in iCloud Drive: /);
+
+  // turned off: it only looks. What is found then sends the copy
+  app.arrives({ problem: 'off' });
+  const before = phone.sent.length;
+  await app.tap('cloudAgain');
+  assert.equal(phone.sent.length, before);
+  app.arrives({});
+  assert.equal(phone.sent.length, before + 1);
+});

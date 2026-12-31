@@ -227,8 +227,8 @@ const hasScores=()=>hasToday()&&healthOn()&&!!window.fuelHealth.bodyWeek;
 function scoreLine(){
   if(!hasScores())return null;
   const r=bodyWeeks.half;
-  if(!r)return {name:SCORE,says:'Reading…'};
-  if(!r.ok){const got=bodyRead();return {name:SCORE,says:got.nothing?'No Health data found':got.updating?'Updating your readings':'Could not be worked out'}}
+  if(!r)return {name:SCORE,says:'Reading…',wait:true};
+  if(!r.ok){const got=bodyRead();return {name:SCORE,says:got.nothing?'No Health data found':got.updating?'Updating your readings':'Could not be worked out',wait:!got.nothing&&!!got.updating}}
   const of=list=>list.map(m=>m.ready).filter(v=>v!=null),pts=of(r.marks.slice(-4)),was=of(r.marks.slice(-8,-4));
   if(!pts.length)return {name:SCORE,says:`No ${SCORE} in 28 days`};
   const now=r0(mean(pts)),d=was.length?now-r0(mean(was)):null;
@@ -257,7 +257,7 @@ function spark(pts,tone){
   return `<svg class="spark" aria-hidden="true" viewBox="0 0 76 30"><polyline points="${xy.join(' ')}"/><circle class="${tone}" cx="${x}" cy="${y}" r="4"/></svg>`;
 }
 function trendRows(){
-  const row=(page,icon,bg,tone,l)=>l?`<button class="row" data-a="pgOpen" data-p="${page}"${l.id?` data-id="${esc(l.id)}"`:''}>${bicon(icon,bg,1)}<span class="nm">${l.name}<small>${l.says}</small></span>${spark(l.pts,tone)}${CHEV}</button>`:'';
+  const row=(page,icon,bg,tone,l)=>l?`<button class="row" data-a="pgOpen" data-p="${page}"${l.id?` data-id="${esc(l.id)}"`:''}>${bicon(icon,bg,1)}<span class="nm">${l.name}<small${l.wait?' class="wait"':''}>${l.says}</small></span>${spark(l.pts,tone)}${CHEV}</button>`:'';
   return `<div id="trends"><h2>Last 28 days</h2><div class="card">${row('weight','weight','pinkt','pink',weightLine())}${row('food','eat','aquat','aqua',foodLine())}${
     row('score','ready','vtint','lime',scoreLine())}${row('lift','lift','limeg','lime',liftLine())}</div></div>`;
 }
