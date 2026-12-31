@@ -12,11 +12,11 @@ Every meal, exercise and number in the pictures is made up.
 
 **Tor shows ATP, in place of the ATP circle, on every screen.** Sergio chose this on Dec 25, 2026 at 9:16 AM Eastern ("Use Tor everywhere"), after seeing the pictures in `tor-everywhere/`. "Tor is the ATP score" below has the rules. The older design pictures here still show the circle and the small Tor beside the message.
 
-**Sleep, ATP and Load are three cells.** Sergio picked on Dec 29 and 30, 2026 (`docs/three-cells.md`): Sleep is a bean asleep in a nightcap, blue on a good night; ATP stays Tor, in lime, with arms; Load is a cell like Tor that lifts a barbell, in a colour he chooses in Settings. Medium is orange and bad is red on every cell, Tor too. The finish is plain: one flat colour inside the line. The scores card takes the card he chooses in Settings: Night blue, Soft light, Sunshine or Violet. "Sleep is a cell asleep" and "Load is a cell with a barbell" below have the rules. They win over the mitochondrion and the heart. Today, the iPhone widgets and the watch draw the three cells. The pages that open from Sleep and from Load draw the mitochondrion and the heart until their build task in `docs/three-cells.md` is done.
+**Sleep, ATP and Load are three cells.** Sergio picked on Dec 29 and 30, 2026 (`docs/three-cells.md`): Sleep is a bean asleep in a nightcap, blue on a good night; ATP stays Tor, in lime, with arms; Load is a cell like Tor that lifts a barbell, in a colour he chooses in Settings. Medium is orange and bad is red on every cell, Tor too. The finish is plain: one flat colour inside the line. The scores card takes the card he chooses in Settings: Night blue, Soft light, Sunshine or Violet. "Sleep is a cell asleep" and "Load is a cell with a barbell" below have the rules. They win over the mitochondrion and the heart. Today, the pages that open from Sleep, ATP and Load, the iPhone widgets and the watch draw the three cells (`docs/three-cells.md`, "The pages behind the cells"). Nothing draws the mitochondrion or the heart any more.
 
-**Sleep is a mitochondrion, in place of its circle.** Sergio chose the mitochondrion on Dec 25, 2026 at 9:58 AM Eastern ("F. The textbook bean"). "Sleep is a mitochondrion" below has the rules. It is built on the page that opens from Sleep. Today has the cell asleep in its place (`docs/three-cells.md`). The large iPhone widget and the watch's Body screen had it until the cell asleep took its place. Every picture made before, the ones with Tor too, shows the two circles.
+**Sleep is a mitochondrion, in place of its circle.** Sergio chose the mitochondrion on Dec 25, 2026 at 9:58 AM Eastern ("F. The textbook bean"). "Sleep is a mitochondrion" below has the rules it had. The cell asleep took its place on Dec 30, 2026, on Today, on the page that opens from Sleep, on the large iPhone widget and on the watch's Body screen (`docs/three-cells.md`). Every picture made before, the ones with Tor too, shows the two circles.
 
-**Load is a heart, with its number inside.** Sergio chose this on Dec 25, 2026 at 1:19 PM Eastern ("Do the heart and the over limit should be red"), and at 1:41 PM that it replaces three looks that took turns by the day, and the setting that picked one. "Load is a heart" below has the rules. It is built on the page that opens from Load. Today and the iPhone widgets have the cell with a barbell in its place (`docs/three-cells.md`). The watch's Body screen and the round face part had it until the cell with the barbell took its place. The "Load look" setting is gone from the iPhone and the watch. Pictures made before still show circles, or those three looks. For Load, the heart wins over them.
+**Load is a heart, with its number inside.** Sergio chose this on Dec 25, 2026 at 1:19 PM Eastern ("Do the heart and the over limit should be red"), and at 1:41 PM that it replaces three looks that took turns by the day, and the setting that picked one. "Load is a heart" below has the rules it had. The cell with a barbell took its place on Dec 30, 2026, on Today, on the page that opens from Load, on the iPhone widgets, on the watch's Body screen and on the round face part (`docs/three-cells.md`). The "Load look" setting is gone from the iPhone and the watch. Pictures made before still show circles, or those three looks. For Load, the heart wins over them.
 
 ## What this changes in the other design files
 
@@ -98,7 +98,7 @@ As built, on made-up data:
 
 ![The heart through the day with an aim, on a Rest day and with none, and Sleep through the scores](today-health/built/heart.png)
 
-- With no score, Today's Load cell is the dim body on Night blue, with a dashed line, two dashes, collars only and no lines. On a light card it is white with a dashed ink line. The bar under it still gives the aim, when there is one. On the watch and on the page that opens from Load, the heart is unlit, with two white dashes and no marks.
+- With no score, Today's Load cell is the dim body on Night blue, with a dashed line, two dashes, collars only and no lines. On a light card it is white with a dashed ink line. The bar under it still gives the aim, when there is one. The page that opens from Load draws the same cell.
 - On a phone under about 390 wide the three drawings are a little narrower than 96, so that they stay apart.
 - On a phone about 320 wide, a long aim can take a second line.
 
@@ -112,13 +112,13 @@ As built, on made-up data:
 
 [Every place, now and with Tor](tor-everywhere/1-the-idea.png). `tor` in `tor-everywhere/source/gen.py` holds the shapes, in a box of 56. They are the ones of the round watch face part (`docs/body.md`, "Watch").
 
-- Tor's body has the ATP word's colour: lime for Go, sun for Ease off, coral for Rest. Sun and coral hold only on ATP opened and in the charts. On Today's scores card, the iPhone widgets and the watch he is orange on Ease off and red on Rest. The number is ink, inside, with no % sign. No ring, and no mouth where there is a number.
+- Tor's body has the colour of the ATP word: lime for Go, orange for Ease off, red for Rest, on every screen: Today's scores card, ATP opened, the charts, the iPhone widgets and the watch. Until Dec 30, 2026 he was sun and coral on ATP opened and in the charts. The number is ink, inside, with no % sign. No ring, and no mouth where there is a number.
 - The eyes say the same as the colour: open for Go, half shut for Ease off, shut for Rest.
 - On the watch, the live ATP has four ranges and the same three colours: its top range is lime with a spark on each side of the eyes (`docs/body.md`, "The four ranges of the live number"). The iPhone's Tor shows the morning ATP and has none.
-- On Today's scores card and the iPhone widgets Tor has arms all day, in the pose of his colour: flexing on Go, hands on his hips on Ease off, hanging on Rest. He is orange on Ease off and red on Rest there. Once the day's Load is inside its aim he has happy eyes, never on Rest (`docs/three-cells.md`, "Tor's arms"). On ATP opened and in the charts he keeps sun and coral, and flexes only once Load is inside its aim. The watch draws no arms.
-- With no score: a dashed line, eyes shut with a small z, two dashes and no arms. On Today's scores card on Night blue he is the dim body. On a light card, on ATP opened and elsewhere he is white, with an ink line.
+- On Today's scores card, on ATP opened and on the iPhone widgets Tor has arms all day, in the pose of his colour: flexing on Go, hands on his hips on Ease off, hanging on Rest. He is orange on Ease off and red on Rest there. Once the day's Load is inside its aim he has happy eyes, never on Rest (`docs/three-cells.md`, "Tor's arms"). In the charts he is 26 wide and has no arms. The watch draws none either.
+- With no score: a dashed line, eyes shut with a small z, two dashes and no arms. On Today's scores card and on ATP opened he is the dim body on Night blue, and white with an ink line on the other three cards.
 - On violet and on paper there is a 2 px ink line round Tor. On black there is none.
-- Tor is 96 wide on Today, as Sleep and Load are, and 124 on ATP opened. A tap opens ATP, as on the circle. VoiceOver says the same words as before.
+- Tor is 96 wide on Today, as Sleep and Load are, and 112 on ATP opened, as Sleep and Load are on their pages. A tap opens ATP, as on the circle. VoiceOver says the same words as before.
 - The small Tor that stood beside the message is gone, so Tor is on the screen once. The evening has no sleeping Tor any more: the eyes follow the score all day.
 - **The week.** Each day of the Week view is a small Tor, 26 wide, in its colour, with the number above it. Month and 6 months keep their dots: a mark there is 10 to 12 px wide.
 - **The icon.** Tor with a small mouth and no number is the ATP icon, on Progress. It replaces the mTOR switch.
@@ -183,7 +183,7 @@ A cell like Tor: his height, his line, his eyes and his number, in one flat colo
 
 ### Sleep is a mitochondrion
 
-**The app draws this until "Sleep is a cell asleep" above is built.**
+**The app no longer draws this.** "Sleep is a cell asleep" above took its place on every screen on Dec 30, 2026. The rules below are kept for the pictures made with it.
 
 ![Sleep in every state](cell-looks/1-sleep.png)
 
@@ -199,7 +199,7 @@ The cell's power plant, drawn as a biology book draws it, so that it is recognis
 
 ### Load is a heart
 
-**The app draws this until "Load is a cell with a barbell" above is built.**
+**The app no longer draws this.** "Load is a cell with a barbell" above took its place on every screen on Dec 30, 2026. The rules below are kept for the pictures made with it.
 
 ![The heart through a day, in the aim, over it and on a Rest day](cell-looks/6-heart.png)
 

@@ -20,7 +20,7 @@ This is what was on main on Dec 25, 2026, read from the page's own code. Since D
 | 2 | Gear | Opens Settings | Stays |
 | 3 | Sleep drawing | Nothing | New: the Sleep page |
 | 4 | ATP, Tor | Opens ATP | Stays, with the live number added |
-| 5 | Load heart | Nothing | New: the Load page |
+| 5 | Load cell | Nothing | New: the Load page |
 | 6 | The message | Only its button works: Start or Continue workout, Open Foods, Connect Apple Health, Try again | Stays. The words open nothing |
 | 7 | My day, Sleep row | Nothing | New: the Sleep page, the same as 3 |
 | 8 | My day, a walk or a workout from another app | Nothing | New: the workout page |
@@ -266,7 +266,7 @@ Where the page differs from the pictures:
 
 Opens from the Load heart. From top to bottom:
 
-1. The heart, whether Load is under, on or over the aim, the aim and the usual full day.
+1. The Load cell on the chosen card (`docs/three-cells.md`, "The pages behind the cells"), whether Load is under, on or over the aim, the aim and the usual full day.
 2. **Today so far.** Load through the day as a line, with the aim as a lime band and a usual day as a thin line.
 3. **What made 12.6.** Each workout's share of the day's effort, and the rest of the day. "How Load is worked out" says why Loads do not add up. The shares and the walk estimate come from Load's own rule, so they are not the Loads divided by each other.
 4. **Why the aim is 11.5 to 14.5.** The ATP word, the usual Load and the spread.
@@ -374,7 +374,7 @@ Picture 10 draws only the reading page. The others keep its rule: what it is now
 | --- | --- | --- |
 | A reading | Now, Against your usual, What you can do | How it has moved, What moved it |
 | Sleep | The bean, What cost you most, How the score adds up, Last night, What you can do | Why you needed the hours, How it has moved, What moved it |
-| Load | The heart, Today so far, What made it, What you can do | Why the aim, How it has moved |
+| Load | The Load cell, Today so far, What made it, What you can do | Why the aim, How it has moved |
 | A workout | Its Load, How it felt, Heart rate, What you can do | What made it, The last three |
 | ATP | This morning, Right now, Today, Tonight | Last 7 days, What made this morning's number |
 

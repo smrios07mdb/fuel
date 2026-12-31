@@ -51,7 +51,7 @@ async function fits(page) {
   }
 }
 
-test('a full night: the bean, what cost most, the points that add up, the night, the need, the nights and the bedtime', async ({ context }) => {
+test('a full night: the Sleep cell, what cost most, the points that add up, the night, the need, the nights and the bedtime', async ({ context }) => {
   const { page } = await open(context);
   await expect(title(page)).toHaveText('Sleep');
   expect(await page.locator('h1').count()).toBe(1);

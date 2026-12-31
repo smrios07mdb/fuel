@@ -1,4 +1,4 @@
-// The page behind the Load heart (docs/today-pages.md, build task 6) in WebKit, as the iPhone app runs it: what made
+// The page behind the Load cell (docs/today-pages.md, build task 6) in WebKit, as the iPhone app runs it: what made
 // the day's Load, why the aim is what it is, and every state with no aim or no Load. All data here is made up.
 import { readFileSync } from 'node:fs';
 import { test, expect, bodyPhone, small } from './phone.mjs';
@@ -37,7 +37,7 @@ async function openToday(context, day = loadDay(TODAY)) {
   await page.evaluate(() => document.fonts.ready);
   return phone;
 }
-// Taps the heart and answers its page, as the app would.
+// Taps the Load cell and answers its page, as the app would.
 async function open(context, { day = loadDay(TODAY), reply = bodyLoad(TODAY, day) } = {}) {
   const phone = await openToday(context, day);
   await phone.page.locator('.cell .ccol').nth(2).click();
@@ -54,7 +54,7 @@ async function fits(page) {
   }
 }
 
-test('the Load page: the heart and the aim, the day, what made it, why the aim, how it moved and what to do', async ({ context }) => {
+test('the Load page: the Load cell and the aim, the day, what made it, why the aim, how it moved and what to do', async ({ context }) => {
   const phone = await open(context);
   const { page } = phone;
   await expect(title(page)).toHaveText('Load');
@@ -241,7 +241,10 @@ test('under, over and on a day to rest', async ({ context }) => {
   await phone.answer(over);
   await phone.answerLoad(bodyLoad(TODAY, over, { passed: { at: new Date(TODAY + 'T13:40:00').getTime() } }));
   await expect(hero(page).locator('.chip')).toHaveText('Over aim');
-  await expect(heart(page).locator('.over')).toHaveCount(3); // coral in the body and both vessels
+  // over the aim the cell is red, with one more plate a side on a bent bar, and a sweat drop
+  await expect(heart(page).locator('.lit')).toHaveCSS('fill', 'rgb(255, 59, 82)');
+  await expect(heart(page).locator('.plate')).toHaveCount(4);
+  await expect(heart(page).locator('.drop')).toHaveCount(1);
   await expect(card(page, 'Today so far').locator('h2')).toHaveText('You passed your aim at 1:40 PM.');
   await expect(card(page, 'What you can do').locator('h2')).toHaveText('You are over the aim. Take the rest of the day easy.');
   await expect(card(page, 'What you can do')).toContainText('Today’s Load adds 22 minutes to tonight’s sleep need.');
