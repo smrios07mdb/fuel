@@ -20,7 +20,15 @@ function askBody(){
   try{window.fuelHealth.body(k)}catch(e){bodyArrived(JSON.stringify({ok:false,k}))}
   askReading();askWorkout(); // and what the open page draws of it
 }
-const askBodyTab=()=>ui.span?askBodyWeek():askBody(); // whichever of its screens is open
+/* what is open on Today. A week is drawn from its own answer, but the day is asked with it: the morning note hangs on it */
+function askBodyTab(){
+  if(ui.span&&!nightIn(today(),bodyDays[today()]))heardOn=''; // what is new may be the night
+  askBody();askBodyWeek(); // askBodyWeek asks nothing with no week open
+}
+/* the app answers in any order. So a week waits for the day while the note could still be asked: its scores must not
+   show first */
+let heardOn=''; // the date the last answer about today was for
+const weekWaits=()=>ui.tab==='today'&&!ui.bodyDay&&heardOn!==today()&&morningNoteOn()&&!S.mornings[today()];
 function askProgress(){ // the ATP line's figures, or the ATP chart when that is open
   if(ui.pg==='score')return askBodyWeek();
   if(!ui.pg&&hasScores()&&!unopened)try{window.fuelHealth.bodyWeek('half')}catch(e){bodyWeekArrived(JSON.stringify({ok:false,span:'half'}))}
@@ -35,7 +43,8 @@ function bodyArrived(reply){
   if(!r||!isDay(r.k))return;
   const was=bodyDays[r.k];
   if(!r.ok&&was&&was.ok&&document.hidden)return; // the phone is locked. What is here stands until mTOR is looked at again, and then it asks
-  const from=bodyKey();
+  const from=bodyKey(),asked=r.ok&&isDay(r.still)?r.still:r.k,heard=asked===today()&&(r.ok||!document.hidden);
+  if(heard)heardOn=asked; // a locked phone's failure is no answer: it is asked again on return
   if(r.ok&&isDay(r.still))goesOn={k:r.k,on:r.still};
   else if(r.ok&&r.k===today())goesOn=null;
   bodyDays[r.k]=r.ok&&Array.isArray(r.numbers)&&Array.isArray(r.workouts)&&Array.isArray(r.parts)?r:{ok:false,k:r.k};
@@ -44,7 +53,7 @@ function bodyArrived(reply){
     if(ui.card&&ui.card.id==='workout')closeWorkout();
     if(ui.tab==='today'&&!ui.span)askReading();
   }
-  if(ui.tab==='today'&&r.k===bodyKey())showAdded();
+  if(ui.tab==='today'&&(r.k===bodyKey()||ui.span&&heard))showAdded(); // a week may have waited for this
 }
 /* Tor, the ATP score, in a box of 56 as the round watch face part draws it (`tor` in docs/tor-everywhere/source/gen.py).
    n: the number inside, '' for none, null for no score. fill: the band's colour. The line round it is 2 px at any size.
@@ -507,9 +516,10 @@ function editNumbers(){ // chosen rows first, in their order, then the rest
 const NOTE_HOURS=4;
 const NOTE_QS=[['rested','How rested do you feel?'],['drinks','Drinks last night?'],['ill','Ill today?']];
 const noteDraft=(k,inSheet)=>ui.note&&ui.note.k===k&&!!ui.note.sheet===!!inSheet?ui.note.a:null;
+// not so with no night yet, or with the scores of a day before
+const nightIn=(k,b)=>!!b&&b.ok&&(b.of||k)===k&&b.asleep!=null&&isNum(b.wake);
 function noteDue(k,b){
-  if(!morningNoteOn()||!healthOn()||k!==bodyToday()||S.mornings[k])return false;
-  if(!b||!b.ok||(b.of||k)!==k||b.asleep==null||!isNum(b.wake))return false; // no night yet, or the scores of a day before
+  if(!morningNoteOn()||!healthOn()||k!==bodyToday()||S.mornings[k]||!nightIn(k,b))return false;
   const since=Date.now()-b.wake;
   return since>=0&&(since<NOTE_HOURS*36e5||!!noteDraft(k)); // one he is answering stays until he is done
 }
@@ -711,6 +721,7 @@ function bodyWeekArrived(reply){
   let r=null;try{r=JSON.parse(reply)}catch(e){}
   if(!r||!Object.hasOwn(SPANS,r.span))return;
   bodyWeeks[r.span]=r.ok&&Array.isArray(r.marks)&&r.marks.length&&r.habits?r:{ok:false,span:r.span};
+  if(weekWaits()&&ui.span===r.span)return; // drawn when the day's answer is in. Until then the page stays as it is
   if((ui.tab==='today'||ui.pg==='score')&&ui.span===r.span||ui.tab==='progress'&&!ui.pg&&r.span==='half')showAdded();
 }
 const dates=(a,b)=>parseD(a).getMonth()===parseD(b).getMonth()&&!oldDay(a)?shortDate(a)+' to '+parseD(b).getDate():shortDate(a)+' to '+shortDate(b);
@@ -772,7 +783,7 @@ function habitCards(h){
   return card('What helps',h.helps.map(row).join('')||none('Nothing stands out yet.'))+card('What hurts',h.hurts.map(row).join('')||none('Nothing stands out yet.'),note);
 }
 function vBodyWeek(){
-  const span=ui.span,r=bodyWeeks[span],back={week:6,month:29,half:181}[span],t=bodyToday();
+  const span=ui.span,r=weekWaits()?undefined:bodyWeeks[span],back={week:6,month:29,half:181}[span],t=bodyToday();
   charts={};chartW=chartWidth()-4; // this card has 16 of padding, not 14
   const from=r&&r.ok?r.marks[0].k:addDays(t,-back),to=r&&r.ok?r.marks.at(-1).to||r.marks.at(-1).k:t;
   const home=ui.tab==='progress'?['pgBack','Progress']:['bodyWeekClose',ui.ready?SCORE:'Today'];
