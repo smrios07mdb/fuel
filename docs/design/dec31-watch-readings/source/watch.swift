@@ -181,7 +181,8 @@ let lbPerKg = 2.204_622_621_8
 
     static func scored(_ page: Data, _ body: PackBody?) -> Data {
         var pack = try! JSONDecoder().decode(Pack.self, from: page)
-        pack.body = body
+        // These drawings are from before the list was built: with none sent the page has the two tiles they start from.
+        (pack.body, pack.chosen) = (body, nil)
         return try! JSONEncoder().encode(pack)
     }
 

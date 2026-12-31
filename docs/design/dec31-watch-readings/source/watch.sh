@@ -14,7 +14,7 @@ swiftc -swift-version 6 -parse-as-library -emit-library -static -emit-module -en
   -package-name fuel -o "$work/libFuelCore.a" -emit-module-path "$work/FuelCore.swiftmodule" \
   $(find apple/FuelCore/Sources/FuelCore -name '*.swift') "$work/Module.swift"
 mkdir "$work/views"
-for file in apple/Watch/SettingsScreen.swift apple/Watch/Body/{BodyPage,AppleScreen}.swift apple/Watch/Food/*.swift \
+for file in apple/Watch/SettingsScreen.swift apple/Watch/Body/{BodyPage,ReadingRows,AppleScreen}.swift apple/Watch/Food/*.swift \
   apple/Watch/Look/*.swift apple/Watch/Training/*.swift apple/Watch/Workout/{FinishScreen,HeartChip,RestScreen}.swift \
   apple/Widget/{TorPart,CellParts}.swift; do
   sed -e '/^import WatchKit$/d' -e 's/Capsule()\.strokeBorder/RoundedRectangle(cornerRadius: 21.9, style: .circular).strokeBorder/' \
