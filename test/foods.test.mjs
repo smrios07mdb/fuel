@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { openApp, fromPlus, logByPaste, text, openMealOf, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fill, setClock, phoneInbox, watchApp, arrive, meal, tapTime, eatDays, moveTo, entryOf } from './helpers.mjs';
+import { flush, openApp, fromPlus, logByPaste, text, openMealOf, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fill, setClock, phoneInbox, watchApp, arrive, meal, tapTime, eatDays, moveTo, entryOf } from './helpers.mjs';
 
 test('pasted food is logged with the right totals and is still there after a reload', async () => {
   const app = openApp();
@@ -1180,4 +1180,17 @@ test('the paste sheet ends with its button, under its two helpers and its note, 
   assert.match(text(app, '#plout'), /Chicken rice bbq/);
   assert.doesNotMatch(text(app, '#plout'), /data-a="plOk"/);
   assert.match(text(app, '#plfoot'), /^<button class="btn pri full" data-a="plOk" >Add 2 items · 690 kcal<\/button>$/);
+});
+
+test('a USDA search waits in a row, fails in the notice with Try again, and no results is neither', async () => {
+  let answer = async () => ({ ok: false, status: 500 });
+  const app = usdaPhone(() => answer());
+  const search = app.search('rice');
+  assert.ok(app.list().includes('<p class="wait">Searching…</p>'));
+  await search;
+  assert.ok(app.list().includes('<span class="ft">USDA search failed (500). Try again in a minute.</span><button class="btn sm" data-a="usdaGo">Try again</button>'));
+  answer = async () => usdaAnswer([]);
+  await app.tap('usdaGo');
+  await flush();
+  assert.equal(app.list(), '<div class="empty">No results. Try a shorter name.</div>');
 });

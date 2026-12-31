@@ -399,7 +399,9 @@ function cellCard(b,k,workout){ // {html, starts}: starts says the button opens 
       esc(workout.started?`Continue ${workout.name}, ${workout.did} of ${plural(workout.sets,'set')}`:`Start ${workout.name}`)}</button>`
     :m.button==='foods'?'<button class="btn pri full" data-a="tab" data-t="foods">Open Foods</button>'
     :m.button==='health'?'<button class="btn pri full" data-a="bodyHealth">Connect Apple Health</button>'
-    :m.button==='retry'?'<button class="btn pri full" data-a="bodyAsk">Try again</button>':'';
+    :'';
+  // a day that could not be worked out: the notice over the cell, and nothing under its drawings
+  if(m.button==='retry')return {html:`<div class="tsay">${failBox(`${m.line} ${m.sub}`,tryAgain('bodyAsk'))}</div><div class="cell" ${cardAttr()}>${cellDials(b)}</div>`,starts:false};
   const under=(m.line&&`<h2 class="msg">${esc(m.line)}</h2>`)+(m.sub&&`<p class="csub">${esc(m.sub)}</p>`)+button;
   return {html:`<div class="cell" ${cardAttr()}>${cellDials(b)}${under&&`<div class="cright">${under}</div>`}</div>`,starts:m.button==='workout'};
 }
@@ -544,15 +546,16 @@ function vToday(){
   // the large title has no room for a year beside the gear, so the line under it says it
   const line=now?niceDate(k)+(k===today()?'':', until you sleep'):dayDiff(k,bodyToday())===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})+(oldDay(k)?', '+k.slice(0,4):'');
   const head=`<div class="top foodtop"><div><h1>${now?'Today':monthDay(k)}</h1>${dayRow('bodyStep',line,!now)}</div><div class="datenav">${gearBtn()}</div></div>${recoverNote()}${now?goalNotice():''}`;
-  const workout=todayWorkout(k),say=(text,more='')=>`<div class="card tsay"><p class="ans">${text}</p>${more}</div>`;
-  const wait=(b,more='')=>say(rereadLine(b),more+(b.waits==='failed'?`<div class="btns" style="margin:12px 0 8px">${btn(['Try again','data-a="bodyReread"'])}</div>`:''));
+  const workout=todayWorkout(k),say=text=>`<div class="card tsay"><p class="ans">${text}</p></div>`;
+  const above=h=>`<div class="tsay">${h}</div>`; // the place over the cell, for what is waited for
+  const wait=(b,more='')=>above(readState(b,'')+more);
   const rest=myDay(k,b&&b.ok?b:null,workout)+todayLinks();
   let h;
   // My day stays, and what the night gave is held back until the note is answered or skipped
   if(due)return head+`<div class="reads tgrid broad">${noteCard(k)+myDay(k,b,workout)}</div>`;
   const empty=()=>({numbers:bodyRows().map(id=>({id}))}); // every row with two dashes
   if(!healthOn())h=cellCard({state:'unlinked'},k,workout).html+myDay(k,null,workout);
-  else if(!b)h=say(rereadLine(bodyRead())||'Reading this day…')+rest;
+  else if(!b)h=above(readState(bodyRead(),'Reading this day…'))+rest;
   else if(!b.ok)h=cellCard({state:'failed'},k,workout).html+myDay(k,null,workout)+healthRows(empty(),now)+todayLinks();
   else if(b.updating&&!b.readings)h=wait(b)+rest;
   else if(b.updating&&now){
@@ -560,7 +563,7 @@ function vToday(){
     h=wait(b,any&&isNum(b.at)?`<p class="note">These are your last scores, from ${atWhen(b.at)}.</p>`:'')
       +last.html+(fresh?warningsHTML(b,now,true):'')+myDay(k,fresh?b:null,workout,last.starts)+healthRows(b,fresh)+todayLinks();
   }
-  else if(!b.readings&&!now)h=say(stillReading(k)?'No readings for this day yet. mTOR is still reading Apple Health.':'No readings for this day. Apple Health has nothing from the watch for it.')+rest;
+  else if(!b.readings&&!now)h=(stillReading(k)?above(waitRow('No readings for this day yet. mTOR is still reading Apple Health.')):say('No readings for this day. Apple Health has nothing from the watch for it.'))+rest;
   else{
     const card=cellCard(b,k,workout);
     h=card.html+(b.readings?warningsHTML(b,now,true):'')+myDay(k,b,workout,card.starts)+healthRows(b,now)+todayLinks();
@@ -775,10 +778,8 @@ function vBodyWeek(){
   const home=ui.tab==='progress'?['pgBack','Progress']:['bodyWeekClose',ui.ready?SCORE:'Today'];
   const head=`<div class="readytop"><button class="btn round" data-a="${home[0]}"${ui.tab==='today'?' data-back':''} aria-label="Back to ${home[1]}">${chevron(-1)}</button><div><div class="micro">${dates(from,to)}</div><h1>${SPANS[span][1]}</h1></div></div>
   <div class="seg views" role="group" aria-label="How far back">${Object.entries(SPANS).map(([k,[l]])=>`<button data-a="bodySpan" data-s="${k}" class="${span===k?'on':''}" aria-pressed="${span===k}">${l}</button>`).join('')}</div>`;
-  const say=(text,more='')=>`<div class="card bcard ahead"><p class="ans">${text}</p>${more}</div>`;
-  if(!r)return head+say('Working out these days…');
-  const again=r.ok?'':rereadLine(bodyRead());if(again)return head+say(again);
-  if(!r.ok)return head+say('These days could not be worked out. Unlock the phone, then tap Try again.','<button class="btn full" style="margin-top:12px" data-a="bodyWeekAsk">Try again</button>');
+  if(!r)return head+waitRow('Working out these days…');
+  if(!r.ok)return head+(rereadLine(bodyRead())?readState(bodyRead(),'','bodyWeekAsk'):failBox('These days could not be worked out. Unlock the phone, then tap Try again.',tryAgain('bodyWeekAsk')));
   const key=(cls,t)=>`<span><i class="${cls}"></i>${t}</span>`;
   const any=r.marks.some(m=>m.ready!=null||m.load!=null),lift=span==='month'&&r.marks.some(m=>m.lift);
   return head+`<div class="card bcard">${fig(4)}<div class="micro">Load and ${SCORE}</div><h2>${esc(r.title)}</h2>${any?weekChart(r)
@@ -799,7 +800,7 @@ Object.assign(A,{
   bodyWeekOpen(){if(ui.ready){ui.spanAt=window.scrollY||0;window.scrollTo(0,0)}else leaveToday();ui.span='week';render();askBodyWeek()},
   bodyWeekClose(){ui.span=null;if(ui.ready){render();window.scrollTo(0,ui.spanAt||0)}else backToToday();askBody()},
   bodySpan(d){if(!Object.hasOwn(SPANS,d.s))return;ui.span=d.s;render();askBodyWeek()},
-  bodyWeekAsk(){delete bodyWeeks[ui.span];render();askBodyWeek()},
+  bodyWeekAsk(){const got=bodyRead();if(got.nothing||got.waits==='failed')askHealth(true);delete bodyWeeks[ui.span];render();askBodyWeek()},
   // the morning note. On Today the day is the one it shows; in the sheet, the one it was opened for
   noteSet(d){
     const inSheet=!!(ui.note&&ui.note.sheet&&sheetOpen()),k=inSheet?ui.note.k:bodyKey(),v=d.q==='rested'?+d.v:d.v==='1';

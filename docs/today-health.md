@@ -251,10 +251,10 @@ Use the first row that fits.
 | State | Message | Line under it | Button | Circles and readings |
 | --- | --- | --- | --- | --- |
 | Apple Health is not connected | "Connect Apple Health." | "Today reads your sleep and heart readings from it." | Connect Apple Health | two empty circles and the dashed Tor, no health rows. A planned workout still opens from My day |
-| The day could not be worked out | "Today could not be worked out." | "Unlock the phone, then try again." | Try again | all empty |
+| The day could not be worked out | above the cell, in the coral notice: "Today could not be worked out. Unlock the phone, then try again." | none | Try again, in the notice | all empty |
 | The readings are read again after an update of the app | above the cell: "Updating your readings after the update. Keep mTOR open." The cell shows the last scores | above the cell: "These are your last scores, from today at 7:10 AM." | none for the update | the last scores. With none to show there is only the first line. With no ATP among them the message is "No ATP yet." |
 | Last night is not in yet, and Apple Health is being read | above the cell: "Reading Apple Health…" The cell shows the last scores | above the cell: "These are your last scores, from yesterday at 10:10 PM." | none for the read | the last scores. With none to show there is only the first line |
-| The same, and that read failed | above the cell: "Apple Health could not be read. Try again." | the same | Try again, above the cell | the last scores |
+| The same, and that read failed | above the cell, in the coral notice: "Apple Health could not be read. Try again." | the same, under the notice | Try again, in the notice | the last scores |
 | Today has no readings, and the app has not read it from Apple Health yet | "Still reading Apple Health." | "It is quicker while mTOR is open." | The workout, if one is planned | all empty |
 | After midnight, until the night is in, after a day with an ATP (`docs/body.md`, "Past midnight") | as that day had it | as that day had it. Under the title: "Tue, Jan 15, until you sleep" | The workout, if it is not done, also with no set ticked yet. One done after midnight shows as done | those of that day |
 | The same, after a day with no ATP | "No ATP yet." | "It comes once your night's sleep is in." | The workout, if one is planned | ATP is empty, and Sleep too. The rest show what was read |
@@ -263,7 +263,7 @@ Use the first row that fits.
 | Fewer than 7 nights of readings | "Learning your usual." | "ATP needs 7 nights. 3 are in." | The workout, if one is planned | ATP is empty. The rest show what was read |
 | Last night is missing, or cannot give a ATP | "No ATP today." | why: no sleep recorded, or too few heart rate variability readings, or none | The workout, if one is planned | ATP is empty, and Sleep too with no sleep recorded. The rest show what was read |
 
-Tor is the dashed one in all of them. The last three keep their words all day, also once the workout is done, when the button can be Open Foods. A past day with no score says "No ATP that day." and why. A past day with no readings that the app has not read yet says "No readings for this day yet. mTOR is still reading Apple Health."
+What is being read above the cell is a dashed wait row (`docs/look.md`, "Waiting and failure"), and so is a past day that is still being read. Tor is the dashed one in all of them. The last three keep their words all day, also once the workout is done, when the button can be Open Foods. A past day with no score says "No ATP that day." and why. A past day with no readings that the app has not read yet says "No readings for this day yet. mTOR is still reading Apple Health."
 
 ### The readings
 

@@ -441,7 +441,7 @@ const byName=(a,b)=>a.name.localeCompare(b.name);
 function pickerList(){
   const p=ctx.pick,log=p.mode==='log',self=f=>p.mode==='meal'&&ctx.meal&&ctx.meal.id===f.id; // a recipe cannot contain itself
   if(p.tab==='usda'){
-    if(p.msg)return `<div class="empty">${esc(p.msg)}</div>`;
+    if(p.msg)return p.state?`<div class="pstate">${p.state==='wait'?waitRow(esc(p.msg)):failBox(esc(p.msg),tryAgain('usdaGo'))}</div>`:`<div class="empty">${esc(p.msg)}</div>`;
     return p.usda.length?p.usda.map((f,i)=>`<button class="row" data-a="pickUsda" data-i="${i}">${molecule(f)}<span class="nm">${esc(f.name)}<small>per 100 g · ${pcf1(f)}</small></span><span class="k">${fmt(f.kcal)}<small>kcal</small></span></button>`).join(''):'<div class="empty">Type a food and tap Search.</div>';
   }
   const hit=x=>match(x.name,p.q),none=text=>`<div class="empty">${log&&p.q.trim()?'Nothing matches. Clear the search to see what fits.':text}</div>`;
@@ -492,21 +492,21 @@ function openDays(){
 async function usdaSearch(){
   const p=ctx.pick,q=p.q.trim();if(!q)return;
   const n=p.search=(p.search||0)+1; // only the newest search is shown, however late an older one answers
-  p.msg='Searching…';p.usda=[];$('#plist').innerHTML=pickerList();
+  p.msg='Searching…';p.state='wait';p.usda=[];$('#plist').innerHTML=pickerList();
   const types=['Foundation','SR Legacy'].concat(S.settings.branded?['Branded']:[]);
   const url='https://api.nal.usda.gov/fdc/v1/foods/search?api_key='+encodeURIComponent(S.settings.usdaKey.trim()||'DEMO_KEY')+'&pageSize=30&query='+encodeURIComponent(q)+'&dataType='+encodeURIComponent(types.join(','));
   const stop=new AbortController(),limit=setTimeout(()=>stop.abort(),15000);
-  let found=[],msg='Could not reach USDA. Check your connection.'; // whatever each browser calls a failed connection
+  let found=[],none=false,msg='Could not reach USDA. Check your connection.'; // whatever each browser calls a failed connection
   try{
     const r=await fetch(url,{signal:stop.signal});
     if(r.status===429)msg='Rate limit reached. Add your own key in Settings.';
     else if(r.status===403)msg='USDA rejected the API key. Check it in Settings.';
     else if(!r.ok)msg='USDA search failed ('+r.status+'). Try again in a minute.';
-    else{const j=await r.json();found=(j.foods||[]).map(parseUsda).filter(f=>f&&(f.kcal>0||f.p+f.c+f.f>0));msg=found.length?'':'No results. Try a shorter name.'}
+    else{const j=await r.json();found=(j.foods||[]).map(parseUsda).filter(f=>f&&(f.kcal>0||f.p+f.c+f.f>0));none=!found.length;msg=none?'No results. Try a shorter name.':''}
   }catch(e){}
   clearTimeout(limit);
   if(p.search!==n)return;
-  p.usda=found;p.msg=msg;
+  p.usda=found;p.msg=msg;p.state=msg&&!none?'fail':''; // no results is no failure
   if(ctx.pick===p&&$('#plist'))$('#plist').innerHTML=pickerList();
 }
 function parseUsda(f){ // null: a food whose calories cannot be worked out

@@ -152,7 +152,7 @@ test('data from a newer mTOR leaves the phone’s file and the previous one byte
 
   // taps around: the title, the message, the hidden tabs, and what the app calls on its own
   await page.getByRole('heading', { level: 1 }).click();
-  await page.locator('#app p').click();
+  await page.locator('#app .fail').click();
   await page.evaluate(() => {
     document.querySelectorAll('nav button[data-t]').forEach(b => b.click());
     window.fuelArrived();

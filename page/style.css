@@ -118,6 +118,19 @@ h1{font-size:var(--f-big);line-height:1.05;margin:0}
 .meter i.past{background:var(--coral);border-left:var(--dash)} /* the part over target, after the dashed target line */
 .meter.ahead{border:var(--dash)}
 
+/* one look for waiting and one for what failed (docs/look.md): a dashed row, and a coral box with its button */
+.wait{display:block;margin:0;padding:11px 16px;border:var(--dash);border-radius:var(--r-field);background:var(--locked);color:var(--ink);font-size:var(--f-text);font-weight:500;line-height:1.35}
+.fail{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 14px;border:var(--line);border-radius:var(--r-field);background:var(--coral-tint);color:var(--ink);font-size:var(--f-text);font-weight:500;line-height:1.35}
+.fail .ft{flex:1 1 170px;min-width:0;overflow-wrap:anywhere}
+.fail .btn{margin-left:auto}
+.lead .wait,.lead .fail{margin:0 0 12px;font-size:var(--f-text);font-weight:500;line-height:1.35}
+.pcols .wait,.pcols .fail{margin-bottom:16px}
+/* in a card's place the row spans the page, as the card did. As a line of the page it is as wide as its words */
+.tsay>.wait,.pcols .wait,.views~.wait{width:auto}
+.tsay>.note{margin-top:10px}
+.pstate{padding:14px}
+.row .nm small.wait{margin-top:4px;color:var(--ink)}
+
 /* notices */
 .status{display:flex;flex-direction:column;gap:16px;margin-bottom:16px}
 .alert{display:flex;align-items:center;gap:10px;border:var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card)}

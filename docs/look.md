@@ -263,6 +263,15 @@ The bar that says a change was not saved, or saved data could not be read. It si
 
 A passing message ("Backup saved") is an ink pill with white text above the tabs, its Undo underlined.
 
+### Waiting and failure
+
+One look each, on every screen (`waitRow` and `failBox` in `page/app.js`).
+
+- **Waiting**, wherever mTOR is still reading or working something out: a row with a dashed ink line, corners 14, on locked, its words in ink 16. No shadow, and nothing to tap. In the place of a card it spans the page. As the first line of a screen, or a line under a heading, it is as wide as its words.
+- **Failed**, wherever something did not work: a plain coral tint box with an ink line all round, corners 14, no shadow and no bar at any edge. It says what failed, with one button for the next step, "Try again", in card colour. The button reads again. Only "This data is from a newer mTOR" has none, as trying again cannot help.
+
+The save bar and the sheet that replaces data keep their own shapes. An empty state ("No readings for this day.") is neither, and stays a card.
+
 ### Tabs
 
 A card-colour bar at the bottom with an ink border on top. Each tab is an icon (2px ink stroke) over its name in DM Sans 12, ink: a cell for Today, a flask for Foods, two atoms on a bond for Train, a slim DNA twist for Progress. The current tab's icon sits in an ink pill and turns white; its name turns to weight 700. In the middle, a round 56 lime button with a plus, ink border and button shadow, and a dotted ink ring inside it. The website has no Today tab.

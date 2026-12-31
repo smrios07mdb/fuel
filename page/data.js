@@ -815,9 +815,16 @@ function healthLine(){ // on Settings, Apple Health, once connected
   if(S.healthRead&&S.healthRead.none&&!got.at)return NO_HEALTH;
   return at?`Last read ${atWhen(at)}. mTOR reads by itself every day.`:'Apple Health is connected, and not read yet.';
 }
+/* how that line is shown: the notice, the wait row or plain words */
+const healthState=line=>line===NO_HEALTH||line===HEALTH_FAILED?'fail':line===READING||line===UPDATING||line.startsWith('mTOR is still reading')?'wait':'';
+let healthSaid=''; // the line as drawn
 function healthTick(){ // the line follows a read that goes on while the page is open
   if(document.hidden||!inApp()||!onHealthPage()||!healthOn())return;
-  const p=$('#leadp'),line=healthLine();if(p&&p.textContent!==line)p.textContent=line;
+  const p=$('#leadp'),line=healthLine();if(!p||line===healthSaid)return;
+  // the notice has its own button and fewer under it, and each look is another part: then the page is drawn again
+  const state=healthState(line);
+  if(state==='fail'||state!==healthState(healthSaid))return showAdded();
+  p.textContent=healthSaid=line;
 }
 /* the Paste from Health button, which in the app reads Health itself */
 const healthBtn=(web='Paste from Health',short)=>inApp()?['Read Apple Health','data-a="healthRead"']:[web,'data-a="paste"',short];
@@ -846,7 +853,7 @@ function appleHTML(){
   if(!window.fuelHealth.apple)return '';
   let a=null;try{a=window.fuelHealth.apple()}catch(e){}
   const box=x=>`<div style="margin-top:24px" id="apple">${sech('Apple’s score','from your watch')}<div class="stack">${x}</div></div>`;
-  if(!a)return box('<p class="note">Your saved scores could not be read. Close mTOR and open it again.</p>');
+  if(!a)return box(failBox('Your saved scores could not be read.',tryAgain('appleAsk')));
   if(!a.count)return box('<p class="note">None saved yet. On your watch, open Body and tap “What does Apple say?” at the foot.</p>');
   const days=a.first===a.last?`on ${shortDate(a.first)}`:`from ${shortDate(a.first)} to ${shortDate(a.last)}`;
   const reached=a.days<a.goal?`${a.days} of ${a.goal}`:`${a.days}, goal of ${a.goal} reached`;
@@ -865,9 +872,8 @@ function appleShared(reply){ // the share sheet is open, or the file could not b
 const SCORE_ROWS=10;
 function scoresHTML(){
   const head=sech(`Sleep, ${SCORE} and Load`,'last 30 days'),box=x=>`<div style="margin-top:24px" id="scores">${head}<div class="stack">${x}</div></div>`;
-  if(!scores)return box('<p class="note">Working out the scores…</p>');
-  const again=scores.ok?'':rereadLine(bodyRead());if(again)return box(`<p class="note">${again}</p>`);
-  if(!scores.ok)return box('<p class="note">The scores could not be worked out. Unlock the phone, then tap Try again.</p><button class="btn full" data-a="scoresAsk">Try again</button>');
+  if(!scores)return box(waitRow('Working out the scores…'));
+  if(!scores.ok)return box(rereadLine(bodyRead())?readState(bodyRead(),'','scoresAsk'):failBox('The scores could not be worked out. Unlock the phone, then tap Try again.',tryAgain('scoresAsk')));
   const has=d=>d.sleep!=null||d.ready!=null||d.load!=null||d.learning||d.hrv!=null||d.resting!=null;
   if(!scores.days.some(has))return box('<p class="note">No sleep or heart readings yet. The first read can take a few minutes.</p>');
   const n1=x=>(+x).toFixed(1),pct=x=>x==null?'—':r0(x)+'%',load=x=>x==null?'—':n1(x);
@@ -965,9 +971,12 @@ function goneSince(since,records,from){ // the ids sent before for these days th
   const all=new Set(healthRecords(from).map(r=>r.id));
   return left.filter(id=>!all.has(id));
 }
+let writeTried=false; // Try again on the notice below is owed an answer
 function healthWritten(reply){
   let r=null;try{r=JSON.parse(reply)}catch(e){}
   if(!r||!Array.isArray(r.refused))return;
+  if(writeTried&&r.refused.length)toast('mTOR still cannot write. Turn it on in Settings, Health, Data Access.');
+  writeTried=false;
   if(!r.ok){wrote='';writeAll=true} // which part failed is not known, so the next one holds everything
   const next=r.refused.filter(isStr);
   if(next.join()===refused.join())return;
@@ -976,7 +985,7 @@ function healthWritten(reply){
 }
 function writeHTML(){ // on Settings, Apple Health, once connected
   const w=writeSet();if(!w)return '';
-  return (!w.off&&refused.length?notice(`mTOR cannot write ${esc(andList(refused))}. Turn ${refused.length===1?'it':'them'} on in Settings, Health, Data Access.`,''):'')
+  return (!w.off&&refused.length?failBox(`mTOR cannot write ${esc(andList(refused))}. Turn ${refused.length===1?'it':'them'} on in Settings, Health, Data Access.`,tryAgain('healthRewrite')):'')
     +`<button class="switch" data-a="healthWrite" role="switch" aria-checked="${!w.off}"><span>Write to Apple Health</span><i aria-hidden="true"></i></button>`;
 }
 
