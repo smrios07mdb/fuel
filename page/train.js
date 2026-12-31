@@ -769,14 +769,14 @@ function trPause(b,q){const own=b.rest[q.id]||q.ex.rest;return own?restText(own)
 function vFocus(){
   const v=ui.tr,b=blocks()[v.b],list=trSlots(b,v.c,v.d);
   const at=Math.max(0,list.findIndex(x=>x.s===ui.focus.s)),q=list[at];ui.focus.s=q.s;
-  const todo=list.filter(x=>!x.skip),over=todo.length>0&&!trNextUp(b,v.c,v.d,list),sets=trTicked(list),t=b.times[trKey(v.c,v.d)];
+  const todo=list.filter(x=>!x.skip),over=todo.length>0&&!trNextUp(b,v.c,v.d,list);
   const through=q.skip||trRow(q)===undefined; // no set left to do here, so Next is the next step
   const step=(n,label,pri,can)=>`<button class="btn${pri?' pri':''}" data-a="focusStep" data-n="${n}"${can?'':' disabled'}>${label}</button>`;
   return `<div class="focus"><div class="fhead"><div class="micro">${esc(trDay(b,v.c,v.d).name)} · ${at+1} of ${list.length}</div><button class="btn sm${over?' pri':''}" data-a="focusOff">Close</button></div>`
     // a finished workout has its fibres across the top, every one striped, where the dots for the exercises were
-    +(over?`<p class="fsets">${fibres(list).filter(Boolean).length} of ${fibres(list).length} sets done.</p>${fibHTML(fibres(list))}<div class="fdone" role="status"><div><div><h2>Workout done</h2><p class="ans">${plural(sets,'set')}${t?' · '+plural(Math.round((t.end-t.start)/6e4),'minute'):''}</p></div><span class="bigtick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div></div>`
+    +(over?`<p class="fsets">${fibres(list).filter(Boolean).length} of ${fibres(list).length} sets done.</p>${fibHTML(fibres(list))}${trDoneCell(b,v,list,' role="status"')}`
       :`<div class="fdots" aria-hidden="true">${list.map(x=>`<i class="${x.s===q.s?'on':x.skip||trRow(x)===undefined?'done':''}"></i>`).join('')}</div>`)
-    // under Workout done, today only. With sets left there is only the next set to do
+    // under the done cell, today only. With sets left there is only the next set to do
     +`<div class="trn">${over&&feltKind(b,v.c,v.d,list)==='ask'?feltCardHTML(v):''}${trCard(b,list,q)}</div>`
     +`<div class="fnav"><div>${step(-1,'Previous',false,at>0)}${step(1,'Next',!over&&through,at<list.length-1)}</div></div></div>`;
 }
@@ -933,12 +933,16 @@ const trListHTML=(title,rows)=>rows.length?`<div><h2>${title}</h2><div class="ca
 /* filled where the screen has no other filled button */
 const trStartHTML=(id,filled)=>`<button class="btn${filled?' pri':''} full" data-a="trStartBlock" data-id="${esc(id)}">Start ${esc(blocks()[id].program.name)}</button>`;
 const trDaySays=(b,x,c)=>`Day ${x.d+1}, ${esc(trDay(b,x.c,x.d).name)}${x.c===c?'':', in cycle '+(x.c+1)}`; // c: the cycle that needs no saying
+/* a finished workout, on Train and in focus mode (docs/look.md, "Workout done"): the day, what was done, and the drawing
+   of a workout done in mTOR (workoutIcon), as the watch's Done page has it */
+function trDoneCell(b,v,list,attrs=''){
+  const t=b.times[trKey(v.c,v.d)],min=t?Math.round((t.end-t.start)/6e4):0;
+  return `<div class="fdone"${attrs}><div><div><h2>${esc(trDay(b,v.c,v.d).name)} done</h2><p class="ans">${plural(trTicked(list),'set')}${min?' · '+plural(min,'minute'):''}</p></div>${workoutBadge('weights')}</div></div>`;
+}
 /* every set of a finished day is in: what was done, and the way to the next day or block */
 function trDoneCard(b,v,list){
-  const day=trDay(b,v.c,v.d),t=b.times[trKey(v.c,v.d)],min=t?Math.round((t.end-t.start)/6e4):0,after=trAfter(b,v);
-  const id=trNextBlock(b,v),to=id&&blocks()[id];
-  const first=list.flatMap(q=>q.logs.filter(x=>x&&x.done&&x.date).map(x=>x.date)).sort()[0];
-  return `<div class="card trx trdone" role="status"><div class="trdhead"><div><h2>${esc(day.name)} is done.</h2><p class="mu">${plural(trTicked(list),'set')} logged${min?` in ${min} min`:''}.${first?' Started '+niceDate(first)+'.':''}</p></div>${tor('proud')}</div>`
+  const after=trAfter(b,v),id=trNextBlock(b,v),to=id&&blocks()[id];
+  return `<div class="card trx trdone" role="status">${trDoneCell(b,v,list)}`
     +(to?trStartHTML(id,true)+`<p class="mu mid">It starts with ${trDaySays(to,trStart(to),0)}.</p>`:'')
     +(after?`<button class="btn${to?'':' pri'} full" data-a="trNext">Open the next day</button><p class="mu mid">Next is ${trDaySays(b,after,v.c)}.</p>`:'')+'</div>';
 }

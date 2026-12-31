@@ -338,17 +338,15 @@ function cellDials(b){
     ${open?`<button class="ccol" data-a="readyOpen" aria-label="${label}. Open ${SCORE}">${ready}</button>`:`<div class="ccol">${ready}</div>`}
     ${door('load','Load',bit('load',loadShapes(load,aim),loadSaid),loadBar(b),[loadSaid,'Load',aimSaid(b)])}</div>`;
 }
-/* Tor on a screen with no score: proud on Day done, asleep on an empty one, hurt on the page that did not open */
+/* Tor on a screen with no score: asleep on an empty one, hurt on the page that did not open */
 function tor(mood){
   const st='style="stroke:var(--ink)" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"';
   const solid=fill=>`style="fill:var(--${fill});stroke:var(--ink)" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"`;
-  const arms=mood==='proud'?`<path d="M11 36c-7 1-9-6-5-11M53 36c7 1 9-6 5-11" fill="none" ${st}/><circle cx="6" cy="23" r="3.500" ${solid('lime')}/><circle cx="58" cy="23" r="3.500" ${solid('lime')}/>`:'';
-  const body=`<path d="M32 9c12 0 21 8 22 20s-6 24-21 24S10 45 10 31 20 9 32 9z" ${solid(mood==='asleep'?'violet-tint':mood==='hurt'?'coral-tint':'lime')}/>`;
+  const body=`<path d="M32 9c12 0 21 8 22 20s-6 24-21 24S10 45 10 31 20 9 32 9z" ${solid(mood==='hurt'?'coral-tint':'violet-tint')}/>`;
   // hurt is not a mood: crossed eyes and a plaster say something is wrong
   const face=mood==='hurt'?`<path d="M20 27l6 5M26 27l-6 5M38 27l6 5M44 27l-6 5M26 44c3-3 9-3 12 0" fill="none" ${st}/><rect x="40" y="9" width="16" height="8" rx="3" transform="rotate(28 48 13)" ${solid('white')}/>`
-    :mood==='asleep'?`<path d="M21 31q3 3 6 0M35 31q3 3 6 0M29 39q2 1.500 4 0" fill="none" ${st}/><path d="M47 4h7l-7 7h7" fill="none" ${st}/>`
-    :`<path d="M21 31q3-4 6 0M35 31q3-4 6 0" fill="none" ${st}/><path d="M25 38q6 7 12 0z" ${solid('ink')}/><circle cx="42" cy="21" r="3" ${solid('white')}/>`;
-  return `<svg class="tor" data-mood="${mood}" aria-hidden="true" viewBox="0 0 64 60">${arms}${body}${face}</svg>`;
+    :`<path d="M21 31q3 3 6 0M35 31q3 3 6 0M29 39q2 1.500 4 0" fill="none" ${st}/><path d="M47 4h7l-7 7h7" fill="none" ${st}/>`;
+  return `<svg class="tor" data-mood="${mood}" aria-hidden="true" viewBox="0 0 64 60">${body}${face}</svg>`;
 }
 /* true while a day with no readings may only be one the app has not read yet: until a read has got to today, and for a day
    older than an unfinished read has gone back to. fuelHealth.last (bodyRead, page/data.js) is null until the app's read
@@ -401,7 +399,9 @@ function cellCard(b,k,workout){ // {html, starts}: starts says the button opens 
       esc(workout.started?`Continue ${workout.name}, ${workout.did} of ${plural(workout.sets,'set')}`:`Start ${workout.name}`)}</button>`
     :m.button==='foods'?'<button class="btn pri full" data-a="tab" data-t="foods">Open Foods</button>'
     :m.button==='health'?'<button class="btn pri full" data-a="bodyHealth">Connect Apple Health</button>'
-    :m.button==='retry'?'<button class="btn pri full" data-a="bodyAsk">Try again</button>':'';
+    :'';
+  // a day that could not be worked out: the notice over the cell, and nothing under its drawings
+  if(m.button==='retry')return {html:`<div class="tsay">${failBox(`${m.line} ${m.sub}`,tryAgain('bodyAsk'))}</div><div class="cell" ${cardAttr()}>${cellDials(b)}</div>`,starts:false};
   const under=(m.line&&`<h2 class="msg">${esc(m.line)}</h2>`)+(m.sub&&`<p class="csub">${esc(m.sub)}</p>`)+button;
   return {html:`<div class="cell" ${cardAttr()}>${cellDials(b)}${under&&`<div class="cright">${under}</div>`}</div>`,starts:m.button==='workout'};
 }
@@ -543,18 +543,19 @@ function vToday(){
   const from=b&&b.of||k,fresh=now&&from===k,any=b&&(b.ready!=null||b.sleep!=null||b.load!=null);
   if(ui.ready&&b&&b.ok&&b.readings&&!due)return vReady(from,b,fresh); // also from a reading's page, which it goes back to
   if(ui.card&&healthOn()&&page)return vCard(k,from,b&&b.ok?b:null,fresh);
-  const nav=(n,label,sign)=>`<button class="btn round" data-a="bodyStep" data-n="${n}" aria-label="${label}">${sign}</button>`;
-  // the large title has no room for a year beside the buttons, so the line under it says it
-  const head=`<div class="top foodtop"><div><h1>${now?'Today':monthDay(k)}</h1><p>${now?niceDate(k)+(k===today()?'':', until you sleep'):dayDiff(k,bodyToday())===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})+(oldDay(k)?', '+k.slice(0,4):'')}</p></div><div class="datenav">${nav(-1,'Previous day',BACK)}${now?'':nav(1,'Next day',NEXT)}${gearBtn()}</div></div>${recoverNote()}${now?goalNotice():''}`;
-  const workout=todayWorkout(k),say=(text,more='')=>`<div class="card tsay"><p class="ans">${text}</p>${more}</div>`;
-  const wait=(b,more='')=>say(rereadLine(b),more+(b.waits==='failed'?`<div class="btns" style="margin:12px 0 8px">${btn(['Try again','data-a="bodyReread"'])}</div>`:''));
+  // the large title has no room for a year beside the gear, so the line under it says it
+  const line=now?niceDate(k)+(k===today()?'':', until you sleep'):dayDiff(k,bodyToday())===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})+(oldDay(k)?', '+k.slice(0,4):'');
+  const head=`<div class="top foodtop"><div><h1>${now?'Today':monthDay(k)}</h1>${dayRow('bodyStep',line,!now)}</div><div class="datenav">${gearBtn()}</div></div>${recoverNote()}${now?goalNotice():''}`;
+  const workout=todayWorkout(k),say=text=>`<div class="card tsay"><p class="ans">${text}</p></div>`;
+  const above=h=>`<div class="tsay">${h}</div>`; // the place over the cell, for what is waited for
+  const wait=(b,more='')=>above(readState(b,'')+more);
   const rest=myDay(k,b&&b.ok?b:null,workout)+todayLinks();
   let h;
   // My day stays, and what the night gave is held back until the note is answered or skipped
   if(due)return head+`<div class="reads tgrid broad">${noteCard(k)+myDay(k,b,workout)}</div>`;
   const empty=()=>({numbers:bodyRows().map(id=>({id}))}); // every row with two dashes
   if(!healthOn())h=cellCard({state:'unlinked'},k,workout).html+myDay(k,null,workout);
-  else if(!b)h=say(rereadLine(bodyRead())||'Reading this day…')+rest;
+  else if(!b)h=above(readState(bodyRead(),'Reading this day…'))+rest;
   else if(!b.ok)h=cellCard({state:'failed'},k,workout).html+myDay(k,null,workout)+healthRows(empty(),now)+todayLinks();
   else if(b.updating&&!b.readings)h=wait(b)+rest;
   else if(b.updating&&now){
@@ -562,7 +563,7 @@ function vToday(){
     h=wait(b,any&&isNum(b.at)?`<p class="note">These are your last scores, from ${atWhen(b.at)}.</p>`:'')
       +last.html+(fresh?warningsHTML(b,now,true):'')+myDay(k,fresh?b:null,workout,last.starts)+healthRows(b,fresh)+todayLinks();
   }
-  else if(!b.readings&&!now)h=say(stillReading(k)?'No readings for this day yet. mTOR is still reading Apple Health.':'No readings for this day. Apple Health has nothing from the watch for it.')+rest;
+  else if(!b.readings&&!now)h=(stillReading(k)?above(waitRow('No readings for this day yet. mTOR is still reading Apple Health.')):say('No readings for this day. Apple Health has nothing from the watch for it.'))+rest;
   else{
     const card=cellCard(b,k,workout);
     h=card.html+(b.readings?warningsHTML(b,now,true):'')+myDay(k,b,workout,card.starts)+healthRows(b,now)+todayLinks();
@@ -777,10 +778,8 @@ function vBodyWeek(){
   const home=ui.tab==='progress'?['pgBack','Progress']:['bodyWeekClose',ui.ready?SCORE:'Today'];
   const head=`<div class="readytop"><button class="btn round" data-a="${home[0]}"${ui.tab==='today'?' data-back':''} aria-label="Back to ${home[1]}">${chevron(-1)}</button><div><div class="micro">${dates(from,to)}</div><h1>${SPANS[span][1]}</h1></div></div>
   <div class="seg views" role="group" aria-label="How far back">${Object.entries(SPANS).map(([k,[l]])=>`<button data-a="bodySpan" data-s="${k}" class="${span===k?'on':''}" aria-pressed="${span===k}">${l}</button>`).join('')}</div>`;
-  const say=(text,more='')=>`<div class="card bcard ahead"><p class="ans">${text}</p>${more}</div>`;
-  if(!r)return head+say('Working out these days…');
-  const again=r.ok?'':rereadLine(bodyRead());if(again)return head+say(again);
-  if(!r.ok)return head+say('These days could not be worked out. Unlock the phone, then tap Try again.','<button class="btn full" style="margin-top:12px" data-a="bodyWeekAsk">Try again</button>');
+  if(!r)return head+waitRow('Working out these days…');
+  if(!r.ok)return head+(rereadLine(bodyRead())?readState(bodyRead(),'','bodyWeekAsk'):failBox('These days could not be worked out. Unlock the phone, then tap Try again.',tryAgain('bodyWeekAsk')));
   const key=(cls,t)=>`<span><i class="${cls}"></i>${t}</span>`;
   const any=r.marks.some(m=>m.ready!=null||m.load!=null),lift=span==='month'&&r.marks.some(m=>m.lift);
   return head+`<div class="card bcard">${fig(4)}<div class="micro">Load and ${SCORE}</div><h2>${esc(r.title)}</h2>${any?weekChart(r)
@@ -801,7 +800,7 @@ Object.assign(A,{
   bodyWeekOpen(){if(ui.ready){ui.spanAt=window.scrollY||0;window.scrollTo(0,0)}else leaveToday();ui.span='week';render();askBodyWeek()},
   bodyWeekClose(){ui.span=null;if(ui.ready){render();window.scrollTo(0,ui.spanAt||0)}else backToToday();askBody()},
   bodySpan(d){if(!Object.hasOwn(SPANS,d.s))return;ui.span=d.s;render();askBodyWeek()},
-  bodyWeekAsk(){delete bodyWeeks[ui.span];render();askBodyWeek()},
+  bodyWeekAsk(){const got=bodyRead();if(got.nothing||got.waits==='failed')askHealth(true);delete bodyWeeks[ui.span];render();askBodyWeek()},
   // the morning note. On Today the day is the one it shows; in the sheet, the one it was opened for
   noteSet(d){
     const inSheet=!!(ui.note&&ui.note.sheet&&sheetOpen()),k=inSheet?ui.note.k:bodyKey(),v=d.q==='rested'?+d.v:d.v==='1';

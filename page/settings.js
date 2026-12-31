@@ -338,8 +338,11 @@ const canReplace=r=>r.copy==='saved'||r.copy==='none'||(r.copy==='failed'&&r.bac
 function drawReplace(){
   const r=rep,el=$('#repfoot');if(!r||!el)return;
   const off=!canReplace(r),fill=off&&r.copy==='failed'?'':r.erase?' sun':' pri'; // one next step: Back up now until it has worked
-  el.innerHTML=(r.copy==='saved'?'<p class="ans" role="status">Safety copy saved.</p>':r.copy==='failed'?'<p class="note bad" role="status">No safety copy could be made. Back up first.</p><button class="btn'+(r.backed?'':' pri')+' full" data-a="export">Back up now</button>':'')
-    +`<button class="btn${fill} full" data-a="repOk"${off?' disabled':''}>${r.erase?'Erase all data':r.ok||'Replace my data'}</button><button class="btn full" data-a="close">Cancel</button>`;
+  const back=r.copy==='failed'?'<button class="btn'+(r.backed?'':' pri')+' full" data-a="export">Back up now</button>':'';
+  const ok=`<button class="btn${fill} full" data-a="repOk"${off?' disabled':''}>${r.erase?'Erase all data':r.ok||'Replace my data'}</button>`,cancel='<button class="btn full" data-a="close">Cancel</button>';
+  // the lime button is last (docs/look.md): Back up now until it has worked, then the replace. An erase ends with Cancel
+  const buttons=r.erase?[back,ok,cancel]:back&&!r.backed?[ok,cancel,back]:[back,cancel,ok];
+  el.innerHTML=(r.copy==='saved'?'<p class="ans" role="status">Safety copy saved.</p>':back?'<p class="note bad" role="status">No safety copy could be made. Back up first.</p>':'')+buttons.join('');
 }
 function dropReplace(){ // the sheet is closing or changing: nothing is replaced, and its safety copy goes
   const r=rep;rep=null;if(r&&r.rec&&!r.busy)dropCopy(r.rec);
@@ -506,6 +509,12 @@ function cloudSays(){
   if(cloud.uploaded)return 'Newest copy in iCloud Drive: '+dayAgo(cloud.uploaded)+'.';
   return 'No copy in iCloud Drive yet. mTOR makes one at your first save of the day.';
 }
+function cloudState(){ // how those words are shown: the notice, the wait row or plain
+  if(!cloud)return '';
+  if(cloudBad===today())return 'fail';
+  if(!cloud.checked)return 'wait';
+  return cloud.problem?'fail':cloud.waiting?'wait':'';
+}
 /* under the first line of Backup: the copy that did upload when the newest has not, and the file from Back up now */
 function cloudSec(){
   const not=cloud.checked&&(cloudBad===today()||cloud.problem||cloud.waiting);
@@ -514,10 +523,10 @@ function cloudSec(){
     +(cloud.kept?'<p class="note" role="status">'+KEPT+'</p>':'')
     +'<p class="note">'+(backupAge()===null?'Back up now has not been used yet.':fileText())+'</p>';
 }
-function paintCloud(){ // only these two lines: a redraw could lose a file being chosen
-  if(ui.tab!=='settings'||ui.sp!=='backup'||!cloud)return;
-  const p=$('#leadp'),el=$('#cloudsec');
-  if(p)p.textContent=backupText();
+function paintCloud(){ // only these two parts: a redraw could lose a file being chosen
+  if(ui.tab!=='settings'||ui.sp&&ui.sp!=='backup'||!cloud)return;
+  const line=$('#backline'),el=$('#cloudsec');
+  if(line)line.innerHTML=backupLine();
   if(el)el.innerHTML=cloudSec();
 }
 
@@ -1076,7 +1085,7 @@ const SP={
     <label class="field"><span class="micro">Results</span><select data-set="settings.branded" data-bool="1"><option value="0" ${!st.branded?'selected':''}>Generic foods only</option><option value="1" ${st.branded?'selected':''}>Include branded products</option></select></label>
     <p class="note">Get a free key at api.data.gov/signup. It stays on this phone.</p>
     </div>`}],
-  backup:['Backup',()=>lead(backupText(),['Back up now','data-a="export"'],['Import backup','data-a="import"'])+`<div class="stack">
+  backup:['Backup',()=>backupLead(['Back up now','data-a="export"'],['Import backup','data-a="import"'])+`<div class="stack">
     ${cloud?'<div id="cloudsec">'+cloudSec()+'</div>':''}
     <p class="note">Keep this file private.</p>
     <div class="card stack"><div class="micro">Snapshots</div><div id="snapinfo">${snapKv()}</div><button class="btn full" data-a="snaps">Restore a snapshot</button></div>
@@ -1096,8 +1105,10 @@ function healthPage(){
   const on=healthOn(),last=S.healthRead,when=last?snapWhen({t:last.at}):'',none=!!(last&&last.none);
   const say=on?healthLine():healthBusy?READING:'mTOR can read your weight, burn and workouts from Apple Health, and write what you log.';
   const read=[on?'Read Apple Health':'Connect Apple Health','data-a="healthRead"'+(healthBusy?' disabled':'')],enter=['Enter burn','data-a="healthManual"'];
-  const write=on?writeHTML():'',from=write&&writeSet().from;
-  return (on?lead(say,null,read,enter):lead(say,read,enter))
+  const write=on?writeHTML():'',from=write&&writeSet().from,state=healthState(say);
+  healthSaid=say;
+  // the notice's Try again reads, so the button that reads leaves
+  return leadOf(leadLine(say,state,tryAgain('healthRead')),...(state==='fail'?[null,enter]:on?[null,read,enter]:[read,enter]))
     +`<div class="stack">${on?healthNow():''}${write?`<div class="card stack">${write}</div>`:''}${none&&say===NO_HEALTH?`<p class="note">Last read ${when}.</p>`:''}${on?'':'<p class="note">If iOS asks how far back to share, choose all. Older days need it.</p>'}
     ${last&&last.first?`<details><summary>Before and after the first read</summary>${firstTable(last.first)}</details>`:''}</div>${on?appleHTML():''}${on&&window.fuelHealth.scores?scoresHTML():''}
     <div class="stack" style="margin-top:16px">${foldRow('reads','What mTOR reads and writes',`<p>mTOR reads weight, body fat, lean mass, burn and workouts. ${on?'They come in each time you open the app. Sleep, heart and step readings also come in while it is closed, when iOS allows it.':'It reads each time you open the app.'} A day’s burn comes in after the day ends.</p>${from?`<p>mTOR writes food, weights you type and workouts you finish here. It starts with ${shortDate(from)}.</p>`:''}
@@ -1118,6 +1129,9 @@ function keptSec(){
   return `<div>${sech('Unreadable data')}<div class="stack"><p class="note">mTOR kept saved data that it could not read. Erase all data does not delete it.</p>${ks.map((k,i)=>`<button class="btn full" data-a="saveBad" data-k="${k}">Save the unreadable file${ks.length>1?' '+(i+1):''}</button>`).join('')}<button class="btn full" data-a="delBad">Delete the unreadable data</button></div></div>`;
 }
 const backupText=()=>cloud?cloudSays():fileText();
+/* that as the first line of a screen. paintCloud draws it again inside #backline, as iCloud answers */
+const backupLine=()=>leadLine(backupText(),cloudState(),tryAgain('cloudAgain'));
+const backupLead=(...btns)=>leadOf(`<div id="backline">${backupLine()}</div>`,...btns);
 function fileText(){
   const ba=backupAge();if(ba===null)return 'No backup file yet.';
   return 'Your last backup was '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+(ba?plural(ba,'day')+' ago.':'today.');
@@ -1167,7 +1181,7 @@ function vSettings(){
   const things=thingsToCheck(); // the gear's count, as a list
   const saidAbove=things.length?backupDue():due; // the top of the page has the backup's line
   const top=things.length?`<div class="sec">${sech('Things to check')}<div class="status">${things.map((t,i)=>notice(t.text,t.btns.map((b,j)=>btn(b,!i&&!j,1)).join(''))).join('')}</div></div>`
-    :due?lead(backupText(),['Back up now','data-a="export"'])
+    :due?backupLead(['Back up now','data-a="export"'])
     :!set?lead(app?'Apple Health is not connected yet.':'Apple Health is not set up yet.',['Set up Health','data-a="sp" data-p="health"'])
     :lead(targetLine(),['Edit targets','data-a="sp" data-p="targets"']);
   const row=(id,sub,bad)=>`<button class="row" data-a="sp" data-p="${id}"><span class="ricon${id==='health'?' pink':''}" aria-hidden="true"><svg viewBox="0 0 24 24">${SP_ICONS[id]}</svg></span><span class="nm">${SP[id][0]}${sub?`<small>${bad?`<span class="chip sun">${sub}</span>`:sub}</small>`:''}</span>${CHEV}</button>`;
@@ -1286,7 +1300,8 @@ Object.assign(A,{
     if(text===null){S.meta.lastBackup=prev;return toast(NOT_MADE)}
     if(!await shareFile('mtor-backup-'+today()+'.json',text,'application/json')){S.meta.lastBackup=prev;return}
     save();render();toast('Backup saved'); // about the file, so it shows even if this save fails
-    if(rep){rep.backed=true;drawReplace()}
+    // the replace button takes Back up now's place: a second tap of a double tap must not press it
+    if(rep){rep.backed=true;drawReplace();if(!rep.erase)coverTaps()}
   },
   reopen(){
     load();if(unopened)return toast('Still could not be opened.');
@@ -1324,7 +1339,18 @@ Object.assign(A,{
   loadProgram(){$('#progfile').click()},
   useBlock(d){if(hasKey(blocks(),d.id))undoable('Current block: '+blocks()[d.id].program.name,()=>S.training.current=d.id)},
   sp(d){folds.clear();ui.sp=d.p||null;ui.lost=null;if(!ui.sp)ui.date=today(); /* Things to check acts on today */window.scrollTo(0,0);render();if(ui.sp==='bring')keptInfo();if(ui.sp==='health')askScores();if(ui.sp==='backup')checkCloud()},
-  scoresAsk(){scores=null;render();askScores()},
+  scoresAsk(){const got=bodyRead();if(got.nothing||got.waits==='failed')askHealth(true);scores=null;render();askScores()},
+  appleAsk(){ // Apple's scores are read as the page is drawn
+    render();
+    try{if(window.fuelHealth.apple())return}catch(e){}
+    toast('Your saved scores still could not be read.');
+  },
+  healthRewrite(){writeTried=true;writeHealth(true)},
+  cloudAgain(){
+    cloudBad='';cloudStale=cloudWanted=true;
+    cloud={...cloud,checked:false};render(); // checking, until the app answers
+    checkCloud();dailyCopy(true); // the look in the folder, then the copy again
+  },
   shareApple(){sharing=true;render();try{window.fuelHealth.shareApple()}catch(e){appleShared('false')}},
   bringPick(){$('#oldfiles').click()},
   async saveOld(d){const f=(ui.kept||[]).find(x=>x.k===d.k);if(f&&await shareFile(f.name,f.bytes,'application/json'))toast('File saved')},

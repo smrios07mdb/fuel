@@ -50,13 +50,24 @@ function drawAround(field,html){
 
 /* ---------- views ---------- */
 const vUnopened=()=>`<div class="unopen">${MARK}${tor('hurt')}<div class="top"><h1>mTOR did not open</h1></div>`+(newer // trying again cannot help newer data
-  ?'<div class="lead"><p>This data is from a newer mTOR. Update the app, then open it again.</p></div>'
-  :lead('Your saved data could not be opened. It is kept, and nothing was changed.',['Try again','data-a="reopen"'])
+  ?failBox('This data is from a newer mTOR. Update the app, then open it again.')
+  :failBox('Your saved data could not be opened. It is kept, and nothing was changed.',tryAgain('reopen'))
     +'<p class="note">If it still does not open, close mTOR and open it again.</p>')+'</div>';
 const btn=(b,pri,sm)=>`<button class="btn${pri?' pri':''}${sm?' sm':''}" ${b[1]}>${b[0]}</button>`;
 /* every screen opens with one answer and one filled button for the next step. No main: nothing needs doing */
 const leadBtns=(main,...alts)=>(main?btn(main,1):'')+alts.filter(Boolean).map(b=>btn(b)).join('');
-const lead=(text,main,...alts)=>`<div class="lead">${text?`<p id="leadp">${text}</p>`:''}<div class="btns" id="leadb">${leadBtns(main,...alts)}</div></div>`;
+const leadOf=(first,main,...alts)=>`<div class="lead">${first}<div class="btns" id="leadb">${leadBtns(main,...alts)}</div></div>`;
+const lead=(text,main,...alts)=>leadOf(leadLine(text),main,...alts);
+/* one look for waiting and one for what failed (docs/look.md). A wait row says what mTOR is doing. The notice says what
+   did not work, with one button for the next step. again: that button, as `btn` takes it. No again: nothing to tap */
+const waitRow=(text,id='')=>`<p class="wait"${id}>${text}</p>`;
+const failBox=(text,again,id='')=>`<div class="fail"><span class="ft"${id}>${text}</span>${again?btn(again,0,1):''}</div>`;
+const tryAgain=act=>['Try again',`data-a="${act}"`];
+/* the row or the notice for where the reading of Apple Health stands (rereadLine in page/data.js). first: the words
+   when that says none. act: what Try again does */
+const readState=(got,first,act='bodyReread')=>{const line=rereadLine(got)||first;return got.nothing||got.waits==='failed'?failBox(line,tryAgain(act)):waitRow(line)};
+/* the first line of a screen. state: 'wait', 'fail' or '' for plain words. Each holds the words in #leadp */
+const leadLine=(text,state,again)=>!text?'':state==='wait'?waitRow(text,' id="leadp"'):state==='fail'?failBox(text,again,' id="leadp"'):`<p id="leadp">${text}</p>`;
 const sech=(t,r)=>`<div class="sech"><h2 class="t">${t}</h2>${r?`<span class="r">${r}</span>`:''}</div>`;
 const notice=(text,btns)=>`<div class="alert"><span class="at">${text}</span>${btns}</div>`;
 /* what a day should have: Health paste (burn, weight, body fat) and the three meals */
@@ -116,6 +127,12 @@ const BACK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"
 const GO='<svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'; // the small one, beside a name on the card
 const opensWords=(page,stop='.')=>`<i class="sr">${stop} Open ${esc(page)}</i>`; // VoiceOver says what was there before, then this. stop: '' after a sentence
 const NEXT=CHEV.replace(' class="chev"','');
+/* the line under the title of Today and Foods, held between the arrows to the day before and, when there is one, the day
+   after (docs/look.md). Back is the only arrow at the top of a screen */
+function dayRow(act,line,after){
+  const arrow=(n,label,sign)=>`<button class="dayarrow" data-a="${act}" data-n="${n}" aria-label="${label}">${sign}</button>`;
+  return `<div class="dayrow">${arrow(-1,'Previous day',BACK)}<p>${line}</p>${after?arrow(1,'Next day',NEXT):''}</div>`;
+}
 /* The pieces of the biology look (docs/look.md). The wordmark: its O is the app icon's cell */
 const MARK='<span class="mark" role="img" aria-label="mTOR"><span aria-hidden="true">mT</span><svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" style="fill:var(--lime);stroke:var(--ink)" stroke-width="3.500"/><circle cx="16" cy="16" r="13" fill="none" style="stroke:var(--page)" stroke-width="1.800" stroke-linecap="round" stroke-dasharray="0.1 5.800"/><circle cx="18.500" cy="14.500" r="5" style="fill:var(--violet);stroke:var(--ink)" stroke-width="2.500"/></svg><span aria-hidden="true">R</span></span>';
 /* the lab sticker that names a chart card */
@@ -288,7 +305,7 @@ document.addEventListener('input',ev=>{
   else if(t.id==='fq'){ui.q=t.value;$('#flist').innerHTML=foodsList()}
   else if(t.id==='aq')addSearch(t.value);
   else if(t.id==='pq'){ctx.pick.q=t.value;if(ctx.pick.tab!=='usda'){const l=pickerList();$('#plist').innerHTML=l;$('#pfoot').innerHTML=pickerFoot(l)}}
-  else if(t.id==='pl'){textDay(ctx.paste,t.value,ev);$('#plout').innerHTML=pasteOut()}
+  else if(t.id==='pl'){textDay(ctx.paste,t.value,ev);drawPaste()}
   else if(t.id==='hp')textDay(ctx.burn,t.value,ev);
   else if(t.dataset.tw){ // a load or a rep count: kept as typed, without redrawing the field
     const x=trSet(+t.dataset.s,+t.dataset.i),n=/\d/.test(t.value)?num(t.value):null;

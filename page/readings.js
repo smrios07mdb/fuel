@@ -100,7 +100,7 @@ const folds=new Set();
 const foldRow=(id,label,body)=>`<details class="card bcard openrow" data-fold="${id}"${folds.has(id)?' open':''}><summary>${label}${CHEV}</summary>${body}</details>`;
 document.addEventListener('toggle',e=>{const f=e.target;if(f.dataset&&f.dataset.fold)folds[f.open?'add':'delete'](f.dataset.fold)},true);
 const howRow=(name,...lines)=>foldRow('how',`How ${name} is worked out`,lines.filter(Boolean).map(t=>`<p>${t}</p>`).join(''));
-const newsLine=(text,act)=>`<div class="card bcard"><p class="ans">${text}</p>${act?`<button class="btn full" style="margin-top:12px" data-a="${act}">Try again</button>`:''}</div>`;
+const newsLine=text=>`<div class="card bcard"><p class="ans">${text}</p></div>`;
 /* steps and burn through the day against a usual day, by the clock. A line runs from 6 AM, or from midnight while the
    day is younger than 7 AM. clock: the running total up to the last read, and a usual day to midnight */
 function dayChart(id,clock,full,now){
@@ -264,7 +264,7 @@ const movedChip=(tone,text,up)=>`<span class="chip${tone==='good'?' lime':tone==
 function causeCard(id,k,b){
   const r=bodyMoves[readingKey(id,k)];
   if(!r||r.updating)return '';
-  if(!r.ok)return newsLine('What moved it could not be worked out. Unlock the phone, then tap Try again.','readingAsk');
+  if(!r.ok)return failBox('What moved it could not be worked out. Unlock the phone, then tap Try again.',tryAgain('readingAsk'));
   if(!r.title)return '';
   const rows=r.rows.map(x=>id==='steps'||id==='burn'?hoursRow(id,k,b,x):patternRow(id,k,x)).join('')+(id==='burn'?workoutBurn(k,b,r.rows):'');
   return rcard('What moved it',esc(r.title),rows+rnote(r.note&&esc(r.note)));
@@ -352,8 +352,8 @@ function vReading(k,from,fresh){
   const {id}=ui.card,b=bodyDays[k],data=bodyReadings[readingKey(id,k)],[name,icon]=NUMS[id];
   const head=pageTop(name,from,'cardClose',backName());
   charts={};chartW=pageChartWidth();
-  if(!b)return head+pageCols(newsLine(rereadLine(bodyRead())||'Reading this day…'));
-  if(!b.ok)return head+pageCols(newsLine('This day could not be worked out. Unlock the phone, then tap Try again.','bodyAsk'));
+  if(!b)return head+pageCols(readState(bodyRead(),'Reading this day…'));
+  if(!b.ok)return head+pageCols(failBox('This day could not be worked out. Unlock the phone, then tap Try again.',tryAgain('bodyAsk')));
   const n=b.numbers.find(x=>x.id===id)||{id},r=reading(n,fresh),has=data&&data.ok,{value}=r;
   // nothing on any day: the page is its first card
   const none=value==null&&r.usual==null&&(id==='weight'?!Object.keys(S.weights).length:has&&!data.week&&!data.month&&!data.half);
@@ -368,11 +368,11 @@ function vReading(k,from,fresh){
   const what=whatRow(id,n,has&&data,fresh);
   if(none)return head+pageCols(top,'',what);
   if(b.updating){ // the last scores: no advice from them, and a chart only when it ends in the tile's own number
-    const line=newsLine(rereadLine(b))+(b.nothing||!isNum(b.at)?'':rnote(`These are your last scores, from ${atWhen(b.at)}.`));
+    const line=readState(b,'')+(b.nothing||!isNum(b.at)?'':rnote(`These are your last scores, from ${atWhen(b.at)}.`));
     const shown=has&&(data.week||data.month);
     return head+pageCols(top+line+(shown?normalCard(id,n,r,data,fresh):''),shown?trendCard(id,n,r,data,fresh):'',what);
   }
-  if(!has)return head+pageCols(top+(data?newsLine('These days could not be worked out. Unlock the phone, then tap Try again.','readingAsk'):newsLine('Working out these days…')),'',what);
+  if(!has)return head+pageCols(top+(data?failBox('These days could not be worked out. Unlock the phone, then tap Try again.',tryAgain('readingAsk')):waitRow('Working out these days…')),'',what);
   return head+pageCols(top+normalCard(id,n,r,data,fresh),trendCard(id,n,r,data,fresh)+(r.usual==null?'':causeCard(id,k,b)),(r.usual==null&&value!=null&&!grows?'':doCard(id,r,data,b,fresh,k))+what);
 }
 /* The page behind the Load cell (docs/today-pages.md): the cell and the aim, the day's Load by the hour, what made
@@ -544,8 +544,8 @@ function vLoad(k,from,now){
   const b=bodyDays[k],data=bodyLoads[k];
   const head=pageTop('Load',from,'cardClose',ui.card.from?pageName(ui.card.from.card):'Today');
   charts={};chartW=pageChartWidth();
-  if(!b)return head+pageCols(newsLine(rereadLine(bodyRead())||'Reading this day…'));
-  if(!b.ok)return head+pageCols(newsLine('This day could not be worked out. Unlock the phone, then tap Try again.','bodyAsk'));
+  if(!b)return head+pageCols(readState(bodyRead(),'Reading this day…'));
+  if(!b.ok)return head+pageCols(failBox('This day could not be worked out. Unlock the phone, then tap Try again.',tryAgain('bodyAsk')));
   const has=data&&data.ok;
   const top=loadHero(b,has?data:null,now),drawn=has&&b.load!=null&&data.line&&data.line.length>1;
   // while tonight counts a usual Load and not today's own, the fold gives the card's minutes and not this Load's
@@ -554,10 +554,10 @@ function vLoad(k,from,now){
     drawn&&!b.updating&&data.sessions&&sharesSaid(k,data.sessions),drawn&&(usually?`Until the day ends, tonight’s sleep need counts at least a usual Load: ${plural(t.fromLoad,'minute')}.`
       :data.sleepMinutes&&`A Load of ${one(b.load)} adds ${plural(data.sleepMinutes,'minute')} to the sleep you need that night.`));
   if(b.updating){ // the last numbers: no advice from them
-    const line=newsLine(rereadLine(b))+(b.nothing||!isNum(b.at)?'':rnote(`These are your last scores, from ${atWhen(b.at)}.`));
+    const line=readState(b,'')+(b.nothing||!isNum(b.at)?'':rnote(`These are your last scores, from ${atWhen(b.at)}.`));
     return head+pageCols(top+line,has?movedCard(data,now):'',how);
   }
-  if(!has)return head+pageCols(top+(data?newsLine('These days could not be worked out. Unlock the phone, then tap Try again.','loadAsk'):newsLine('Working out these days…')),'',how);
+  if(!has)return head+pageCols(top+(data?failBox('These days could not be worked out. Unlock the phone, then tap Try again.',tryAgain('loadAsk')):waitRow('Working out these days…')),'',how);
   // drawn: with no line there are no shares either, and no "Why the aim"
   const day=drawn?rcard(now?'Today so far':'That day',dayTitle(k,b,data,now),loadDayChart(b,data,now))+madeCard(k,b,data,now):'';
   return head+pageCols(top+day,(drawn?whyAimCard(b,data,now):'')+movedCard(data,now),(now?loadDoCard(b,data):'')+how);
@@ -701,8 +701,8 @@ function vWorkout(k){
   const {w,name}=ui.card,b=bodyDays[k],back=ui.card.from?pageName(ui.card.from.card):'Today';
   const head=title=>pageTop(title,k,'cardClose',back);
   charts={};chartW=pageChartWidth();
-  if(!b)return head(name)+pageCols(newsLine(rereadLine(bodyRead())||'Reading this day…'));
-  if(!b.ok)return head(name)+pageCols(newsLine('This day could not be worked out. Unlock the phone, then tap Try again.','bodyAsk'));
+  if(!b)return head(name)+pageCols(readState(bodyRead(),'Reading this day…'));
+  if(!b.ok)return head(name)+pageCols(failBox('This day could not be worked out. Unlock the phone, then tap Try again.',tryAgain('bodyAsk')));
   const x=b.workouts.find(x=>workoutKey(b,x)===w); // none for 'done': ticked in Train and not in the readings yet
   const trainRow=(to)=>to?`data-a="openWorkout" data-b="${esc(to.b)}" data-c="${to.c}" data-d="${to.d}"`:'';
   const lifted=rows=>rcard('What you can do','See what you lifted.',rows);
@@ -714,7 +714,7 @@ function vWorkout(k){
     return head(name)+pageCols(workoutTop('weights',null,t?unread(t.ticked):['This workout has no ticked sets any more.'])+felt(t&&t.ticked?dayWorkout(k):null)
       +(t?lifted(pageRow('Open the sets in Train',t.open)):''));
   }
-  if(!x)return head(name)+pageCols(newsLine(b.updating?rereadLine(b):'This workout is no longer in Apple Health.'));
+  if(!x)return head(name)+pageCols((b.updating?readState(b,''):newsLine('This workout is no longer in Apple Health.')));
   const mine=ours(x),title=workoutName(k,x),program=mine?trainedDay(k,x):null;
   const icon=workoutIcon(x);
   const noun=/walk/i.test(x.name)?'walk':'workout',sets=trainRow(program);
@@ -732,9 +732,9 @@ function vWorkout(k){
   const when=[span(x.start,x.end,x.zone),mine&&x.sets&&plural(x.sets,'set'),plural(Math.round((x.end-x.start)/6e4),'minute'),kcal&&fmt(kcal)+' kcal'].filter(Boolean).join(', ');
   const load=x.load??null;
   const top=workoutTop(icon,load,[when,load==null?againstUsual(null,null,said,noun):whole?againstUsual(d,load,said,noun):''])+felt(program);
-  if(!d)return head(title)+pageCols(top+newsLine(rereadLine(bodyRead())||'Reading this workout…'));
-  if(d.updating)return head(title)+pageCols(top+newsLine(rereadLine(b)||'Updating your readings after the update. Keep mTOR open.'));
-  if(!d.ok)return head(title)+pageCols(top+newsLine('This workout could not be worked out. Unlock the phone, then tap Try again.','workoutAsk'));
+  if(!d)return head(title)+pageCols(top+readState(bodyRead(),'Reading this workout…'));
+  if(d.updating)return head(title)+pageCols(top+readState(b,UPDATING));
+  if(!d.ok)return head(title)+pageCols(top+failBox('This workout could not be worked out. Unlock the phone, then tap Try again.',tryAgain('workoutAsk')));
   const lifts=mine||/strength/i.test(x.name);
   return head(title)+pageCols(top+heartCard(d,x,noun,lifts),d.load==null?'':workoutMadeCard(d)+lastCard(d,said),workoutDo(k,x,d,{mine,noun,sets}));
 }
@@ -902,8 +902,8 @@ function noteSheet(){
 function vSleep(k,from,fresh){
   const b=bodyDays[k],data=bodySleeps[k],head=pageTop('Sleep',from,'cardClose',backName());
   charts={};chartW=pageChartWidth();
-  if(!b)return head+pageCols(newsLine(rereadLine(bodyRead())||'Reading this day…'));
-  if(!b.ok)return head+pageCols(newsLine('This day could not be worked out. Unlock the phone, then tap Try again.','bodyAsk'));
+  if(!b)return head+pageCols(readState(bodyRead(),'Reading this day…'));
+  if(!b.ok)return head+pageCols(failBox('This day could not be worked out. Unlock the phone, then tap Try again.',tryAgain('bodyAsk')));
   // parts that are not of the number shown would not add up to it
   const has=data&&data.ok&&(data.score??null)===(b.sleep??null),top=sleepHero(has?data:null,b,fresh);
   const how=noteRow(from,b)+howRow('Sleep',`Sleep says how well ${fresh?'last':'that'} night covered what your body needed, 0 to 100.`,
@@ -911,10 +911,10 @@ function vSleep(k,from,fresh){
     has&&data.stages&&'Stages show when your watch recorded them.');
   const night=()=>data.parts?costCard(data,fresh)+partsRow(data)+stagesCard(data,fresh):'',why=()=>(data.parts?needCard(data,fresh):'')+sleepTrend(data,fresh);
   if(b.updating){ // the last scores: no advice from them
-    const line=newsLine(rereadLine(b))+(b.nothing||!isNum(b.at)?'':rnote(`These are your last scores, from ${atWhen(b.at)}.`));
+    const line=readState(b,'')+(b.nothing||!isNum(b.at)?'':rnote(`These are your last scores, from ${atWhen(b.at)}.`));
     return head+pageCols(top+line+(has?night():''),has?why():'',how);
   }
-  if(!has)return head+pageCols(top+(data&&!data.ok?newsLine('This night could not be worked out. Unlock the phone, then tap Try again.','readingAsk'):newsLine('Working out this night…')),'',how);
+  if(!has)return head+pageCols(top+(data&&!data.ok?failBox('This night could not be worked out. Unlock the phone, then tap Try again.',tryAgain('readingAsk')):waitRow('Working out this night…')),'',how);
   // no night in 6 months: the page is its first card
   if(data.score==null&&!data.week)return head+pageCols(top,'',how);
   return head+pageCols(top+night(),why()+sleepMoved(k,data,b),sleepDo(data,b,fresh)+how);
