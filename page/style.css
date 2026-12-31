@@ -223,6 +223,7 @@ svg.chev,.foodtop .btn svg{fill:none;stroke:currentColor;stroke-width:3;stroke-l
 .grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .grid2,.grid4{align-items:end}
 .stack{display:flex;flex-direction:column;gap:16px}
+.stack>#plout:empty{display:none} /* no lines typed: no second gap */
 .inline{display:flex;gap:10px;align-items:flex-end}
 .inline .btn{min-height:var(--field)}
 .seg{display:flex;gap:2px;padding:2px;background:var(--card);border:var(--line);border-radius:var(--r-pill)}

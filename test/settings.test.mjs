@@ -330,6 +330,23 @@ test('import, restore and erase each show all seven counts before anything chang
   }
 });
 
+test('the replace sheet ends with its lime button, and Erase all data ends with Cancel', async () => {
+  const order = app => [...text(app, '#repfoot').matchAll(/<button class="btn( pri| sun)? full" data-a="(\w+)"/g)].map(m => m[2] + (m[1] || ''));
+  const app = await usedPhone(); // no IndexedDB here, so no safety copy: Back up now is the lime button until it has worked
+  await pickFile(app, JSON.stringify(openApp().json('S')));
+  assert.deepEqual(order(app), ['repOk', 'close', 'export pri']);
+  await app.tap('export');
+  assert.deepEqual(order(app), ['export', 'close', 'repOk pri']);
+  assert.ok(app.run(`document.body.classList.contains('shut')`), 'the second tap of a double tap does not reach the new button');
+
+  const fresh = openApp(); // nothing of its own: nothing to copy
+  await pickFile(fresh, JSON.stringify(openApp().json('S')));
+  assert.deepEqual(order(fresh), ['close', 'repOk pri']);
+
+  fresh.run(`askReplace({ next: seed(), why: 'before erase', erase: true, title: 'Erase all data', micro: 'Backup' })`);
+  assert.deepEqual(order(fresh), ['repOk sun', 'close']);
+});
+
 test('with no safety copy, the replace button stays off until a backup file is saved', async () => {
   const app = await usedPhone();
   await pickFile(app, JSON.stringify(openApp().json('S')));

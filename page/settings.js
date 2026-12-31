@@ -338,8 +338,11 @@ const canReplace=r=>r.copy==='saved'||r.copy==='none'||(r.copy==='failed'&&r.bac
 function drawReplace(){
   const r=rep,el=$('#repfoot');if(!r||!el)return;
   const off=!canReplace(r),fill=off&&r.copy==='failed'?'':r.erase?' sun':' pri'; // one next step: Back up now until it has worked
-  el.innerHTML=(r.copy==='saved'?'<p class="ans" role="status">Safety copy saved.</p>':r.copy==='failed'?'<p class="note bad" role="status">No safety copy could be made. Back up first.</p><button class="btn'+(r.backed?'':' pri')+' full" data-a="export">Back up now</button>':'')
-    +`<button class="btn${fill} full" data-a="repOk"${off?' disabled':''}>${r.erase?'Erase all data':r.ok||'Replace my data'}</button><button class="btn full" data-a="close">Cancel</button>`;
+  const back=r.copy==='failed'?'<button class="btn'+(r.backed?'':' pri')+' full" data-a="export">Back up now</button>':'';
+  const ok=`<button class="btn${fill} full" data-a="repOk"${off?' disabled':''}>${r.erase?'Erase all data':r.ok||'Replace my data'}</button>`,cancel='<button class="btn full" data-a="close">Cancel</button>';
+  // the lime button is last (docs/look.md): Back up now until it has worked, then the replace. An erase ends with Cancel
+  const buttons=r.erase?[back,ok,cancel]:back&&!r.backed?[ok,cancel,back]:[back,cancel,ok];
+  el.innerHTML=(r.copy==='saved'?'<p class="ans" role="status">Safety copy saved.</p>':back?'<p class="note bad" role="status">No safety copy could be made. Back up first.</p>':'')+buttons.join('');
 }
 function dropReplace(){ // the sheet is closing or changing: nothing is replaced, and its safety copy goes
   const r=rep;rep=null;if(r&&r.rec&&!r.busy)dropCopy(r.rec);
@@ -1279,7 +1282,8 @@ Object.assign(A,{
     if(text===null){S.meta.lastBackup=prev;return toast(NOT_MADE)}
     if(!await shareFile('mtor-backup-'+today()+'.json',text,'application/json')){S.meta.lastBackup=prev;return}
     save();render();toast('Backup saved'); // about the file, so it shows even if this save fails
-    if(rep){rep.backed=true;drawReplace()}
+    // the replace button takes Back up now's place: a second tap of a double tap must not press it
+    if(rep){rep.backed=true;drawReplace();if(!rep.erase)coverTaps()}
   },
   reopen(){
     load();if(unopened)return toast('Still could not be opened.');
