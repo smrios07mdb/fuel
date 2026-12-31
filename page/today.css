@@ -100,17 +100,24 @@ button.ccol:active{transform:translate(3px,3px)}
 .legend i.uline{width:18px;height:2px;border:0;background:var(--muted)}
 .legend i.band{background:var(--pink-tint)}
 .legend i.dashed{border-style:dashed}
-.legend i.steady{background:var(--pink-tint)}
-/* a workout's page: minutes by effort as one bar and its rows, and heart rate with steady and hard as bands */
-.wbar{display:flex;height:22px;margin:10px 0;border:var(--line);border-radius:var(--r-pill);background:var(--card);overflow:hidden}
-.wbar i{display:block;border-right:var(--line)}
+/* a workout's page: minutes by heart rate zone as one bar and its rows, and heart rate over the zones as bands. The
+   five tones go from nearly white to the full Load color he chose, which .zoned gets from the page */
+.zoned{--z1:color-mix(in srgb,var(--zone-pale) 35%,var(--card));--z2:var(--zone-pale);--z3:color-mix(in srgb,var(--zone) 35%,var(--zone-pale));--z4:color-mix(in srgb,var(--zone) 68%,var(--zone-pale));--z5:var(--zone)}
+.zoned .z1{--tone:var(--z1)}
+.zoned .z2{--tone:var(--z2)}
+.zoned .z3{--tone:var(--z3)}
+.zoned .z4{--tone:var(--z4)}
+.zoned .z5{--tone:var(--z5)}
+.zoned .sw,.wbar i,.legend.zkey i{background:var(--tone)}
+.hrchart rect{fill:var(--tone);stroke:none}
+.hrchart .zline{stroke:var(--ink);stroke-width:1}
+.zkey span{margin-right:4px}
+.legend.zkey{gap:6px}
+.legend.zkey i{display:grid;place-items:center;width:28px;height:24px;border-radius:4px;color:var(--ink);font-style:normal;font-weight:700}
+.wbar{display:flex;height:28px;margin:10px 0;border:var(--line);border-radius:var(--r-pill);background:var(--card);overflow:hidden}
+.wbar i{display:grid;place-items:center;min-width:4px;border-right:var(--line);font-style:normal;font-weight:700}
 .wbar i:last-child{border-right:0}
-.sw.easy,.wbar .easy{background:var(--card)}
-.sw.steady,.wbar .steady{background:var(--pink-tint)}
-.sw.hard,.wbar .hard{background:var(--pink)}
-.sw.gap,.wbar .gap{background:var(--locked);border-style:dashed}
-.hrchart rect.steady{fill:var(--pink-tint);stroke:none}
-.hrchart rect.hard{fill:var(--pink);stroke:none}
+.zoned .sw.gap,.wbar .gap{background:var(--locked);border-style:dashed}
 .hrchart circle{fill:var(--ink)}
 /* its chart: a line for a reading of a night, bars for steps and burn */
 .rchart{margin-top:12px}
