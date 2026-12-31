@@ -17,7 +17,8 @@ const bodyKey=()=>ui.bodyDay||bodyToday(); // ui.bodyDay is null on today, so th
 function askBody(){
   if(!hasToday()||!healthOn()||unopened)return;
   const k=ui.bodyDay||today(); // the date, also while the day before goes on: the answer says when that is over
-  try{window.fuelHealth.body(k)}catch(e){bodyArrived(JSON.stringify({ok:false,k}))}
+  // a week runs up to today, whichever day it was opened from, so over an earlier one today is asked too
+  for(const d of ui.span&&ui.bodyDay?[k,today()]:[k])try{window.fuelHealth.body(d)}catch(e){bodyArrived(JSON.stringify({ok:false,k:d}))}
   askReading();askWorkout(); // and what the open page draws of it
 }
 /* what is open on Today. A week is drawn from its own answer, but the day is asked with it: the morning note hangs on it */
@@ -28,7 +29,7 @@ function askBodyTab(){
 /* the app answers in any order. So a week waits for the day while the note could still be asked: its scores must not
    show first */
 let heardOn=''; // the date the last answer about today was for
-const weekWaits=()=>ui.tab==='today'&&!ui.bodyDay&&heardOn!==today()&&morningNoteOn()&&!S.mornings[today()];
+const weekWaits=()=>ui.tab==='today'&&heardOn!==today()&&morningNoteOn()&&!S.mornings[today()];
 function askProgress(){ // the ATP line's figures, or the ATP chart when that is open
   if(ui.pg==='score')return askBodyWeek();
   if(!ui.pg&&hasScores()&&!unopened)try{window.fuelHealth.bodyWeek('half')}catch(e){bodyWeekArrived(JSON.stringify({ok:false,span:'half'}))}
@@ -545,6 +546,8 @@ const chevron=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d<0?'M1
 /* the week view. ATP opened is behind Tor */
 const todayLinks=()=>window.fuelHealth.bodyWeek?`<div class="card tlinks">${linkRow(bicon('week','vtint'),'Last 7 days','data-a="bodyWeekOpen"')}</div>`:'';
 function vToday(){
+  // a week open over an earlier day shows this morning too: with today's note due it goes to today, where the note is
+  if(ui.span&&ui.bodyDay&&noteDue(bodyToday(),bodyDays[bodyToday()]))ui.bodyDay=null;
   const k=bodyKey(),now=k===bodyToday(),b=bodyDays[k];
   // the note waits: a page of scores left open the day before is held back too. A workout's page opens from My day, which stays
   const due=noteDue(k,b),page=!due||!!ui.card&&ui.card.id==='workout';
@@ -800,7 +803,7 @@ function vBodyWeek(){
 
 /* ---------- actions ---------- */
 Object.assign(A,{
-  bodyStep(d){const k=addDays(bodyKey(),+d.n);if(k>bodyToday())return;ui.bodyDay=k===bodyToday()?null:k;render();askBody()},
+  bodyStep(d){const k=addDays(bodyKey(),+d.n);if(k>bodyToday())return;ui.span=null;ui.bodyDay=k===bodyToday()?null:k;render();askBody()}, // the arrows are on a day's page, so no week stays open under it
   bodyReread(){askHealth(true);askBody()},
   bodyAsk(){delete bodyDays[bodyKey()];render();askBody()},
   bodyHealth(){folds.clear();ui.tab='settings';ui.sp='health';window.scrollTo(0,0);render();askScores()},
@@ -808,7 +811,7 @@ Object.assign(A,{
   readyClose(){ui.ready=false;if(!ui.card)return backToToday();render();window.scrollTo(0,ui.card.at||0)},
   bodyEdit(){editNumbers()},
   // the week view opens from Today and from ATP opened, and goes back to where it was opened
-  bodyWeekOpen(){if(ui.ready){ui.spanAt=window.scrollY||0;window.scrollTo(0,0)}else leaveToday();ui.span='week';render();askBodyWeek()},
+  bodyWeekOpen(){if(ui.ready){ui.spanAt=window.scrollY||0;window.scrollTo(0,0)}else leaveToday();ui.span='week';render();(ui.bodyDay?askBodyTab:askBodyWeek)()}, // over an earlier day, today may not be in
   bodyWeekClose(){ui.span=null;if(ui.ready){render();window.scrollTo(0,ui.spanAt||0)}else backToToday();askBody()},
   bodySpan(d){if(!Object.hasOwn(SPANS,d.s))return;ui.span=d.s;render();askBodyWeek()},
   bodyWeekAsk(){const got=bodyRead();if(got.nothing||got.waits==='failed')askHealth(true);delete bodyWeeks[ui.span];render();askBodyWeek()},

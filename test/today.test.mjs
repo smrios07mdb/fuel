@@ -2424,16 +2424,18 @@ test('a page of scores left open from the day before is held back while the note
   assert.ok(asks(app) && held(app), 'back on Today the note still waits');
 });
 
-// A week page left open on Today overnight. The app answers the day and the week in any order. `open`: from where
-const MON = '2030-01-14';
-const weekLeftOpen = async ({ atp = false, day = {} } = {}) => {
+// A week page left open on Today overnight. The app answers the day and the week in any order. `atp`: opened from ATP
+// opened, `back`: from the day before
+const MON = '2030-01-14', SUN = '2030-01-13';
+const weekLeftOpen = async ({ atp = false, back = false } = {}) => {
   const { app, phone } = made();
   setClock(app, MON + 'T12:00:00');
   app.run('S.settings.morningNote = true');
   await app.tap('tab', { t: 'today' });
   const answer = (k, more) => app.context.window.fuelBody(JSON.stringify(bodyDay(k, { week: atpDays(k), ...more })));
   const week = k => app.context.window.fuelBodyWeek(JSON.stringify(bodyWeek(k, { title: 'The week of ' + k })));
-  answer(MON, day);
+  answer(MON);
+  if (back) { await app.tap('bodyStep', { n: '-1' }); answer(SUN); }
   if (atp) await app.tap('readyOpen');
   await app.tap('bodyWeekOpen');
   week(MON);
@@ -2480,6 +2482,47 @@ test('a week page open as the day rolls over in front holds new readings back un
   assert.doesNotMatch(app.screen(), new RegExp('The week of ' + TUE));
   answer(TUE);
   assert.ok(asks(app) && held(app));
+});
+
+test('a week page opened from an earlier day asks for today too, and shows the note before this morning’s week', async () => {
+  for (const atp of [false, true]) {
+    const { app, phone, answer, week } = await weekLeftOpen({ atp, back: true });
+    setClock(app, TUE + 'T08:00:00');
+    app.context.document.hidden = false;
+    app.fire('visibilitychange');
+    assert.ok(phone.asked.includes(SUN) && phone.asked.includes(TUE), 'the chosen day and today');
+    week(TUE);
+    assert.ok(waitsForDay(app) && !asks(app), 'the week came first');
+    answer(SUN);
+    assert.ok(waitsForDay(app) && !asks(app), 'the earlier day decides nothing');
+    answer(TUE);
+    assert.ok(asks(app) && held(app));
+    assert.doesNotMatch(app.screen(), /wkchart|The week of/);
+    await app.tap('noteSkip');
+    assert.match(app.screen(), new RegExp('The week of ' + TUE));
+    assert.ok(stored(app, TUE) && !stored(app, SUN), 'the note is today’s');
+  }
+});
+
+test('opening a week from an earlier day asks for today first, and the arrows of the note leave that week', async () => {
+  const { app, phone, answer, week } = await weekLeftOpen();
+  await app.tap('bodyWeekClose');
+  await app.tap('bodyStep', { n: '-1' });
+  answer(SUN);
+  // midnight passes and the night ends on the earlier day's page, where only that day is asked for
+  setClock(app, TUE + 'T08:00:00');
+  app.run('rollDay()');
+  phone.asked.length = 0;
+  await app.tap('bodyWeekOpen');
+  assert.deepEqual(phone.asked, [SUN, TUE]);
+  week(TUE);
+  assert.ok(waitsForDay(app));
+  answer(TUE);
+  assert.ok(asks(app) && held(app));
+  await app.tap('bodyStep', { n: '-1' });
+  assert.ok(!asks(app), 'the day before shows its own page');
+  assert.match(words(app.screen()), /^Jan 14 Yesterday /);
+  assert.doesNotMatch(app.screen(), /wkchart|The week of/);
 });
 
 test('a week page stops waiting when the new day could not be worked out, and not while the phone is locked', async () => {
