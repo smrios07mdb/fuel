@@ -2394,3 +2394,15 @@ test('a page of scores left open from the day before is held back while the note
   await app.tap('cardClose');
   assert.ok(asks(app) && held(app), 'back on Today the note still waits');
 });
+
+test('the watch’s line has the iPhone’s word for every kind Health is read by', () => {
+  const { app } = made();
+  const reader = read('apple/Phone/Health/HealthReader.swift').split('private static func name(')[1].split('default:')[0];
+  const shared = read('apple/FuelCore/Sources/FuelCore/WorkoutKind.swift').split('let named:')[1].split('= [')[1].split(']')[0];
+  const tested = read('apple/FuelCore/Tests/FuelCoreTests/WorkoutKindTests.swift');
+  const cases = [...reader.matchAll(/case ([^:]+): "([^"]+)"/g)].flatMap(m => m[1].split(',').map(type => [type.trim(), app.run(`kindOf(${JSON.stringify({ name: m[2] })})`)]));
+  assert.ok(cases.length > 30, `${cases.length} types`);
+  // the Swift test holds each pair against Apple’s numbers
+  for (const [type, kind] of cases) assert.ok(tested.includes(`(${type}, "${kind}")`), `${type} is ${kind} on the watch too`);
+  assert.equal([...shared.matchAll(/\d+: "[^"]+"/g)].length, cases.length, 'and the watch names no other type in words of its own');
+});

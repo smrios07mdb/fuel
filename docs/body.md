@@ -250,7 +250,7 @@ Sergio said yes to this on Dec 30, 2026. The watch's Body screen has one line fo
 
 | The line | When it shows | Its points |
 | --- | --- | --- |
-| "Lifting saved. 7 spent" | A workout was saved since the last look, and the number is a point or more under what it was before the workout began | The number the watch showed at the last look before the workout began, less the number now. What the hours up and the heart rate took since that look is left out |
+| "Weights saved. 7 spent" | A workout was saved since the last look, and the number is a point or more under what it was before the workout began | The number the watch showed at the last look before the workout began, less the number now. What the hours up and the heart rate took since that look is left out |
 | "Up 1.5 hours past your usual. 6 off" | The hours up take a point or more off | What they take off now. It grows as he stays up |
 | "Nap, 1 hour. 15 back" | A nap is in, and gives a point or more back | The number now, less what it would be with no nap |
 | "Heart rate far over your usual for 2 hours" | The day's heart rate first counts as far over | None: the fall is in the number, and it holds for the day |
@@ -262,7 +262,7 @@ Sergio said yes to this on Dec 30, 2026. The watch's Body screen has one line fo
 
 - **A look** is each time the number is worked out after a read, by the watch app or by the ATP face part. The watch keeps the number of each look of the day, with what the hours up took and the day's heart rate reading. It keeps one for each look at which any of the three had changed, 300 at most. It also keeps what the last look saw: the newest saved workout, the naps, whether the heart rate was far over, and the words about the hours up.
 - **The line stays until another change has a name.** Calories burned through the day lower the number a little and have no line. So the points of a line can be less than all the number has moved.
-- **A workout** is named "Lifting" for strength training and for one done in mTOR, "Run", "Walk" (also a hike), "Ride" or "Swim" for those, and "Workout" for any other. One under way has no line until it is saved. One that takes under a point has none. Load that the iPhone adds later for the same workout changes no line.
+- **A workout** is named as on the iPhone, such as "Weights", "Run", "Bike" or "Jump rope" (`WorkoutKind.shown`). One done in mTOR is "Weights", not its program day. "Workout" is for Other and a type Apple adds later. One under way has no line until it is saved. One that takes under a point has none. Load that the iPhone adds later for the same workout changes no line.
 - **A workout's points run from before it began.** The minutes and calories of a workout in mTOR wait until it is saved. Those of a workout in another app count as they come, so the number falls at each look while it is under way. So the points are counted from the last look before the workout began, and a run that took 8 says "8 spent" also when 7 of them were gone before it was saved. With no look before it began, as on the day's first look, what it took is not known and it has no line.
 - **What has its own line is not in a workout's points.** The hours up and the heart rate can lower the number while a workout is under way. So the number now is worked out with what both were at that look before it began, and the points are the fall to that.
 - **With two changes between two looks** the line names one: the hours up before the heart rate, the heart rate before a nap, and a nap before a workout.
@@ -270,7 +270,7 @@ Sergio said yes to this on Dec 30, 2026. The watch's Body screen has one line fo
 - **The first look of a day** names the hours up, the heart rate or a nap when one of them already counts. A workout that began before it has no line, since the number before it was not seen. With no part known to lower it and no Sleep, there is no line.
 - **Hours** are said to the nearest 5 minutes under an hour ("40 min"), and after that in the half hours that are over ("1 hour", "1.5 hours"). They are all the hours up, with the free half hour: at 1 hour up, 3 points are off.
 - **The heart rate line says 2 hours** because that is the fewest full hours the rule counts (`leastHours`).
-- **VoiceOver** reads the line with the word points: "Lifting saved. 7 points spent", "Up 40 minutes past your usual. 1 point off".
+- **VoiceOver** reads the line with the word points: "Weights saved. 7 points spent", "Up 40 minutes past your usual. 1 point off".
 - **No live number, no line**: with no morning ATP today, and while the app must be updated. A line of another day never shows.
 - **Not known:** the watch cannot tell a short night from a broken one, so it says "Sleep under your usual" and not "Short night".
 
@@ -278,9 +278,9 @@ What the five made-up days below say, with the time each line first shows. The w
 
 | Day | The lines |
 | --- | --- |
-| 1. A lifting day | 6:30 AM "Sleep near your usual". 6 PM "Lifting saved. 6 spent" |
+| 1. A lifting day | 6:30 AM "Sleep near your usual". 6 PM "Weights saved. 6 spent" |
 | 2. A day off after a short night | 6 AM "Sleep under your usual. Sleep leads". 3 PM "Nap, 1 hour. 15 back" |
-| 3. Two workouts and a late night | 6 AM "Sleep over your usual". 8 AM "Run saved. 8 spent". 7 PM "Lifting saved. 9 spent". 10:30 PM "Up 1 hour past your usual. 3 off". 11 PM "Up 1.5 hours past your usual. 6 off". 11:30 PM "Up 2 hours past your usual. 9 off" |
+| 3. Two workouts and a late night | 6 AM "Sleep over your usual". 8 AM "Run saved. 8 spent". 7 PM "Weights saved. 9 spent". 10:30 PM "Up 1 hour past your usual. 3 off". 11 PM "Up 1.5 hours past your usual. 6 off". 11:30 PM "Up 2 hours past your usual. 9 off" |
 | 4. Coming down with something | 7 AM "Night readings off. Vitals lead". 2 PM "Heart rate far over your usual for 2 hours" |
 | 5. A flight | 4:30 AM "Sleep under your usual. Sleep leads". 9 PM "Up 1 hour past your usual. 3 off". 9:30 PM "Up 1.5 hours past your usual. 6 off". 10 PM "Up 2 hours past your usual. 9 off". The easy walk takes under a point and has no line |
 
@@ -770,7 +770,7 @@ One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
 - The phone works out the scores and sends them in the pack. The watch does not read Apple Health for them. The live ATP is the one exception ("ATP through the day" above): the watch works it out from its own Apple Health, because the iPhone may be away. Change `docs/watch-sync.md` first.
 - The Body screen ([picture](declutter/20-watch-body.png), "After", but with the names over the drawings): Sleep, Tor and Load in one row, each about 60 wide with its name over it. Sergio asked for the names on top and for the words to come off on Dec 26, 2026 (`docs/declutter.md`). Older watch pictures here have the names underneath and a block in the band colour. Sleep is the cell asleep and Load is the cell with the barbell (`docs/three-cells.md`, [built](three-cells/built/3-watch.png)). The three are 57 wide on the Ultra, with an ink line of 1.7 round each in Light and none in Black, and Tor has no arms. Load is the same drawing as the round face part, in the colour chosen on the iPhone. Until the iPhone sends that choice it is Grape. Under them "Aim 6 to 8", with the range in bold. The Load itself is only in the cell. With no aim the cell is lilac with no lines, and there are no aim words. Then heart rate variability and resting heart rate. No band has a block: Tor says Go, Ease off or Rest by its colour and eyes, with no word. With a live number Tor says its range the same way, and the top one has two sparks ("The four ranges of the live number" above). A plain card over the two readings only says what is missing. A day with an ATP and no range says "No Load range yet" where the aim would be. The 7 night trend is not on the watch: the phone's ATP page has it, and VoiceOver still says it with Tor.
   - **Tor shows the live ATP and its range, as on the watch face.** While there is a live number, one more line has the morning one: "This morning 72", plain under the aim. Without one, Tor shows the morning ATP and that line is not there.
-  - **Under "This morning 72" one more line says why the live number last changed**, such as "Lifting saved. 7 spent". It is plain, 16 points, and wraps to two or three lines on a small watch. "Why the live number changed" above has every line and its rule. The app's text keeps its size at every text size setting.
+  - **Under "This morning 72" one more line says why the live number last changed**, such as "Weights saved. 7 spent". It is plain, 16 points, and wraps to two or three lines on a small watch. "Why the live number changed" above has every line and its rule. The app's text keeps its size at every text size setting.
   - **On a watch narrower than the Ultra the three drawings shrink to fit the width**, to 45 wide on the 40 mm watch. At 60 the row was wider than that screen, and every line under it was cut at both sides. There "What does Apple say?" also takes two lines. The Ultra keeps 60 and one line. Still cut on the 40 mm watch: the name "Rest HR" over its reading. The other screens are laid out for the Ultra only.
   - The Load aim stays the morning's. Once Tor has another colour than the morning band had, the line says so: "Morning aim 11.5 to 14.5".
   - An old Sleep or Load is the dim body with a dim line and its number. None has two dashes and a dashed line: the dim body in Black, white with an ink line in Light ([built](three-cells/built/3-watch.png), "An old score" and "No score").
