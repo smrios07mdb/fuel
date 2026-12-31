@@ -63,6 +63,20 @@ test('a tap while he plays lets the rep end and then plays three', async ({ cont
   expect(await reps(page, start, 16000)).toBe(3);
 });
 
+// a mouse or trackpad sends the press and the release apart, with frames between them that draw him anew
+test('a click held on the drawing while he moves still adds three reps', async ({ context }) => {
+  const page = await onTrain(context), start = await art(page);
+  expect(await reps(page, start, 4000)).toBe(2); // in the second rep
+  const box = await page.locator('#torart').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  const pressed = await art(page);
+  await page.clock.runFor(500);
+  expect(await art(page)).not.toBe(pressed);
+  await page.mouse.up();
+  expect(await reps(page, start, 16000)).toBe(3);
+});
+
 test('each set ticked plays three reps again, a warm-up set too, and so does the card of the next exercise', async ({ context }) => {
   const page = await onTrain(context), start = await art(page);
   await reps(page, start, 10000);

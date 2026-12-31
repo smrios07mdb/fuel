@@ -39,6 +39,8 @@
 .tortile{display:block;flex:none;width:116px;margin:0;border:var(--line);border-radius:14px;background:var(--lilac);overflow:hidden;text-align:center;line-height:0}
 .tart{display:flex;align-items:flex-end;justify-content:center;height:102px}
 .tart>svg{display:block;flex:none}
+/* torDraw swaps the drawing on every frame: a press on it would have nothing to be released on, and no click would come */
+#torart{pointer-events:none}
 .tart.poses{align-items:center;height:auto;gap:1px;padding:8px 0 4px}
 .tcap{display:block;line-height:1;padding:0 0 7px}
 .ex .tcap .chip{white-space:nowrap} /* a muscle's name never breaks */
