@@ -88,11 +88,17 @@ function lateral(t, o, { top = 92, seated = false, banded = false, low = 9 } = {
     + arms.map(a => (banded ? '' : dbEnd(a.hand)) + a.art).join('') + (t > .5 ? sweat(50, 8) : '');
 }
 /* An incline lateral raise, from the side: he lies back on an incline bench and the arms hang straight down beside it.
-   They go out to the sides, which is toward us: the arm gets short and the dumbbell grows. */
+   They go out to the sides, which is toward us: the arm gets short and the dumbbell grows. The dumbbell swings round
+   the shoulder, clear of the pink muscle. */
+export function inclineRaise(t) {
+  const L = lie({ tilt: 50, y: 66, effort: t > .5 });
+  return { L, hand: polar(L.sh, lerp(20, 13.8, t), lerp(3, 122, t)), r: lerp(5.8, 7.4, t), muscle: { at: L.R([41, 41]), rx: 3.6, ry: 3.2, turn: 50 } };
+}
 function lateralIncline(t, o) {
-  const L = lie({ tilt: 50, y: 66, effort: t > .5 }), s = L.sh, hand = mix(add(s, [1, 20]), add(s, [5, -1]), t);
-  return shifted(L.bench + arrow(o, [10, 62], [10, 40]) + L.farLeg + L.body + patch(L.R([41, 41]), 3.6, 3.2, 50) + L.nearLeg
-    + dbEnd(hand, lerp(5.8, 8, t)) + arm(s, hand, { j: mix(s, hand, .5), r: lerp(3, 4.2, t) }) + (t > .5 ? sweat(20, 20) : ''));
+  const { L, hand, r, muscle: m } = inclineRaise(t), s = L.sh;
+  // the muscle is painted after the arm, which crosses it on the way up
+  return shifted(L.bench + arrow(o, [10, 62], [10, 40]) + L.farLeg + L.body + L.nearLeg
+    + dbEnd(hand, r) + arm(s, hand, { j: mix(s, hand, .5), r: lerp(3, 4.2, t) }) + patch(m.at, m.rx, m.ry, m.turn) + (t > .5 ? sweat(20, 20) : ''));
 }
 /* A lean-in lateral raise, from the front: one hand on a post, he leans to it and raises the other arm. */
 function lateralLean(t, o) {
