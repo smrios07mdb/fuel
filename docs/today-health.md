@@ -382,7 +382,7 @@ Light look. These go with the simpler workout flows Sergio liked on Dec 24.
 
 - The set screen shows the note under the exercise name. A tap opens it.
 - The note screen shows the whole note and "Change it on the iPhone."
-- Body shows Sleep, Tor and Load in one row ([picture](cell-looks/5-watch-and-widget.png)), and "Load 3.4. Aim 11.5 to 14.5." Since Dec 30, 2026 Sleep is the cell asleep and Load the cell with a barbell (`docs/three-cells.md`, build task 4), where that picture has the mitochondrion ([the heart it had](cell-looks/7-heart-small.png)). Tor shows the live ATP, as on the watch face (`docs/body.md`, "Watch"). This replaces the large Load circle with Sleep and ATP as text beside it.
+- Body shows Sleep, Tor and Load in one row ([picture](cell-looks/5-watch-and-widget.png)), and "Load aim 11.5 to 14.5" under them. Since Dec 30, 2026 Sleep is the cell asleep and Load the cell with a barbell (`docs/three-cells.md`, build task 4), where that picture has the mitochondrion ([the heart it had](cell-looks/7-heart-small.png)). Tor shows the live ATP, as on the watch face (`docs/body.md`, "Watch"). This replaces the large Load circle with Sleep and ATP as text beside it.
 
 Before Apple Health is connected on the iPhone, the watch gets no scores. The pack's `off` mark now means just that: Apple Health is not connected. The watch then says "No scores yet" and "Connect Apple Health on your iPhone." These replace "Scores are off" and "Turn on Show Body on your iPhone." in `BodyFace.swift`, and change when the Show Body switch goes.
 

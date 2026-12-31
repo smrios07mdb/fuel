@@ -49,7 +49,7 @@ final class WatchSteps: XCTestCase {
             let found = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", score)).firstMatch
             XCTAssertTrue(found.waitForExistence(timeout: patience), "Body does not show \(score)")
         }
-        XCTAssertTrue(holding("Aim ").waitForExistence(timeout: patience), "Body does not say the Load to aim for")
+        XCTAssertTrue(holding("Load aim ").waitForExistence(timeout: patience), "Body does not say the Load to aim for")
     }
 
     private func holding(_ words: String) -> XCUIElement {

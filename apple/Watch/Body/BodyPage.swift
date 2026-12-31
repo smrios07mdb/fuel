@@ -117,7 +117,7 @@ struct BodyPage: View {
         .accessibilityLabel(words)
     }
 
-    /// "Aim 11.5 to 14.5". The Load itself is in the cell above it.
+    /// "Load aim 11.5 to 14.5". The Load itself is in the cell above it.
     private func aimLine(_ aim: BodyFace.Aim) -> some View {
         let lead = Text(aim.lead).font(Type.sans(16))
         return line(aim.range.map { Text("\(lead) \(Text($0).font(Type.sans(16, .bold)))") } ?? lead)

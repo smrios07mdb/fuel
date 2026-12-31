@@ -125,15 +125,15 @@ private func withStore(_ pack: Pack, _ body: (WatchStore, WorkoutStore, URL) thr
 
     @Test func todaysAimIsABracketAndWords() {
         let face = face(body(from: 6, to: 8))
-        #expect(face.aim == .init("Aim", "6 to 8"))
+        #expect(face.aim == .init("Load aim", "6 to 8"))
         #expect(abs(face.loadAim!.lowerBound - 6 / 21) < 0.001 && abs(face.loadAim!.upperBound - 8 / 21) < 0.001)
-        #expect(self.face(body(from: 11.5, to: 14.5, load: 12.6)).aim == .init("Aim", "11.5 to 14.5"))
+        #expect(self.face(body(from: 11.5, to: 14.5, load: 12.6)).aim == .init("Load aim", "11.5 to 14.5"))
     }
 
     @Test func aRangeWithNoLowEndStartsAtNothing() {
         for from in [0, nil] as [Double?] {
             let face = face(body(from: from, to: 8))
-            #expect(face.aim == .init("Aim", "under 8") && face.loadAim?.lowerBound == 0)
+            #expect(face.aim == .init("Load aim", "under 8") && face.loadAim?.lowerBound == 0)
         }
     }
 
@@ -164,13 +164,13 @@ private func withStore(_ pack: Pack, _ body: (WatchStore, WorkoutStore, URL) thr
         var morning = body(from: 6, to: 8)
         morning.load = .init(day: "2029-12-31", value: 14.2)
         let face = face(morning)
-        #expect(face.load.old && face.aim == .init("Aim", "6 to 8") && face.loadAim != nil)
+        #expect(face.load.old && face.aim == .init("Load aim", "6 to 8") && face.loadAim != nil)
     }
 
     @Test func aPackFromAnOlderPhoneStillShowsItsAim() throws {
         // Before Load ran to 21 the pack named no top, and its Load and range ran to 10.
         let older = face(body(from: 6, to: 8, top: nil))
-        #expect(older.aim == .init("Aim", "6 to 8") && abs(older.loadAim!.upperBound - 0.8) < 0.001)
+        #expect(older.aim == .init("Load aim", "6 to 8") && abs(older.loadAim!.upperBound - 0.8) < 0.001)
         // And before Body, there was none at all.
         #expect(try fixture().body == nil)
         let none = face(nil)
