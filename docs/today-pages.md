@@ -264,7 +264,7 @@ Where the page differs from the pictures:
 
 ![Load in Light and Dark](today-pages/07-load.png)
 
-Opens from the Load heart. From top to bottom:
+Opens from the Load cell. From top to bottom:
 
 1. The Load cell on the chosen card (`docs/three-cells.md`, "The pages behind the cells"), whether Load is under, on or over the aim, the aim and the usual full day.
 2. **Today so far.** Load through the day as a line, with the aim as a lime band and a usual day as a thin line.

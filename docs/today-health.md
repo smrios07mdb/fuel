@@ -84,7 +84,7 @@ The gear carries a count when something needs a look (a day left open, Apple Hea
 There are no circles any more: each score is a piece of a cell, and the next three parts have their rules. Where a rule here or in another file still says "circle" for Sleep or Load, it means the drawing.
 
 - Sleep fills to its score out of 100, and Load to its score out of 21. The older pictures draw Load out of 10.
-- The aim is the "Load to aim for" range in `docs/body.md`. On Today the bar under Load marks it in Load's colour, and the words "aim 11.5–14.5" stand under that bar, with a short dash as in the widgets, because "aim 11.5 to 14.5" nearly reaches the edge of the card. An aim from nothing reads "aim 0–10.5", not "aim under 10.5". With under 7 days of Load there is no bar and no aim line. The heart, which marks the aim in lime on its wall, is drawn only on the watch and on the page that opens from Load.
+- The aim is the "Load to aim for" range in `docs/body.md`. On Today the bar under Load marks it in Load's colour, and the words "aim 11.5–14.5" stand under that bar, with a short dash as in the widgets, because "aim 11.5 to 14.5" nearly reaches the edge of the card. An aim from nothing reads "aim 0–10.5", not "aim under 10.5". With under 7 days of Load there is no bar and no aim line. Nothing draws the heart since Dec 30, 2026: the page that opens from Load draws the Load cell, as Today and the watch do.
 - All three drawings are 96 wide on Today, on one line, in a row 104 high.
 - The name stands above each drawing, with the small arrow that says it opens.
 - Under Sleep: a bar, the hours asleep against the hours needed, with "7:42 of 8:00" under it. While the app has not sent the hours needed there is no bar, only "7:42 h".
@@ -382,7 +382,7 @@ Light look. These go with the simpler workout flows Sergio liked on Dec 24.
 
 - The set screen shows the note under the exercise name. A tap opens it.
 - The note screen shows the whole note and "Change it on the iPhone."
-- Body shows Sleep, Tor and Load in one row ([picture](cell-looks/5-watch-and-widget.png)), and "Load 3.4. Aim 11.5 to 14.5." Sleep is the mitochondrion, and Load is the heart, which that picture does not show ([the heart there](cell-looks/7-heart-small.png)). Tor shows the live ATP, as on the watch face (`docs/body.md`, "Watch"). This replaces the large Load circle with Sleep and ATP as text beside it.
+- Body shows Sleep, Tor and Load in one row ([picture](cell-looks/5-watch-and-widget.png)), and "Load 3.4. Aim 11.5 to 14.5." Since Dec 30, 2026 Sleep is the cell asleep and Load the cell with a barbell (`docs/three-cells.md`, build task 4), where that picture has the mitochondrion ([the heart it had](cell-looks/7-heart-small.png)). Tor shows the live ATP, as on the watch face (`docs/body.md`, "Watch"). This replaces the large Load circle with Sleep and ATP as text beside it.
 
 Before Apple Health is connected on the iPhone, the watch gets no scores. The pack's `off` mark now means just that: Apple Health is not connected. The watch then says "No scores yet" and "Connect Apple Health on your iPhone." These replace "Scores are off" and "Turn on Show Body on your iPhone." in `BodyFace.swift`, and change when the Show Body switch goes.
 
