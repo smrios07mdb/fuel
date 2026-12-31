@@ -533,7 +533,7 @@ function noteStore(k,a={}){
 }
 const chevron=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d<0?'M15 5l-7 7 7 7':'M9 5l7 7-7 7'}"/></svg>`;
 /* the week view. ATP opened is behind Tor */
-const todayLinks=()=>window.fuelHealth.bodyWeek?`<div class="card tlinks">${linkRow(bicon('week','vtint'),'This week','data-a="bodyWeekOpen"')}</div>`:'';
+const todayLinks=()=>window.fuelHealth.bodyWeek?`<div class="card tlinks">${linkRow(bicon('week','vtint'),'Last 7 days','data-a="bodyWeekOpen"')}</div>`:'';
 function vToday(){
   const k=bodyKey(),now=k===bodyToday(),b=bodyDays[k];
   // the note waits: a page of scores left open the day before is held back too. A workout's page opens from My day, which stays
@@ -699,7 +699,7 @@ function vReady(k,b,now){
 /* ---------- the week view ---------- */
 /* The week view of Body: a week, a month or 6 months of Ready and Load, and what helps or hurts. The app works all of
    it out (BodyWeek.swift and BodyHabits.swift in apple/FuelCore) and names the habits; this page only draws it */
-const SPANS={week:['Week','This week'],month:['Month','Last 30 days'],half:['6 months','Last 6 months']};
+const SPANS={week:['Week','Last 7 days'],month:['Month','Last 30 days'],half:['6 months','Last 6 months']};
 let bodyWeeks={}; // the answers by span
 function askBodyWeek(){
   if(!hasToday()||!healthOn()||unopened||!ui.span)return;
