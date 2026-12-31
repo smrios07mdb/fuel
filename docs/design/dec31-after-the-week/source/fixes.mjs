@@ -1,4 +1,4 @@
-// The five fixes of docs/design/dec31-after-the-week/README.md, each beside today's screen. Made-up numbers only.
+// The six fixes of docs/design/dec31-after-the-week/README.md, each beside today's screen. Made-up numbers only.
 //
 //   node docs/design/dec31-after-the-week/source/fixes.mjs <watch now> <watch after>      every picture
 //   node docs/design/dec31-after-the-week/source/fixes.mjs <watch now> <watch after> 02   only the pictures that start with 02
@@ -127,61 +127,87 @@ if (want('01')) {
 }
 
 // ---------- 2. Load's and Sleep's charts take the colour of their cell ----------
-// Load: the colour chosen in Settings, its pale one under the line, and the cell's red over the aim. Sleep: its blue.
-const cellColours = score => {
-  const own = score === 'sleep' ? ['sleep-blue', 'sleep-blue'] : [CELL_LOADS[cellPick.load], CELL_LOADS[cellPick.load] + '-pale'];
+// Load: the colour chosen in Settings, and its pale one under the line. What shows today's Load, the dot of "Today so
+// far" and the done part of "Aim for Load", has the colour the cell has today: red over the aim, lilac with no aim.
+// A day over its aim is the cell's red. Sleep: its blue at every score, also in the bar of its points.
+const cellColours = ([score, state]) => {
+  const own = CELL_LOADS[cellPick.load], now = state === 'over' ? 'red' : state === 'none' ? 'lilac' : own;
   const style = document.createElement('style');
-  style.textContent = `#app .rchart rect.bar,#app .rchart circle.dot,#app .loadbar .sofar{fill:var(--${own[0]});background:var(--${own[0]})}
-    #app .rchart path.area{fill:${score === 'sleep' ? 'var(--sleep-blue)' : `var(--${own[1]})`}}
+  style.textContent = score === 'sleep' ? `#app .rchart rect.bar,#app .rchart circle.dot,#app .pts i{fill:var(--sleep-blue);background:var(--sleep-blue)}`
+    : `#app .rchart rect.bar{fill:var(--${own})}
+    #app .daycurve path.area{fill:var(--${own}-pale)}
+    #app .daycurve circle.dot,#app .loadbar .sofar{fill:var(--${now});background:var(--${now})}
     #app .rchart rect.over,#app .legend i.over{fill:var(--red);background:var(--red)}`;
   document.head.append(style);
 };
-// Only the cards with a chart, so that both charts fit one picture.
+// Only the cards with a chart, so that the charts fit one picture.
 const chartsOnly = keep => [...document.querySelectorAll('#app .card, #app button.row.card, #app .rmore')].forEach(c => {
   if (!keep.some(word => c.textContent.includes(word))) c.style.display = 'none';
 });
-async function loadPage(card, load) {
+const lastCard = page => page.evaluate(() => Math.round([...document.querySelectorAll('#app .card')].filter(c => c.checkVisibility()).at(-1).getBoundingClientRect().bottom + scrollY + 14));
+// Today beside the fix, from the top of the page to the end of the last card left on it.
+async function pair(p, how) {
+  const now = await shot(p.page, 0, await lastCard(p.page));
+  await p.page.evaluate(cellColours, how);
+  const after = await shot(p.page, 0, await lastCard(p.page));
+  await p.context.close();
+  return { now, after };
+}
+// `over`: a day that went over its aim, 15.8 against 11.5 to 14.5.
+async function loadPage(card, load, over) {
   const p = await open();
   await colours(p.page, card, load);
-  await p.answer(B.loadDay(TODAY));
+  const day = B.loadDay(TODAY, over ? { load: 15.8 } : {}), reply = B.bodyLoad(TODAY, day);
+  if (over) {
+    reply.week.marks.at(-1).over = true;
+    reply.week.title = 'Over your aim on 3 of the last 7 days.';
+  }
+  await p.answer(day);
   await p.page.locator('.cell .ccol').nth(2).click();
   await p.page.waitForTimeout(150);
-  await p.answerLoad(B.bodyLoad(TODAY, B.loadDay(TODAY)));
+  await p.answerLoad(reply);
   await p.page.evaluate(chartsOnly, ['Today so far', 'How it has moved']);
-  const end = () => p.page.evaluate(() => Math.round([...document.querySelectorAll('#app .card')].filter(c => c.checkVisibility()).at(-1).getBoundingClientRect().bottom + scrollY + 14));
-  const now = await shot(p.page, 0, await end());
-  await p.page.evaluate(cellColours, 'load');
-  const after = await shot(p.page, 0, await end());
-  await p.context.close();
-  return { now, after };
+  return pair(p, ['load', over ? 'over' : '']);
 }
-async function sleepPage(card) {
+// ATP opened: the cell and "Aim for Load", on a day over its aim.
+async function atpOpened(card, load) {
+  const p = await open();
+  await colours(p.page, card, load);
+  await p.answer(B.loadDay(TODAY, { load: 15.8 }));
+  await p.page.evaluate(() => A.readyOpen());
+  await p.page.waitForTimeout(150);
+  await p.page.evaluate(() => [...document.querySelectorAll('#app .card')].forEach(c => { if (!c.querySelector('.loadbar')) c.style.display = 'none'; }));
+  return pair(p, ['load', 'over']);
+}
+// `score`: last night's, 80 for a good night and 62 for a medium one.
+async function sleepPage(card, score) {
   const p = await open();
   await colours(p.page, card, 'grape');
-  await p.answer(B.sleepDay(TODAY));
+  const good = B.sleepMorning(TODAY, 'ordinary'), day = score >= 67 ? good.day : B.sleepDay(TODAY);
+  await p.answer(day);
   await p.page.locator('.cell .ccol').nth(0).click();
   await p.page.waitForTimeout(150);
-  await p.answerSleep(B.bodySleep(TODAY, B.sleepDay(TODAY)));
+  await p.answerSleep(score >= 67 ? good.sleep : B.bodySleep(TODAY, day));
   await p.answerMoved(B.bodyMoved(TODAY, 'sleep'));
-  await p.page.evaluate(chartsOnly, ['How it has moved']);
-  const end = () => p.page.evaluate(() => Math.round([...document.querySelectorAll('#app .card')].filter(c => c.checkVisibility()).at(-1).getBoundingClientRect().bottom + scrollY + 14));
-  const now = await shot(p.page, 0, await end());
-  await p.page.evaluate(cellColours, 'sleep');
-  const after = await shot(p.page, 0, await end());
-  await p.context.close();
-  return { now, after };
+  await p.page.locator('#app .openrow summary', { hasText: 'adds up' }).click();
+  await p.page.waitForTimeout(150);
+  await p.page.evaluate(chartsOnly, ['adds up', 'How it has moved']);
+  return pair(p, ['sleep', '']);
 }
 if (want('02')) {
-  await board('02-charts-in-the-cell-colour', 'Load’s and Sleep’s charts take the colour of their cell',
-    'The cell at the top has the colour chosen in Settings. Every chart under it is still pink, and a day over the aim is coral where the cell is red.', [
-      { name: 'Load, Grape on Night blue', ...await loadPage('night', 'grape'), note: 'The line and the bars take Load’s colour. Over the aim is the cell’s red, in the bars and in the key. Only the cards with a chart are shown.' },
-      { name: 'Load, Jade on Soft light', ...await loadPage('soft', 'jade'), note: 'A change of colour in Settings now reaches the charts too.' },
-      { name: 'Sleep, on Night blue', ...await sleepPage('night'), note: 'Sleep’s bars take Sleep’s blue.' },
+  await board('02-charts-in-the-cell-colour', 'Load’s and Sleep’s charts take the colour of their score',
+    'The cell at the top has its own colour: Load’s is chosen in Settings, Sleep’s is blue. Every chart under it is still pink, and a day over the aim is coral where the cell is red.', [
+      { name: 'Load inside its aim, Grape on Night blue', ...await loadPage('night', 'grape'), note: 'The line, its dot and the bars take Load’s colour. A day over its aim is the cell’s red, in the bars and in the key. Only the cards with a chart are shown.' },
+      { name: 'Load over its aim, Jade on Soft light', ...await loadPage('soft', 'jade', true), note: 'The cell is red, so the dot is red: it is today’s Load. The area under the line and the days inside their aim keep Jade.' },
+      { name: 'ATP opened, over the aim', ...await atpOpened('soft', 'jade'), note: 'The done part of “Aim for Load” is today’s Load too: red over the aim, Load’s colour inside or under it.' },
+      { name: 'Sleep, a good night', ...await sleepPage('night', 80), note: 'The bar of the points and the bars of the nights take Sleep’s blue.' },
+      { name: 'Sleep, a medium night', ...await sleepPage('night', 62), note: 'The cell is orange for last night’s score. The charts stay blue: the bars are hours asleep, of seven nights, and say nothing of the score.' },
     ], { wide: 250 });
 }
 
 // ---------- 3. focus mode fills the hole beside Tor ----------
-// When only "Last time" stands beside the tile, the target moves up beside it. "none yet" is said once.
+// When only "Last time" stands beside the tile, the target moves up beside it. "none yet" is said once, in focus mode
+// only: the card on Train has no target line and keeps "Last time: none yet".
 const besideTor = () => {
   const row = document.querySelector('#app .torrow'), words = row.querySelector('.tortext'), target = row.nextElementSibling;
   if (target?.tagName !== 'P') return;
@@ -222,15 +248,17 @@ if (want('03')) {
     'With no note, only “Last time” stands beside Tor. The target waits under him, so half the row is empty and the lime button sits lower.', [
       { name: 'No history yet', ...await tor(2), note: 'The target stands beside Tor. “Last time: none yet” goes: the target already says “No history yet.” About 40 points shorter.' },
       { name: 'The same, at the largest text', ...await tor(2, { grow: true }), note: 'About 50 points shorter at 1.2 times.' },
-      { name: 'A flag, a note and a technique line', ...await tor(0), note: 'The words beside Tor are already as tall as he is, so the target stays under him. Only “Last time: none yet” goes.' },
+      { name: 'A flag, a note and a technique line', ...await tor(0), note: 'The words beside Tor are already as tall as he is, so the target stays under him. Only “Last time: none yet” goes, in focus mode only.' },
     ], { wide: 250 });
 }
 
 // ---------- 4. Today says "nothing yet" once ----------
-// With no reading in, one line stands for the nine rows of dashes. In the first week the heading says "no usual yet" once.
-const sayOnce = () => {
+// A day that was worked out and has no reading: one line stands for the rows of dashes. A day that could not be worked
+// out: no rows, since nothing is known. When no row with a number has a usual, the heading says "no usual yet" once.
+// The page shows the six rows a new install has; Edit can choose more.
+const sayOnce = state => {
   const box = document.querySelector('#app .tcells'), rows = [...box.querySelectorAll('.row.hread')];
-  const nights = (document.querySelector('#app .csub')?.textContent.match(/(\d+) (?:are|is) in/) || [])[1];
+  if (state === 'failed') return box.remove();
   if (rows.every(r => r.querySelector('.val b').textContent.trim() === '––')) {
     box.querySelector('h2').textContent = 'Health today';
     box.querySelector('.textbtn').remove();
@@ -242,24 +270,26 @@ const sayOnce = () => {
   const line = document.createElement('p');
   line.className = 'note';
   line.style.margin = '-4px 0 10px';
-  line.textContent = `No usual yet: ${nights} of 7 nights are in.`;
+  line.textContent = 'No usual yet.';
   box.querySelector('.hhead').after(line);
 };
-async function today(day, card, opts) {
-  const p = await open(opts);
+async function today(day, card, state = '') {
+  const p = await open();
   await colours(p.page, card, 'grape');
   await p.answer(day);
-  const now = await shot(p.page, 0, '#app .tcells');
-  await p.page.evaluate(sayOnce);
-  const after = await shot(p.page, 0, '#app .tcells');
+  const end = state === 'failed' ? '#app .tlinks' : '#app .tcells';
+  const now = await shot(p.page, 0, end);
+  await p.page.evaluate(sayOnce, state);
+  const after = await shot(p.page, 0, end);
   await p.context.close();
   return { now, after };
 }
 if (want('04')) {
   await board('04-nothing-yet-once', 'Today says “nothing yet” once',
-    'Before the readings are in, Health today is nine rows of dashes. In the first week it is nine chips that all say “No usual yet”.', [
-      { name: 'No readings yet, Night blue', ...await today(B.emptyDay(TODAY), 'night'), note: 'One line stands for the nine rows. The rows come back with the first reading.' },
+    'Before the readings are in, every row of Health today is a dash: six rows here. In the first week every row has a chip that says “No usual yet”.', [
+      { name: 'No readings yet, Night blue', ...await today(B.emptyDay(TODAY), 'night'), note: 'One line stands for the six rows. The rows come back with the first reading.' },
       { name: 'The first week, Soft light', ...await today(B.learningDay(TODAY), 'soft'), note: 'The heading says it once. Each row keeps its number and opens its page.' },
+      { name: 'Today could not be worked out', ...await today({ ok: false, k: TODAY }, 'night', 'failed'), note: 'Nothing is known here, so no line claims that Apple Health is empty. The rows go, and the notice with “Try again” says why.' },
     ], { wide: 250 });
 }
 
@@ -271,6 +301,29 @@ if (want('05')) {
       pair('01-body.png', 'Body, Light', '“Load aim 11.5 to 14.5”. The line keeps its place and its size.'),
       pair('04-body-rest.png', 'A rest day', '“Load aim under 10.5”.'),
       pair('40-body-black.png', 'Body, Black', 'The same in the Black look.'),
+    ]);
+}
+// ---------- 6. Last 7 days keeps "ATP" inside its chart ----------
+// At the usual text size "ATP" is written 6 points above its chart, so it stands 6 points under the heading where
+// "Load" has room. It takes the place it has at the largest text, 6 points lower. Nothing else in the chart moves.
+const atpInside = () => document.querySelector('#app .wkchart svg text').setAttribute('y', 14);
+async function week(span, reply) {
+  const p = await open();
+  await p.answer(B.bodyDay(TODAY));
+  await p.page.evaluate(() => A.bodyWeekOpen());
+  await p.page.evaluate(s => A.bodySpan({ s }), span);
+  await p.answerWeek(reply(TODAY));
+  const now = await shot(p.page, '#app .card@0', '#app .card@0');
+  await p.page.evaluate(atpInside);
+  const after = await shot(p.page, '#app .card@0', '#app .card@0');
+  await p.context.close();
+  return { now, after };
+}
+if (want('06')) {
+  await board('06-atp-in-its-chart', 'Last 7 days keeps “ATP” inside its chart',
+    'At the usual text size “ATP” is written 6 points above its chart. It stands close under the heading, where “Load” has room above it.', [
+      { name: 'Week', ...await week('week', B.bodyWeek), note: '“ATP” moves 6 points down, to where it stands at the largest text. Nothing else moves, and the card keeps its height.' },
+      { name: 'Month', ...await week('month', B.bodyMonth), note: 'The same in a month and in 6 months.' },
     ]);
 }
 await browser.close();
