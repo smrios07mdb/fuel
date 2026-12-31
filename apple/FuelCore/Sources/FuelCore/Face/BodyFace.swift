@@ -98,7 +98,8 @@ public struct BodyFace: Equatable, Sendable {
     public let warning: String?
     public let block: Block
     /// Load's colour, a choice in Settings on the iPhone (`docs/three-cells.md`). The Body screen and the round Load
-    /// face part read it here and nowhere else. Until the iPhone sends it in the pack, it is what a new install has.
+    /// face part read it here and nowhere else. `coloured(by:)` takes it from the pack. With no pack, none in it or a
+    /// word this version does not know, it is what a new install has.
     public var loadColour = LoadColour.first
     /// Today has a Ready, so `block` is the band's.
     private let saysBand: Bool
@@ -266,9 +267,20 @@ public struct BodyFace: Equatable, Sendable {
     public static func timeline(
         folder: URL?, live: LiveReady? = nil, now: Date = .now, timeZone: TimeZone = .current
     ) -> [BodyFace] {
-        let body = folder.flatMap { try? WatchStore(folder: $0, now: now, readOnly: true) }?.pack?.body
+        let pack = folder.flatMap { try? WatchStore(folder: $0, now: now, readOnly: true) }?.pack
+        let body = pack?.body
         let slept = LiveDay.kept(in: folder, body, now: now, calendar: HealthDays.calendar(timeZone)).slept == true
         let ends = body?.dayEnds(after: now, slept: slept, timeZone: timeZone) ?? Day.next(now, timeZone: timeZone)
-        return [now, ends].map { BodyFace(body, live: live, slept: slept, at: $0, timeZone: timeZone) }
+        return [now, ends].map {
+            BodyFace(body, live: live, slept: slept, at: $0, timeZone: timeZone).coloured(by: pack)
+        }
+    }
+
+    /// The same face with Load's colour as the pack has it (`docs/watch-sync.md`, "The two colours in the pack"). The
+    /// watch has no card, so it takes this choice only.
+    public func coloured(by pack: Pack?) -> BodyFace {
+        var face = self
+        face.loadColour = pack?.loadColour ?? .first
+        return face
     }
 }
