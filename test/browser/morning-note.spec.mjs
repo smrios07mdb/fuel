@@ -1,7 +1,7 @@
 // The morning note (docs/design/dec29-sleep-causes, section 3, pictures 05, 06 and 07) in WebKit, as the iPhone app runs
 // it: asked on Today before the scores show, changed later on the Sleep page, and its switch in Settings. It is
 // checked at the usual and the largest text, 1.2 times, on phones 390 and 320 wide. All data here is made up.
-import { test, expect, bodyPhone, audit, small as smallAll, tab } from './phone.mjs';
+import { test, expect, bodyPhone, audit, small as smallAll, tab, takeErrors } from './phone.mjs';
 import { sleepMorning } from './made-up-body.mjs';
 
 const TODAY = '2030-01-15';
@@ -88,6 +88,8 @@ test('under 4 hours after waking, Today asks before the scores; three taps and "
 
   // opened again the same morning, it is not asked again
   await page.reload();
+  // WebKit refuses the calls to the phone that a closing page makes
+  expect(takeErrors().filter(e => !/window\.prompt is not allowed while unloading/.test(e))).toEqual([]);
   await page.evaluate(day => window.fuelBody(JSON.stringify(day)), DAY);
   await held(page, false);
   await expect(note(page)).toHaveCount(0);
