@@ -132,13 +132,16 @@ test('holding a reading on Today opens the list with it lifted, and a tap still 
   const from = await middle(steps);
   await finger(page, 'touchstart', from);
   await expect(lifted(page)).toHaveAttribute('data-id', 'steps');
-  await expect.poll(async () => Math.abs((await middle(lifted(page))).y - from.y)).toBeLessThan(60);
+  await expect.poll(async () => Math.abs((await middle(lifted(page))).y - from.y)).toBeLessThan(2);
+  const place = async id => (await middle(row(page, id))).y;
+  expect(await place('onTime'), 'the list lies as Today does: the row before is over the finger').toBeLessThan(from.y);
+  expect(await place('burn')).toBeGreaterThan(from.y);
   // a redraw behind the sheet takes the touched row out of the page, and its finger still moves the lifted one
   await page.evaluate(() => render());
-  const to = await middle(row(page, 'hrv'));
-  await finger(page, 'touchmove', { ...from, y: to.y - 10 });
-  await finger(page, 'touchend', { ...from, y: to.y - 10 });
-  expect(await saved(page)).toEqual(['steps', 'hrv', 'resting', 'breathing', 'onTime', 'burn']);
+  await finger(page, 'touchmove', { ...from, y: from.y - 60 });
+  await finger(page, 'touchend', { ...from, y: from.y - 60 });
+  expect(await saved(page), 'up by one row').toEqual(['hrv', 'resting', 'breathing', 'steps', 'onTime', 'burn']);
+  await expect.poll(() => page.evaluate(() => { const l = document.querySelector('#numlist'), b = l.closest('.shb'); return l.offsetTop - b.offsetTop < 120 && !l.style.margin; }), 'the room is gone').toBe(true);
   await page.locator('#sheet').getByRole('button', { name: 'Done' }).click();
   await page.waitForTimeout(500); // the cover that takes a double tap
   await steps.click();

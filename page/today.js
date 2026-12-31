@@ -565,14 +565,14 @@ function bindTouch(el,rowOf,lift){
 function bindRows(list){
   if(!list||!list.addEventListener)return;
   const rowOf=el=>el.closest('.numrow');
-  bindTouch(list,rowOf,(row,h)=>liftRow(row,h.y,h.y,h.finger));
+  bindTouch(list,rowOf,(row,h)=>liftRow(row,h.y,h.finger));
   list.addEventListener('keydown',keyRow);
   list.addEventListener('contextmenu',ev=>{if(drag)ev.preventDefault()});
   list.addEventListener('pointerdown',ev=>{
     const row=rowOf(ev.target);if(ev.pointerType!=='mouse'||ev.button||!row||drag)return;
     const y=ev.clientY,over=new AbortController(),on=(type,fn)=>window.addEventListener(type,fn,{signal:over.signal});
-    if(ev.target.closest('.grip'))liftRow(row,y,y,'mouse');
-    on('pointermove',e=>{if(!drag&&Math.abs(e.clientY-y)>MOUSE_DRIFT&&row.isConnected)liftRow(row,y,y,'mouse');if(drag)dragTo(e.clientY)});
+    if(ev.target.closest('.grip'))liftRow(row,y,'mouse');
+    on('pointermove',e=>{if(!drag&&Math.abs(e.clientY-y)>MOUSE_DRIFT&&row.isConnected)liftRow(row,y,'mouse');if(drag)dragTo(e.clientY)});
     on('pointerup',()=>{over.abort();if(drag)dropRow(true)});
     for(const type of ['pointercancel','blur'])on(type,()=>{over.abort();if(drag)dropRow(false)});
   });
@@ -584,17 +584,20 @@ function bindHold(){
     if(sheetOpen())return;
     lastTap=from;editNumbers(); // Close gives the focus back to the row
     const id=from.dataset.id==='sleep'?'asleep':from.dataset.id,row=$(`#numlist [data-id="${id}"]`),box=$('#sheet .shb');if(!row)return;
-    const middle=()=>{const r=row.getBoundingClientRect();return r.top+r.height/2};
-    box.scrollTop+=middle()-h.y; // its place in the list, as near the finger as the list can scroll
-    liftRow(row,middle(),h.y,h.finger);
+    // its place in the list lies under the finger, so up is up and down is down: until the drop there is room over and
+    // under the list to scroll it there. Under the sheet's title no row can be seen
+    row.parentElement.style.margin=`${window.innerHeight}px 0`;
+    const b=box.getBoundingClientRect(),own=row.getBoundingClientRect();
+    box.scrollTop+=own.top-clamp(h.y-own.height/2,b.top,Math.min(b.bottom,window.innerHeight)-own.height);
+    liftRow(row,h.y,h.finger,true);
   });
 }
-/* from: where on the screen the row is held. y: where the finger is */
-function liftRow(row,from,y,finger){
+/* y: where the finger is. roomy: the list was opened by a hold on Today, with room around it */
+function liftRow(row,y,finger,roomy){
   const list=row.parentElement,box=list.closest('.shb'),top=list.getBoundingClientRect().top;
   const all=[...list.children].map(el=>{const r=el.getBoundingClientRect();return {el,top:r.top-top,h:r.height}});
   const own=all.find(p=>p.el===row),others=all.filter(p=>p!==own);
-  drag={row,list,box,finger,from,y,y0:y,scroll0:box.scrollTop,own,others,first:all[0].top,line:others.findIndex(p=>'hidden' in p.el.dataset),slot:all.indexOf(own),still:true};
+  drag={row,list,box,finger,roomy,y,y0:y,scroll0:box.scrollTop,own,others,first:all[0].top,line:others.findIndex(p=>'hidden' in p.el.dataset),slot:all.indexOf(own),still:true};
   drag.was=drag.slot;
   list.classList.add('dragging');row.classList.add('lifted');
   drawDrag();
@@ -608,11 +611,12 @@ function dragTo(y){
   if(Math.abs(y-drag.y0)>(drag.finger==='mouse'?0:HOLD_DRIFT))drag.still=false; // a finger that only rests changes nothing
   drawDrag();
 }
-/* near the top or the bottom of the sheet the list scrolls, faster the nearer */
+/* near the top or the bottom of the sheet the list scrolls, faster the nearer. A row lifted there first moves that way */
 function scrollNear(ms){
   if(drag.still)return;
   const r=drag.box.getBoundingClientRect(),up=r.top+SCROLL_EDGE-drag.y,down=drag.y-(Math.min(r.bottom,window.innerHeight)-SCROLL_EDGE);
-  const near=up>0?-up:down>0?down:0;if(!near)return;
+  const near=up>0&&drag.y<drag.y0?-up:down>0&&drag.y>drag.y0?down:0;if(!near)return;
+  if(drag.roomy){const l=drag.list.getBoundingClientRect();if(near<0?l.top>=r.top:l.bottom<=r.bottom-SCROLL_EDGE)return} // not into the room
   const was=drag.box.scrollTop;
   drag.box.scrollTop+=clamp(near/SCROLL_EDGE,-1,1)*SCROLL_SPEED*ms;
   if(drag.box.scrollTop!==was)drawDrag();
@@ -621,7 +625,7 @@ function scrollNear(ms){
    heading, so it is none. A hidden row has one place, so over the line there is one slot */
 function drawDrag(){
   const d=drag,room=d.others.reduce((sum,p)=>sum+p.h,0),low=d.first+d.others[0].h,high=d.first+room;
-  const top=clamp(d.own.top+d.y-d.from+d.box.scrollTop-d.scroll0,low,high);
+  const top=clamp(d.own.top+d.y-d.y0+d.box.scrollTop-d.scroll0,low,high);
   if(!d.still){
     let at=d.first,best=1,far=Infinity;
     d.others.forEach((p,i)=>{at+=p.h;const off=Math.abs(at-top);if(off<far){far=off;best=i+1}});
@@ -640,14 +644,16 @@ function dropRow(keep){
   const d=drag,id=d.row.dataset.id,on=d.others.slice(1,d.line).map(p=>p.el.dataset.id);drag=null;
   released(); // the touch began on a row that may be gone from the page, and then nothing else says it ended
   if(!d.row.isConnected)return;
-  const top=d.row.getBoundingClientRect().top;
+  const at=el=>el.getBoundingClientRect().top,top=at(d.row),listTop=at(d.list);
   if(d.slot<=d.line)on.splice(d.slot-1,0,id);
   if(keep&&d.slot!==d.was)setBodyRows(on);
   if(d.row.isConnected)redrawNumbers(); // put back, or not saved
-  const row=$(`#numlist [data-id="${id}"]`),off=top-row.getBoundingClientRect().top;
-  if(off&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    row.classList.add('lands');
-    row.animate([{transform:`translateY(${off}px)`},{transform:'none'}],{duration:180,easing:'ease-out'}).onfinish=()=>row.classList.remove('lands');
+  // the row goes from the finger to its place, and a list that had room around it goes back to its own
+  const list=$('#numlist'),row=list.querySelector(`[data-id="${id}"]`),far=listTop-at(list),off=top-at(row)-far;
+  const slide=(el,by)=>el.animate([{transform:`translateY(${by}px)`},{transform:'none'}],{duration:180,easing:'ease-out'});
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    if(far)slide(list,far);
+    if(off){row.classList.add('lands');slide(row,off).onfinish=()=>row.classList.remove('lands')}
   }
   if(keep&&d.slot!==d.was)sheetSays(rowPlace(id,bodyRows()));
 }
