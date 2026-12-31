@@ -27,7 +27,7 @@ final class PhoneSteps: XCTestCase {
         pickFile(x: 71, until: button("Replace my data"))
         tap("Replace my data")
         sleep(3)
-        tap("‹ Settings")
+        tap("Back to Settings")
         tap("Training program")
         tap("Load program")
         pickFile(x: 201, until: app.staticTexts.matching(

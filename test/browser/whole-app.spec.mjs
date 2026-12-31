@@ -179,7 +179,7 @@ test('the whole move: every day and set comes in, is added to, and reaches an em
     await hideToast(page);
   }
 
-  await button(page, '‹ Settings').click();
+  await button(page, 'Back to Settings').click();
   await settings(page, /^Bring in old data/);
   await pick(page, button(page, 'Choose backups'), [asFile('block-a.json', MESO_A), asFile('block-b.json', MESO_B), asFile('food.json', FUEL)]);
   await expect(sheet(page)).toContainText('After matches your files on every row.');

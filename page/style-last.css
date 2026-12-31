@@ -67,7 +67,6 @@ body.barred #sheet{max-height:calc(92vh - var(--bar,0px))}
 .spark .pink{fill:var(--pink)}
 .spark .aqua{fill:var(--aqua)}
 .spark .lime{fill:var(--lime)}
-.pghead h1{font-size:var(--f-sheet)}
 .pghead p{margin:0;color:var(--muted)}
 
 /* The biology look on the screens Today, Foods, Train and Progress do not cover (docs/look.md, "Parts").

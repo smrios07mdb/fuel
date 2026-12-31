@@ -238,9 +238,9 @@ test('Settings opens from the gear, and every Settings screen is there', async (
   for (const name of ['Daily targets', 'Profile', 'Training program', 'Apple Health', 'Log by chat', 'USDA food search', 'Backup']) {
     await page.locator('#app button.row', { hasText: name }).click();
     await expect(title(page)).toHaveText(name);
-    await page.getByRole('button', { name: '‹ Settings' }).click();
+    await page.getByRole('button', { name: 'Back to Settings' }).click();
   }
-  await page.getByRole('button', { name: '‹ Foods' }).click();
+  await page.getByRole('button', { name: 'Back to Foods' }).click();
   await expect(page.locator('#ffigs')).toBeVisible();
 });
 
