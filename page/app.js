@@ -432,7 +432,7 @@ setInterval(rollDay,1000); // while the app is open
 setInterval(liveTick,30000);
 document.addEventListener('visibilitychange',()=>{noWake=false;restPaint()});
 document.addEventListener('visibilitychange',torHidden);
-if(window.matchMedia)window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',()=>render()); // Tor stands still, or moves again
+if(window.matchMedia)window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',()=>{if($('#tortile'))render()}); // Tor stands still, or moves again. No other screen changes
 setInterval(restPaint,250);
 setInterval(healthTick,3000);
 

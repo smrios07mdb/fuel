@@ -128,6 +128,22 @@ test('with Reduce Motion both poses stand side by side and nothing moves', async
   expect(await tile(page).innerHTML()).toBe(before);
 });
 
+test('Reduce Motion switched on or off redraws Tor, and no screen without him', async ({ context }) => {
+  const page = await onTrain(context);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('#app .tart.poses')).toHaveCount(1);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(page.locator('#torart')).toHaveCount(1);
+
+  await tab(page, 'Foods');
+  await page.locator('#app > *').first().evaluate(el => { el.dataset.kept = '1'; });
+  // added after the page's own listener, so it hears the change after that one has run
+  await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => { window.heard = true; }));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => page.evaluate(() => window.heard)).toBe(true);
+  await expect(page.locator('#app > [data-kept]')).toHaveCount(1);
+});
+
 test('a done exercise opened again has Tor flexing, still', async ({ context }) => {
   const page = await onTrain(context);
   await tick(page, 'Bench press warm-up', 1).click();
