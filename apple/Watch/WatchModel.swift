@@ -228,7 +228,7 @@ final class WatchModel: NSObject {
 
     private func take(_ message: Wire.Received?) {
         if let message {
-            let before = store?.pack?.body
+            let (before, colour) = (store?.pack?.body, store?.pack?.loadColour)
             try? store?.receive(message)
             // Also with the wrist down: the Health session keeps the app running.
             if workouts?.packChanged() == true {
@@ -247,6 +247,10 @@ final class WatchModel: NSObject {
                 for kind in [BodyFace.readyKind, BodyFace.loadKind, HRVFace.kind] {
                     WidgetCenter.shared.reloadTimelines(ofKind: kind)
                 }
+            } else if store?.pack?.loadColour != colour {
+                // Another colour for Load was chosen on the iPhone: only its round face part shows it. The Body
+                // screen draws from the pack each time.
+                WidgetCenter.shared.reloadTimelines(ofKind: BodyFace.loadKind)
             }
         }
         // Also as the link comes up, which may be after the number was worked out.

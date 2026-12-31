@@ -18,7 +18,7 @@ struct BodyPage: View {
         TimelineView(.everyMinute) { _ in
             if let watch = model.watch, let pack = watch.pack {
                 screen(
-                    BodyFace(pack.body, live: model.ready, slept: model.slept, at: .now),
+                    BodyFace(pack.body, live: model.ready, slept: model.slept, at: .now).coloured(by: pack),
                     HRVFace(model.hrv, usual: pack.body?.rmssd, at: .now), needsUpdate: watch.needsUpdate)
             } else {
                 NoPack(model: model)

@@ -1740,6 +1740,31 @@ test('the Body widget keeps what there is when a score is missing, and writes no
   assert.ok(sizes.length > 20 && Math.min(...sizes) >= 14, 'a widget writes under 14');
 });
 
+// docs/watch-sync.md, "The two colours in the pack": the watch draws Load in the colour the iPhone chose.
+test('the watch takes Load\u2019s colour from the pack, on the Body screen and in the round Load part, and one colour shows no choice', () => {
+  const page = read('apple/Watch/Body/BodyPage.swift'), parts = read('apple/Widget/BodyWidgets.swift');
+  const face = read('apple/FuelCore/Sources/FuelCore/Face/BodyFace.swift'), model = read('apple/Watch/WatchModel.swift');
+  // One place reads the pack, and it is the first choice with no pack or none in it.
+  assert.match(face, /public func coloured\(by pack: Pack\?\) -> BodyFace \{\s+var face = self\s+face\.loadColour = pack\?\.loadColour \?\? \.first/);
+  assert.match(read('apple/FuelCore/Sources/FuelCore/Pack.swift'), /public var loadColour: LoadColour \{ LoadColour\(saved: colours\?\.load\) \}/);
+  // The Body screen, each time it is drawn, and the face parts, from the pack the watch keeps.
+  assert.match(page, /BodyFace\(pack\.body, live: model\.ready, slept: model\.slept, at: \.now\)\.coloured\(by: pack\)/);
+  assert.match(face, /BodyFace\(body, live: live, slept: slept, at: \$0, timeZone: timeZone\)\.coloured\(by: pack\)/);
+  assert.match(page, /LoadCellPart\(cell: LoadCell\(face\), choice: face\.loadColour, ground: ground/);
+  assert.match(parts, /LoadCellPart\(cell: cell, choice: face\.loadColour, ground: ground/);
+  // No watch file fixes a colour of Load or a card.
+  assert.doesNotMatch(page + parts + read('apple/Widget/CellParts.swift'), /\.(grape|jade|spring|sunny|turquoise|night|soft|sunshine)\b|ScoreCard/);
+  // A pack that changes only the colour has the round Load part drawn again. Other scores draw all three again.
+  assert.match(model, /let \(before, colour\) = \(store\?\.pack\?\.body, store\?\.pack\?\.loadColour\)/);
+  assert.match(model, /\} else if store\?\.pack\?\.loadColour != colour \{[^}]*reloadTimelines\(ofKind: BodyFace\.loadKind\)/);
+  // One colour: a tinted watch face and the Lock Screen draw on `.tint`, where no choice shows.
+  assert.match(parts, /let ground: CellGround = mode != \.fullColor \? \.tint : scheme == \.light \? \.light : \.black/);
+  const lock = read('apple/PhoneWidget/Views.swift').split('struct LoadCircleView')[1];
+  assert.match(lock, /LoadCellPart\(cell: LoadCell\(face\), ground: \.tint\)/);
+  assert.doesNotMatch(lock, /loadColour|card/);
+  assert.doesNotMatch(read('apple/PhoneWidget/PhoneWidgets.swift').split('struct LockWidget')[1], /CardGround|LargeGround|\.card\b/);
+});
+
 // docs/three-cells.md, "The two choices" and "Every colour, in one place".
 test('the iPhone widgets take every colour of the cells from the shared code, and the two choices from one place', () => {
   const files = ['Parts', 'Views', 'PhoneWidgets', 'Shapes'].map(f => read(`apple/PhoneWidget/${f}.swift`)).join('\n');

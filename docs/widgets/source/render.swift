@@ -295,6 +295,19 @@ private func lock(_ name: String, _ face: WidgetFace, box: CGSize = CGSize(width
             HStack(spacing: 24) { a("All but Load", noLoad); a("No aim yet", noAim); a("No score", noScore) }
             HStack(spacing: 24) { a("Jade on Soft light", on(.soft, go, .jade)); a("Sunny on Sunshine", on(.sunshine, go, .sunny)); a("Turquoise on Violet", on(.violet, go, .turquoise)) }
         }
+        // All 20 pairs of Load's colour and the card, on A. Body: Load inside its aim, then under it, where the pale
+        // part shows. A row is a colour of Load and a column is a card.
+        for (name, day) in [("twenty-pairs", done), ("twenty-pairs-under-the-aim", go)] {
+            save(name) {
+                ForEach(LoadColour.allCases, id: \.self) { load in
+                    HStack(spacing: 24) {
+                        ForEach(ScoreCard.allCases, id: \.self) { card in
+                            a("\(load.name) on \(card.name)", on(card, day, load), medium.1)
+                        }
+                    }
+                }
+            }
+        }
         save("medium-food") {
             HStack(spacing: 24) { b("B. Body and food", go); b("Over kcal, protein met", over); b("Nothing saved", nothing) }
             HStack(spacing: 24) { b("No targets", noTargets); b("Widest numbers", wide); b("Widest numbers, flexing", wideFlexed) }
