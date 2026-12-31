@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { openApp, fromPlus, logByPaste, text, openMealOf, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fill, setClock, phoneInbox, watchApp, arrive, meal, tapTime, eatDays, moveTo, entryOf } from './helpers.mjs';
+import { flush, openApp, fromPlus, logByPaste, text, openMealOf, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fill, setClock, phoneInbox, watchApp, arrive, meal, tapTime, eatDays, moveTo, entryOf } from './helpers.mjs';
 
 test('pasted food is logged with the right totals and is still there after a reload', async () => {
   const app = openApp();
@@ -538,7 +538,8 @@ test('an earlier day is reached from Foods, and the tab comes back to today', as
   assert.match(app.screen(), /<h2>Meals<\/h2>/);
   // the plus adds to today, so what goes on this day is here
   assert.match(app.screen(), /data-a="paste"[\s\S]*data-a="copyPrev"[\s\S]*data-a="days"/);
-  assert.match(app.screen(), /data-a="day" data-n="1"/);
+  // the arrows hold the date, under the title (docs/look.md). In the iPhone app nothing is left at the top right
+  assert.match(app.screen(), /<h1>Foods<\/h1><div class="dayrow"><button [^>]*data-a="day" data-n="-1"[^>]*>.*?<\/button><p>[^<]+<\/p><button [^>]*data-a="day" data-n="1"/);
   await onFoods(app);
   assert.match(app.screen(), /Today’s meals/);
 });
@@ -1179,4 +1180,17 @@ test('the paste sheet ends with its button, under its two helpers and its note, 
   assert.match(text(app, '#plout'), /Chicken rice bbq/);
   assert.doesNotMatch(text(app, '#plout'), /data-a="plOk"/);
   assert.match(text(app, '#plfoot'), /^<button class="btn pri full" data-a="plOk" >Add 2 items · 690 kcal<\/button>$/);
+});
+
+test('a USDA search waits in a row, fails in the notice with Try again, and no results is neither', async () => {
+  let answer = async () => ({ ok: false, status: 500 });
+  const app = usdaPhone(() => answer());
+  const search = app.search('rice');
+  assert.ok(app.list().includes('<p class="wait">Searching…</p>'));
+  await search;
+  assert.ok(app.list().includes('<span class="ft">USDA search failed (500). Try again in a minute.</span><button class="btn sm" data-a="usdaGo">Try again</button>'));
+  answer = async () => usdaAnswer([]);
+  await app.tap('usdaGo');
+  await flush();
+  assert.equal(app.list(), '<div class="empty">No results. Try a shorter name.</div>');
 });

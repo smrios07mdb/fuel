@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as atp from '../apple/why-atp.mjs';
 import { atpDays, bodyDay, bodyHalf, bodyMonth, bodyReading, bodyWeek, emptyDay, habits, learningDay, liveRecord } from './browser/made-up-body.mjs';
-import { onExercise, read, html, memoryStorage, openApp, fillUp, PROGRAM_A, PROGRAM_B, loadProgram, training, withTwoBlocks, setClock, freshBlockA, lookColours, screensPage, phoneInbox, arrive, tapTime, entryOf, meal, bodyPhone, bodyStorage, atHour, made, openBody, words, addProgramTo, firstDay, trainedOn, openNote } from './helpers.mjs';
+import { onExercise, read, html, memoryStorage, openApp, fillUp, PROGRAM_A, PROGRAM_B, loadProgram, training, withTwoBlocks, setClock, freshBlockA, lookColours, screensPage, phoneInbox, arrive, tapTime, entryOf, meal, bodyPhone, bodyStorage, atHour, made, openBody, words, addProgramTo, firstDay, trainedOn, openNote, text, flush } from './helpers.mjs';
 
 test('Today shows the workout ticked on that date, the later of two, and none on a past day without one', async () => {
   const app = await withTwoBlocks();
@@ -545,6 +545,20 @@ test('the day arrows move one day at a time, and a day with no readings says so'
   assert.equal(app.run('ui.bodyDay'), null);
 });
 
+test('the arrows hold the date under the title, and only the gear is at the top right', async () => {
+  const { app } = await openBody();
+  const head = () => app.screen().slice(app.screen().indexOf('class="top foodtop"'), app.screen().indexOf('class="datenav"'));
+  const parts = () => [...head().matchAll(/aria-label="(Previous day|Next day)"|<p>/g)].map(m => m[1] || 'date');
+  const corner = () => app.screen().match(/<div class="datenav">([\s\S]*?)<\/div>/)[1];
+  assert.deepEqual(parts(), ['Previous day', 'date'], 'today has no day after');
+  assert.doesNotMatch(corner(), /data-a="bodyStep"/);
+  assert.match(corner(), /aria-label="Settings/);
+  await app.tap('bodyStep', { n: '-1' });
+  app.context.window.fuelBody(JSON.stringify(bodyDay(app.run('addDays(today(),-1)'))));
+  assert.deepEqual(parts(), ['Previous day', 'date', 'Next day']);
+  assert.match(head(), /<p>Yesterday<\/p>/);
+});
+
 test('only today’s Burn row says so far: a day that is over has its whole burn', async () => {
   const { app } = await openBody();
   const burn = () => words(app.screen().match(/<button class="row hread" data-a="cardOpen" data-id="burn">[\s\S]*?<\/button>/)[0]);
@@ -603,7 +617,7 @@ test('while an update has the readings read again, Today says so over the last s
   phone.last = () => ({ at: +at, updating: true, nothing: true });
   send(bodyDay(k, { updating: true, nothing: true, at: +at }));
   seen = words(app.screen());
-  assert.ok(seen.includes(none + ' These are your last scores, from today at 7:10 AM. Sleep'), seen);
+  assert.ok(seen.includes(none + ' Try again These are your last scores, from today at 7:10 AM. Sleep'), seen);
   assert.deepEqual(drawings(app)[0], ['84', '84']);
   assert.doesNotMatch(seen, /Keep mTOR open/);
   assert.equal(app.run('healthLine()'), none);
@@ -1975,7 +1989,7 @@ test('a month of ATP more than 11 months old has the year on its last day only, 
 test('Today says the year of a day more than 11 months old under its title, not in it', () => {
   const app = openApp();
   setClock(app, '2030-03-10T12:00:00');
-  const title = k => app.run(`window.fuelHealth={};ui.bodyDay='${k}';vToday()`).match(/<h1>(.*?)<\/h1><p>(.*?)<\/p>/).slice(1);
+  const title = k => app.run(`window.fuelHealth={};ui.bodyDay='${k}';vToday()`).match(/<h1>(.*?)<\/h1>.*?<p>(.*?)<\/p>/s).slice(1);
   assert.deepEqual(title('2030-02-04'), ['Feb 4', 'Monday']);
   assert.deepEqual(title('2029-02-04'), ['Feb 4', 'Sunday, 2029']);
 });
@@ -2420,4 +2434,86 @@ test('the watch’s line has the iPhone’s word for every kind Health is read b
   // the Swift test holds each pair against Apple’s numbers
   for (const [type, kind] of cases) assert.ok(tested.includes(`(${type}, "${kind}")`), `${type} is ${kind} on the watch too`);
   assert.equal([...shared.matchAll(/\d+: "[^"]+"/g)].length, cases.length, 'and the watch names no other type in words of its own');
+});
+
+/* ---------- one look for waiting and one for what failed (docs/look.md) ---------- */
+// the read of Apple Health that opening the app started comes back with nothing new
+const readOver = async app => { app.context.window.fuelHealthRead(JSON.stringify({ ok: true, days: [], workouts: [] })); await flush(); };
+const notice = (words, act) => `<div class="fail"><span class="ft">${words}</span><button class="btn sm" data-a="${act}">Try again</button></div>`;
+
+test('a day being read is a wait row; one that failed is the notice over its dim cell, and Try again asks for it', async () => {
+  const { app, phone } = await openBody();
+  await app.tap('bodyStep', { n: '-1' });
+  const y = app.run('addDays(today(),-1)');
+  assert.ok(app.screen().includes('<div class="tsay"><p class="wait">Reading this day…</p></div>'));
+  app.context.window.fuelBody(JSON.stringify({ ok: false, k: y }));
+  assert.ok(app.screen().includes(notice('This day could not be worked out. Unlock the phone, then try again.', 'bodyAsk')));
+  assert.doesNotMatch(app.screen(), /class="btn pri full" data-a="bodyAsk"|class="cright"/);
+  const asked = phone.asked.length;
+  await app.tap('bodyAsk');
+  assert.deepEqual(phone.asked.slice(asked), [y]);
+  assert.match(app.screen(), /<p class="wait">Reading this day…<\/p>/);
+});
+
+test('Apple’s score and the scores wait in a row and fail in the notice, and each Try again reads again', async () => {
+  const { app, phone } = await openBody();
+  let saved = null;
+  const asked = [];
+  phone.apple = () => saved;
+  phone.scores = () => asked.push('scores');
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'health' });
+  assert.ok(app.screen().includes(notice('Your saved scores could not be read.', 'appleAsk')));
+  assert.ok(app.screen().includes('<p class="wait">Working out the scores…</p>'));
+  await app.tap('appleAsk');
+  assert.equal(text(app, '#toast'), '<span>Your saved scores still could not be read.</span>');
+  saved = { count: 0 };
+  await app.tap('appleAsk');
+  assert.match(app.screen(), /None saved yet/);
+  assert.doesNotMatch(app.screen(), /could not be read/);
+
+  app.context.window.fuelScores(JSON.stringify({ ok: false }));
+  assert.ok(app.screen().includes(notice('The scores could not be worked out. Unlock the phone, then tap Try again.', 'scoresAsk')));
+  const before = asked.length;
+  await app.tap('scoresAsk');
+  assert.equal(asked.length, before + 1);
+  assert.ok(app.screen().includes('<p class="wait">Working out the scores…</p>'));
+});
+
+test('Apple Health’s first line is a wait row or the notice, and then the notice’s button is the one that reads', async () => {
+  const { app, phone } = await openBody();
+  let got = { updating: true, waits: 'failed' }, reads = 0;
+  phone.last = () => got;
+  phone.read = () => reads++;
+  await readOver(app);
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'health' });
+  assert.ok(app.screen().includes('<div class="fail"><span class="ft" id="leadp">Apple Health could not be read. Try again.</span><button class="btn sm" data-a="healthRead">Try again</button></div>'));
+  assert.doesNotMatch(app.screen(), />Read Apple Health</);
+  assert.match(app.screen(), />Enter burn</);
+  const before = reads;
+  await app.tap('healthRead');
+  assert.equal(reads, before + 1);
+  assert.ok(app.screen().includes('<p class="wait" id="leadp">Reading Apple Health…</p>'));
+  assert.match(app.screen(), />Read Apple Health</);
+});
+
+test('what Apple Health refuses to take is a notice; Try again writes again and says when it still cannot', async () => {
+  const { app, phone } = await openBody();
+  let writes = 0;
+  phone.write = () => writes++;
+  await readOver(app);
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'health' });
+  const refused = list => app.context.window.fuelHealthWritten(JSON.stringify({ ok: true, refused: list }));
+  refused(['Weight']);
+  assert.ok(app.screen().includes(notice('mTOR cannot write Weight. Turn it on in Settings, Health, Data Access.', 'healthRewrite')));
+  const before = writes;
+  await app.tap('healthRewrite');
+  assert.equal(writes, before + 1);
+  refused(['Weight']);
+  assert.equal(text(app, '#toast'), '<span>mTOR still cannot write. Turn it on in Settings, Health, Data Access.</span>');
+  await app.tap('healthRewrite');
+  refused([]);
+  assert.doesNotMatch(app.screen(), /cannot write/);
 });
