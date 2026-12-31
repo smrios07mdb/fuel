@@ -76,7 +76,6 @@ h1{font-size:var(--f-big);line-height:1.05;margin:0}
 .top>div:only-child{grid-column:1/-1}
 .top>h1{grid-column:1/-1}
 .datenav{display:flex;align-items:center;gap:10px;flex:none}
-.back{margin-bottom:12px}
 .sec{margin-bottom:28px}
 .sech{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
 .sech .t{font-size:var(--f-title);line-height:1.2;margin:0}

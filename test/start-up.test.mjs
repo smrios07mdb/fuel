@@ -441,7 +441,7 @@ test('the website has no Today: it opens on Foods, with the gear there', async (
   assert.equal(app.run("document.body.classList.contains('web')"), true);
   assert.match(app.screen(), /<h1>Foods<\/h1>[\s\S]*aria-label="Settings[^"]*"/);
   await app.tap('tab', { t: 'settings' });
-  assert.match(app.screen(), /‹ Foods</);
+  assert.match(app.screen(), /aria-label="Back to Foods"/);
   await app.tap('home');
   assert.equal(app.run('ui.tab'), 'foods');
   await app.tap('tab', { t: 'settings' });

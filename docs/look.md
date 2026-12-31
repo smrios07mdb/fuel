@@ -107,8 +107,10 @@ Six sizes, in px: 12, 14, 16, 20, 28, 40.
 | 14 | units, chips, chart axes |
 | 16 | running text, second lines, notes, labels, row names, fields, buttons |
 | 20 | card titles, the first line of a screen, the number at the end of a row |
-| 28 | sheet titles |
-| 40 | screen title, the hero number |
+| 28 | sheet titles, the title of a page you open |
+| 40 | a tab's title, the hero number |
+
+A tab's title is 40: Today, Foods, Train and Progress. A page you open has the round Back at the left and its title at 28 beside it. Settings and its pages are pages you open. The round Back is the 44 button with a chevron, named "Back to" and the page it returns to.
 
 Fields stay at 16 so the phone does not zoom. Numbers that line up use tabular figures.
 
@@ -265,7 +267,7 @@ The gear carries a sun badge with the number of things to check, in 14 bold. Set
 
 ### Settings
 
-A back pill, the title, then what needs doing. Three groups of rows: "You", "Data in" and "Keep it safe". Each row has a round 44 icon (pink for Apple Health), its name, a second line and a chevron. The wordmark closes the page.
+The round Back beside the title at 28, then what needs doing. Each page opened from a row has the same head, and its Back returns to Settings. Three groups of rows: "You", "Data in" and "Keep it safe". Each row has a round 44 icon (pink for Apple Health), its name, a second line and a chevron. The wordmark closes the page.
 
 ### Wordmark and app icon
 

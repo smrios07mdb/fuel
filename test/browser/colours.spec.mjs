@@ -104,7 +104,7 @@ test('Settings has the two rows, and a tap shows at once on the example and on T
   await expect(page.locator('#colours svg.tor .blob')).toHaveCSS('fill', rgb(LIME));
 
   // Today has the pair
-  await page.getByRole('button', { name: '‹ Today' }).click();
+  await page.getByRole('button', { name: 'Back to Today' }).click();
   await expect(cell(page)).toHaveAttribute('data-card', 'sunshine');
   await expect(cell(page)).toHaveCSS('background-color', rgb(CARDS.sunshine[1]));
   expect(await drawn(page, '#app .cell', 'load')).toEqual({ body: rgb(LOADS.jade[1]), line: rgb(INK), near: null });

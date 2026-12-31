@@ -2,6 +2,9 @@
 /* Today (docs/today-health.md) and, one tap from it, Ready opened and the week view (docs/body.md) */
 .readytop svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .readytop{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+/* every page you open: the round Back and a title at 28 (docs/look.md). 40 is a tab's title */
+.readytop h1{font-size:var(--f-sheet);line-height:1.08;overflow-wrap:anywhere}
+.readytop>div{min-width:0}
 .heroblock .micro{color:var(--white)}
 /* ATP opened starts on the chosen card, with Tor as on Today, larger. His arms reach 15 out of his box on each side */
 .readyhero{display:flex;align-items:center;gap:18px;margin-bottom:16px}
@@ -74,8 +77,6 @@ button.alert:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)
 .tgrid button.row:active{background:var(--press);box-shadow:-10px 0 0 var(--press),10px 0 0 var(--press)}
 button.ccol:active{transform:translate(3px,3px)}
 /* the head of a page opened from Today, and its number */
-.pagetop h1{font-size:var(--f-sheet);line-height:1.08;overflow-wrap:anywhere}
-.pagetop>div{min-width:0}
 .pnum{display:flex;align-items:center;gap:12px}
 .pnum p{margin:0;min-width:0}
 .pnum b{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-big);line-height:1.05;font-variant-numeric:tabular-nums}

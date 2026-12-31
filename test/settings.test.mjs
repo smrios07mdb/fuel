@@ -31,6 +31,20 @@ test('a backup file restores the log on a phone with no data', async () => {
   assert.equal(Math.round(reloaded.run('S.weights["2020-01-02"]') * 100) / 100, 81.65);
 });
 
+test('Settings and each of its pages open with the round Back and the title beside it', async () => {
+  const app = openApp();
+  await app.tap('tab', { t: 'settings' });
+  const top = (title, act) => new RegExp(`^<div class="readytop"><button class="btn round" ${act} aria-label="Back to ([^"]+)"><svg[^]*?</svg></button><div><h1>${title}</h1></div></div>`);
+  assert.equal(app.screen().match(top('Settings', 'data-a="home"'))?.[1], 'Foods', 'the website has no Today');
+  for (const [id, [title]] of Object.entries(app.run('Object.fromEntries(Object.entries(SP).map(([k,v])=>[k,[v[0]]]))'))) {
+    await app.tap('sp', { p: id });
+    assert.equal(app.screen().match(top(title, 'data-a="sp" data-p=""'))?.[1], 'Settings', title);
+    assert.doesNotMatch(app.screen(), /‹|class="btn sm back"/, title);
+    await app.tap('sp', { p: '' });
+  }
+  assert.match(app.screen(), top('Settings', 'data-a="home"'));
+});
+
 test('erase shows what goes, waits for the tap, and can be undone', async () => {
   const app = openApp();
   await logByPaste(app, LINES);

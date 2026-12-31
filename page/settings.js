@@ -1148,11 +1148,13 @@ function coloursSec(){
     cells.map(c=>`<div class="ccol"><div class="cdraw">${c}</div></div>`).join('')}</div></div><p class="note">An example. Today shows your own scores on this card.</p>${rows}</div>`;
 }
 const setFld=(label,path,val,extra='')=>`<label class="field"><span class="micro">${label}</span><input data-set="${path}" inputmode="decimal" value="${esc(val)}" ${extra}></label>`;
+/* the head of Settings and of each of its pages: the round Back and the title, as on every page you open */
+const setTop=(title,act,back)=>`<div class="readytop"><button class="btn round" ${act} aria-label="Back to ${back}">${chevron(-1)}</button><div><h1>${title}</h1></div></div>`;
 function vSettings(){
   const p=ui.sp&&SP[ui.sp]?ui.sp:null;
   if(p){
     const[title,body]=SP[p];
-    return `<div class="top"><div><button class="btn sm back" data-a="sp" data-p="">‹ Settings</button><h1>${title}</h1></div></div>`+body();
+    return setTop(title,'data-a="sp" data-p=""','Settings')+body();
   }
   const T=S.targets,P=S.profile,st=S.settings,ba=backupAge(),u=wUnit(),gname=holding()?'Holding at Maintain':(GOALS.find(x=>x[0]===T.goal)||[])[1]||'Custom';
   const hk=Object.keys(S.health).sort().pop();
@@ -1167,7 +1169,7 @@ function vSettings(){
     :!set?lead(app?'Apple Health is not connected yet.':'Apple Health is not set up yet.',['Set up Health','data-a="sp" data-p="health"'])
     :lead(targetLine(),['Edit targets','data-a="sp" data-p="targets"']);
   const row=(id,sub,bad)=>`<button class="row" data-a="sp" data-p="${id}"><span class="ricon${id==='health'?' pink':''}" aria-hidden="true"><svg viewBox="0 0 24 24">${SP_ICONS[id]}</svg></span><span class="nm">${SP[id][0]}${sub?`<small>${bad?`<span class="chip sun">${sub}</span>`:sub}</small>`:''}</span>${CHEV}</button>`;
-  return `<div class="top"><div><button class="btn sm back" data-a="home">‹ ${hasToday()?'Today':'Foods'}</button><h1>Settings</h1></div></div>${top}
+  return `${setTop('Settings','data-a="home"',hasToday()?'Today':'Foods')}${top}
   <div class="sec">${sech('You')}<div class="card list inset">
     ${row('targets',gname+' · '+fmt(aimFor(false).kcal)+' kcal '+(restPays()?'on rest days':'a day')+(trainSays()?' · '+fmt(aimFor(true).kcal)+' on training days':'')+' · '+r0(T.p)+' g protein'+(T.goalKg?' · goal '+r1(toDisp(T.goalKg))+' '+u:''))}
     ${row('profile',(P.sex==='f'?'Female':'Male')+' · '+P.age+' years · '+P.heightCm+' cm · weight in '+u)}
