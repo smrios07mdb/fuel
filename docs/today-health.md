@@ -321,7 +321,7 @@ Sergio approved these on Dec 24, 2026 ("Yes, build from these"). The pictures ar
 - **How to do it** ([picture](today-health/train/06-how-to-do-it.png)) unfolds in the sheet: The plan, Last time, Target with "Use target", Cue, For this day, How to progress, Load step. **Warm-up sets**, **Rest time** and **Move up or down** unfold the same way ([picture](today-health/train/07-rest-and-move.png)).
 - **Below Next** ([picture](today-health/train/08-done-and-skipped.png), [skipped, opened](today-health/train/09-skipped-open.png)): "Done" lists finished and skipped exercises, and a tap opens one again. "Logged before the plan changed" is last.
 - **Saved on the watch with sets left**: the day opens as any other, with its sets to do. The line under its name ends "Saved on your watch." When the save arrives, Train moves on from that day.
-- **Day done** ([picture](today-health/train/10-day-done.png)): a card with proud Tor, the sets and minutes, "Open the next day", the cycle's note, then everything under "Done". On the last day of the current block, with another block still to do, a filled button names the next one in load order ("Start Made-up block B") and starts it on a tap; nothing changes without the tap. A last day that was all skipped, or saved on the watch with sets left, has the same button with no card.
+- **Day done** ([picture](today-health/train/10-day-done.png)): a card with the lime Workout done cell (`docs/look.md`), "Open the next day", the cycle's note, then everything under "Done". On the last day of the current block, with another block still to do, a filled button names the next one in load order ("Start Made-up block B") and starts it on a tap; nothing changes without the tap. A last day that was all skipped, or saved on the watch with sets left, has the same button with no card.
 - **Correcting a set** ([picture](today-health/train/11-correct-a-set.png)): a tap on a done set opens it with "Save" and "Mark not done". While it is open the next set is a plain line, so no lime button shows. With no note the card shows nothing under the name ([picture](today-health/train/12-no-note.png), [sheet](today-health/train/13-no-note-sheet.png)).
 
 ## Progress
@@ -409,7 +409,7 @@ The iPhone app is still for iPhone only and upright, so an iPad shows it as a sm
 
 ![Every piece](today-health/cells-and-icons.png)
 
-- Tor with a number is the ATP score ("Tor is the ATP score" above). Without one, Tor is proud or asleep, on screens with no score, such as Day done and the empty ones. Crossed eyes and a plaster are not a mood: they say something is wrong, on "mTOR did not open". Tor is on a screen once at most. Icons and the days of the week chart do not count.
+- Tor with a number is the ATP score ("Tor is the ATP score" above). Without one, Tor is asleep, on screens with no score, such as the empty ones. Crossed eyes and a plaster are not a mood: they say something is wrong, on "mTOR did not open". Tor is on a screen once at most. Icons and the days of the week chart do not count.
 - The 16 icons of `docs/body.md` stand. Four are new, in the same hand: weight, paste a meal, copy last day, this week.
 - Tab icons: a cell, a flask, two atoms on a bond, a slim DNA twist. The plus has a dotted ring.
 

@@ -204,13 +204,13 @@ Train and focus mode show the same sets (`docs/today-health.md`). Focus mode dif
 
 ### Workout done
 
-A finished workout in focus mode: "5 of 5 sets done." and the muscle fibres, then a lime cell. The cell has a 10px ink wall with white beads on it, uneven corners and a shadow 6 right and 7 down. In it: "Workout done", the sets and minutes, and a tick in a round white button shape.
+A finished workout looks the same on Train and in focus mode: a lime cell. The cell has a 10px ink wall with white beads on it, uneven corners and a shadow 6 right and 7 down. In it: the day's name and "done", the sets and minutes, and the drawing for Weights (below), as on the watch's Done page. On Train it sits on a card, above the buttons for what is next. In focus mode "5 of 5 sets done." and the muscle fibres are above it.
 
 ### Workout drawings
 
 Every kind of workout has its own drawing: Tor doing it, with a prop from biology (`docs/design/dec30-workout-icons`, set B, picked by Sergio on Dec 30, 2026). A rope of DNA for Jump rope, plates that are mitochondria for Weights, a flagellum for Swim, a virus to punch for Boxing. A kind with no drawing of its own has Tor flexing over a pulse.
 
-- It sits in the 44 by 44 square at the start of a workout's row in My day, and at the top of the workout's page.
+- It sits in the 44 by 44 square at the start of a workout's row in My day, at the top of the workout's page, and in the Workout done cell.
 - Tor is the look's lime, flat, with ink arms and legs and round fists and feet. His face is two eyes and a smile.
 - Every drawing has its own shape, so no kind is told apart by colour alone. No letters, no Apple symbols, no emoji.
 - The square's ground sorts the kinds into four families, and says nothing else: sun for fast cardio, lilac for strength, aqua for water and outdoors, pink for sport, yoga and the rest. Here sun does not say "look again", aqua does not say "eaten" and pink does not say "body".
@@ -247,7 +247,9 @@ Colour is never the only sign: put the word or the number beside it.
 
 ### Sheet
 
-Rises from the bottom as a page-colour panel: ink border on the top and sides, top corners 20 (28 on graph paper), no shadow. Behind it, ink at 60% opacity. A DM Sans 16 label, a Bricolage 28 title, and a round 44 close button at the top right. Padding 16. Fields are card colour with an ink border, corners 14, 48 high. The sheet's main button is full width at the end of its content.
+Rises from the bottom as a page-colour panel: ink border on the top and sides, top corners 20 (28 on graph paper), no shadow. Behind it, ink at 60% opacity. A DM Sans 16 label, a Bricolage 28 title, and a round 44 close button at the top right. Padding 16. Fields are card colour with an ink border, corners 14, 48 high.
+
+The sheet's main button is lime, full width and the last thing on the sheet: a plain button or a note sits above it. A sheet that erases has no lime button of its own and ends with "Cancel", so the last button is the safe one. A lime button that belongs to one row or field, such as "Add" on a food or "Search" beside its box, stays there.
 
 ### Save bar
 
