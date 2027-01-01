@@ -207,6 +207,40 @@ test('before Apple Health is connected, nothing on Today opens a page', async ({
   await expect(page.locator('#app svg.go, [data-a="cardOpen"]')).toHaveCount(0);
 });
 
+// docs/look.md, "Health drawings"
+test('each row has its drawing, smaller at larger text, where no name takes more than two lines', async ({ context }) => {
+  const { page } = await openToday(context, { rows: ALL.slice(0, 8) });
+  // the square and its drawing, each size that is there once
+  const sizes = rows => page.locator(rows + ' > .hicon').evaluateAll(all => [...new Set(all.map(el =>
+    [el.offsetWidth, el.offsetHeight, Math.round(el.querySelector('svg').getBoundingClientRect().width)].join(' ')))]);
+  const names = () => page.locator('.hread .nm').evaluateAll(all => all.map(nm => {
+    const range = document.createRange();
+    range.selectNodeContents(nm.firstChild);
+    return [nm.firstChild.textContent, new Set([...range.getClientRects()].map(r => Math.round(r.top))).size];
+  }));
+  await page.evaluate(rows => { localStorage.setItem('fuel.body.rows', JSON.stringify(rows)); render(); }, ALL);
+  await expect(page.locator('.hread > .hicon[aria-hidden="true"]')).toHaveCount(10);
+  expect(await sizes('.hread')).toEqual(['36 36 28']);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => { document.documentElement.style.setProperty('--grow', 1.2); document.documentElement.classList.add('grown'); });
+  expect(await sizes('.hread')).toEqual(['30 30 23']);
+  expect((await names()).filter(([, lines]) => lines > 2)).toEqual([]);
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await shot(page, 'today-390-large');
+  // on the narrowest iPhone the number goes under a name, which keeps its words beside the drawing
+  await page.evaluate(() => { document.documentElement.style.setProperty('--grow', 1); document.documentElement.classList.remove('grown'); });
+  await page.setViewportSize({ width: 320, height: 568 });
+  expect((await names()).filter(([, lines]) => lines > 2)).toEqual([]);
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  // the Edit list has them smaller, and paler in a hidden row
+  await page.evaluate(rows => { localStorage.setItem('fuel.body.rows', JSON.stringify(rows)); render(); }, ALL.slice(0, 8));
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await expect(page.locator('.numrow > .hicon')).toHaveCount(10);
+  expect(await sizes('.numrow')).toEqual(['24 24 19']);
+  await expect(page.locator('.numrow.off > .hicon').first()).toHaveCSS('opacity', '0.55');
+  await expect(page.locator('.numrow:not(.off) > .hicon').first()).toHaveCSS('opacity', '1');
+});
+
 // The rows and the drawings, as drawn: the arrow at the row's right end, and no word broken in two.
 test('the arrows sit where they are drawn, and no row breaks a word', async ({ context }) => {
   test.setTimeout(90_000); // six screen sizes, each with every row and a picture

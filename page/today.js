@@ -81,6 +81,9 @@ function torShapes(n,fill,eyes,{arms,mouth,line=2,edge:wall='ink',ink:dark='ink'
   return `${flex}<path class="blob" d="${TOR_BODY}" ${edge(fill)}${n===null?' stroke-dasharray="4 4"':''}/>${eye(21.5)}${eye(34.5)}${z}${
     mouth?curve('M22.500 26q5.500 5.500 11 0',1.8):''}${said&&`<text x="28" y="40" text-anchor="middle" font-size="${said.length>2?17.6:22}" style="${paint(dark)};font-family:var(--display);font-weight:800">${said}</text>`}`;
 }
+/* Tor's outline in a health drawing: his own (TOR_BODY, in a box of 56) moved to x, y, with r half his width, and green
+   as everywhere. The line is divided by the scale, so it is as thick as the others */
+const torIn=(x,y,r)=>`<path d="${TOR_BODY}" transform="translate(${x} ${y}) scale(${(r/26.2).toFixed(4)}) translate(-28 -28)" style="fill:var(--lime);stroke-width:calc(var(--lw,2) * ${(26.2/r).toFixed(4)}px)" class="k"/>`;
 /* the drawings of docs/body/source/gen.py, in the colours' names */
 const BODY_ICONS={
  sleep:'<path d="M16 7c5 0 9 3.500 9.500 8.500S23 26 16.500 26 6.500 22.500 6.500 16 11 7 16 7z" style="fill:var(--violet-tint)" class="k"/><path d="M11.500 16.500q1.500 1.500 3 0M17.500 16.500q1.500 1.500 3 0M15 20.500q1 .800 2 0" fill="none" class="k"/><path d="M23 3h4l-4 4h4" fill="none" style="stroke:var(--ink)" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -89,21 +92,27 @@ const BODY_ICONS={
  load:'<rect x="4" y="8" width="24" height="16" rx="5" style="fill:var(--pink)" class="k"/><path d="M11.500 8.500l-2.500 15M17.500 8.500l-2.500 15M23.500 8.500l-2.500 15" fill="none" class="k"/>',
  eat:'<path d="M11 11l11 4.500M11 11l2.500 12" fill="none" class="k"/><circle cx="11" cy="11" r="6" style="fill:var(--lime)" class="k"/><circle cx="22.500" cy="15.500" r="5" style="fill:var(--aqua)" class="k"/><circle cx="13.500" cy="24" r="4" style="fill:var(--sun)" class="k"/>',
  cardio:'<rect x="3" y="9" width="26" height="14" rx="7" style="fill:var(--pink)" class="k"/><path d="M8 16c1.500-4 2.500 4 4 0s2.500 4 4 0 2.500 4 4 0 2.500 4 4 0" fill="none" class="k"/>',
- hrv:'<path d="M16 27C6 20 4 14.500 4 11.500a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0 3-2 8.500-12 15.500z" style="fill:var(--pink)" class="k"/><path d="M7.500 15h4l2-4 3 8 2-4h6" fill="none" class="k"/>',
- rhr:'<path d="M16 27C6 20 4 14.500 4 11.500a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0 3-2 8.500-12 15.500z" style="fill:var(--pink)" class="k"/><path d="M9.500 13.500q1.500 1.500 3 0M19.500 13.500q1.500 1.500 3 0M15 18q1 .800 2 0" fill="none" class="k"/>',
- breath:'<path d="M13 13.500h6M13 18.500h6" fill="none" class="k"/><circle cx="9" cy="16" r="6" style="fill:var(--violet-tint)" class="k"/><circle cx="23" cy="16" r="6" style="fill:var(--violet-tint)" class="k"/>',
- steps:'<ellipse cx="11" cy="21" rx="3.500" ry="6" transform="rotate(-14 11 21)" style="fill:var(--lime)" class="k"/><ellipse cx="21" cy="11" rx="3.500" ry="6" transform="rotate(14 21 11)" style="fill:var(--lime)" class="k"/>',
+ hrv:'<path d="M16.500 16.500q7 2.500 8 8" fill="none" class="k"/><circle cx="25" cy="26" r="3.300" style="fill:var(--lilac)" class="k"/><path d="M12.500 2l2.700 5.400 5.800-2.200-2.200 5.800 5.200 3.200-5.800 2 .800 6.300-5.500-3.500-5 4.500.500-6.700-6-1.300 4.800-3.800-2.800-5.900 6 2.200z" style="fill:var(--lilac)" class="k"/><circle cx="12.800" cy="12.800" r="2.300" style="fill:var(--ink)"/>',
+ rhr:'<rect x="9" y="1.800" width="5.600" height="10" rx="1.800" transform="rotate(-8 12 7)" style="fill:var(--white)" class="k"/><path d="M18 11.500V7.500a3.600 3.600 0 0 1 7.200 0V9.500" fill="none" class="k" style="stroke-width:calc(2.600px + var(--lw,2) * 2px)"/><path d="M18 11.500V7.500a3.600 3.600 0 0 1 7.200 0V9.500" fill="none" style="stroke:var(--white)" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 30C8 25.500 4.500 20.500 4.500 15.500c0-4 3-7 6.300-7 2 0 4 1 5.200 2.700 1.200-1.700 3.200-2.700 5.200-2.700 3.300 0 6.300 3 6.300 7 0 5-3.500 10-11.500 14.500z" style="fill:var(--pink)" class="k"/><path d="M12 14.500q5.500 3.500 5 10" fill="none" class="k"/>',
+ breath:'<path d="M13.200 10C8 10.500 3 16 3 23.500c0 3 1.800 5 5 5 3.500 0 5.200-2 5.200-5z" style="fill:var(--aqua)" class="k"/><path d="M18.800 10c5.200.500 10.200 6 10.200 13.500 0 3-1.800 5-5 5-3.500 0-5.200-2-5.200-5z" style="fill:var(--aqua)" class="k"/><path d="M16 2.500v9.500M16 12l-2.800 3.800M16 12l2.800 3.800" fill="none" class="k" style="stroke-width:3"/>',
+ steps:`<path d="M8 12.500L3.800 16.500" fill="none" class="k"/><circle cx="3.800" cy="16.500" r="2.200" style="fill:var(--lime);stroke-width:1.800" class="k"/><path d="M13 19.500L8 26.500" fill="none" class="k"/><ellipse cx="8" cy="27" rx="2.900" ry="1.900" transform="rotate(-18 8 26.500)" style="fill:var(--lime);stroke-width:1.800" class="k"/><path d="M19 19.500L23.500 26.500" fill="none" class="k"/><ellipse cx="23.500" cy="27" rx="2.900" ry="1.900" transform="rotate(14 23.500 26.500)" style="fill:var(--lime);stroke-width:1.800" class="k"/><path d="M24 12.500L28.200 9.500" fill="none" class="k"/><circle cx="28.200" cy="9.500" r="2.200" style="fill:var(--lime);stroke-width:1.800" class="k"/>${torIn(16,12,8.6)}<circle cx="13.900" cy="10.300" r="1.460" style="fill:var(--ink)"/><circle cx="20.100" cy="10.300" r="1.460" style="fill:var(--ink)"/><path d="M14.680 14.060q2.320 2.750 4.640 0" fill="none" class="k" style="stroke-width:1.600"/>`,
  ontime:'<circle cx="16" cy="16" r="12" style="fill:var(--white)" class="k"/><circle cx="16" cy="16" r="8.500" style="fill:var(--violet-tint)" class="k"/><path d="M16 16v-5M16 16l3.500 2.500" fill="none" class="k"/>',
- burn:'<path d="M18.500 3L8 18h6.500L12 29l12-16h-7z" style="fill:var(--sun)" class="k"/>',
- temp:'<path d="M13 4h6v14.500a5.500 5.500 0 1 1-6 0z" style="fill:var(--white)" class="k"/><path d="M16 12v9" fill="none" class="k"/><circle cx="16" cy="23" r="2.500" style="fill:var(--pink)" class="k"/><path d="M11.500 4h9" fill="none" class="k"/>',
+ burn:'<g transform="rotate(-20 16 18)"><rect x="3" y="11.500" width="26" height="14.500" rx="7.250" style="fill:var(--pink)" class="k"/><path d="M9.500 12.500v6.500M14 25v-6.500M18.500 12.500v6.500M23 25v-6.500" fill="none" class="k"/></g><path d="M4.500 4.500l2 2.800M10.500 2v3.300M2 10.200l3.200 1" fill="none" class="k"/>',
+ temp:`<path d="M11.500 1.800q-3.200 2.300 0 4.600t0 4.600M20.500 1.800q-3.200 2.300 0 4.600t0 4.600" fill="none" class="k" style="stroke-width:calc(var(--lw,2) * 1px + .600px)"/><path d="M7.700 22.800L3.800 26.200" fill="none" class="k"/><circle cx="3.800" cy="26.200" r="2.200" style="fill:var(--lime);stroke-width:1.800" class="k"/><path d="M24.300 22.800L28.200 26.200" fill="none" class="k"/><circle cx="28.200" cy="26.200" r="2.200" style="fill:var(--lime);stroke-width:1.800" class="k"/>${torIn(16,21.8,9)}<circle cx="12.760" cy="20" r="1.530" style="fill:var(--ink)"/><circle cx="19.240" cy="20" r="1.530" style="fill:var(--ink)"/><path d="M13.570 23.960q2.430 2.880 4.860 0" fill="none" class="k" style="stroke-width:1.600"/>`,
  ready:`<g transform="translate(1 1) scale(.536)">${torShapes('','lime','open',{mouth:true})}</g>`, // Tor with a mouth and no number
  run:'<path d="M18.500 11.500L14 19l6 3.500-2 6.500M14 19l-3.500 5.500H5" fill="none" class="k"/><path d="M17.500 13l-6-1-2 4M17.500 13l3.500 4 5-1" fill="none" class="k"/><path d="M3.500 6.500h6M5 10.500h3" fill="none" class="k"/><circle cx="21" cy="7" r="4" style="fill:var(--pink)" class="k"/>',
  bike:'<circle cx="7.500" cy="21.500" r="5.500" style="fill:var(--white)" class="k"/><circle cx="24.500" cy="21.500" r="5.500" style="fill:var(--white)" class="k"/><path d="M7.500 21.500l5-8h8.500l-5 8h-8.500M12.500 13.500l3.500 8M24.500 21.500L19.500 9h3.500M10 10.500h5" fill="none" class="k"/><circle cx="16" cy="21.500" r="2.200" style="fill:var(--lime)" class="k"/>',
  swim:'<path d="M5 16.500l8-7 5 7.500" fill="none" class="k"/><circle cx="23" cy="12.500" r="4" style="fill:var(--pink)" class="k"/><path d="M3 21.500q3.200-3 6.500 0t6.500 0t6.500 0t6.500 0M3 27q3.200-3 6.500 0t6.500 0t6.500 0t6.500 0" fill="none" class="k"/>',
  rope:'<path d="M5.500 14.500C3 34 29 34 26.500 14.500" fill="none" class="k"/><path d="M16 12v8M16 20l-4 4.500M16 20l4 4.500M16 14.500H6M16 14.500h10" fill="none" class="k"/><circle cx="16" cy="7" r="4.500" style="fill:var(--pink)" class="k"/><circle cx="5.500" cy="14.500" r="2.300" style="fill:var(--lime)" class="k"/><circle cx="26.500" cy="14.500" r="2.300" style="fill:var(--lime)" class="k"/>',
  yoga:'<ellipse cx="16" cy="27" rx="12.500" ry="2.800" style="fill:var(--lime)" class="k"/><path d="M16 11.500v9M16 13.500L10.500 17.500 6 21M16 13.500l5.500 4 4.500 3.500M16 20.500L5.500 24.500l15.500.500M16 20.500l10.500 4-15.500.500" fill="none" class="k"/><circle cx="16" cy="7" r="4.500" style="fill:var(--pink)" class="k"/>',
- vo2:'<path d="M16 3v8M16 11l-6 6M16 11l6 6M12 15l1.500 7M20 15l-1.500 7" fill="none" class="k"/><circle cx="8" cy="19.500" r="4" style="fill:var(--violet-tint)" class="k"/><circle cx="24" cy="19.500" r="4" style="fill:var(--violet-tint)" class="k"/><circle cx="13.500" cy="25" r="3.200" style="fill:var(--violet-tint)" class="k"/><circle cx="18.500" cy="25" r="3.200" style="fill:var(--violet-tint)" class="k"/>',
+ vo2:'<g transform="rotate(-18 14.500 18.500)"><ellipse cx="14.500" cy="18.500" rx="11.800" ry="9.200" style="fill:var(--pink)" class="k"/><ellipse cx="14.500" cy="18.500" rx="5.800" ry="3.700" style="fill:var(--pink-tint)" class="k"/></g><circle cx="26" cy="4.800" r="3" style="fill:var(--aqua);stroke-width:2" class="k"/><circle cx="28.800" cy="11.500" r="1.600" style="fill:var(--aqua);stroke-width:2" class="k"/>',
+ torclock:`<circle cx="22.500" cy="9.500" r="8" style="fill:var(--white)" class="k"/><path d="M22.500 9.500V4.800M22.500 9.500h4.200" fill="none" class="k" style="stroke-width:calc(var(--lw,2) * 1px + .300px)"/>${torIn(12,20,10)}<g transform="translate(12 20) rotate(-6)"><path d="M-5.800-2q2.200 3 4.400 0M1.400-2q2.200 3 4.400 0" fill="none" class="k" style="stroke-width:1.600"/><path d="M-2.700 2.400q2.700 3.200 5.400 0" fill="none" class="k" style="stroke-width:1.600"/></g>`,
+ torsleep:`<rect x="1.800" y="19" width="28.400" height="10.500" rx="5" style="fill:var(--white)" class="k"/>${torIn(14.5,15,9.4)}<g transform="translate(14.500 15) rotate(-6)"><path d="M-5.460-1.880q2.080 2.880 4.150 0M1.310-1.880q2.080 2.880 4.150 0" fill="none" class="k" style="stroke-width:1.600"/><path d="M-2.540 2.260q2.540 3.010 5.080 0" fill="none" class="k" style="stroke-width:1.600"/></g><path d="M24.500 2.500h4.500l-4.500 5h4.500" fill="none" class="k" style="stroke-width:2"/>`,
+ torscale:`<rect x="4.500" y="24.200" width="23" height="6" rx="2.600" style="fill:var(--white)" class="k"/><circle cx="16" cy="27.200" r="1.300" style="fill:var(--ink)"/><path d="M8 13.500L5.200 17.800" fill="none" class="k"/><circle cx="5.200" cy="17.800" r="2.200" style="fill:var(--lime);stroke-width:1.800" class="k"/><path d="M24 13.500L26.800 17.800" fill="none" class="k"/><circle cx="26.800" cy="17.800" r="2.200" style="fill:var(--lime);stroke-width:1.800" class="k"/><ellipse cx="12.600" cy="22.200" rx="3" ry="1.900" style="fill:var(--lime);stroke-width:1.800" class="k"/><ellipse cx="19.400" cy="22.200" rx="3" ry="1.900" style="fill:var(--lime);stroke-width:1.800" class="k"/>${torIn(16,12,8.8)}<circle cx="12.830" cy="10.240" r="1.500" style="fill:var(--ink)"/><circle cx="19.170" cy="10.240" r="1.500" style="fill:var(--ink)"/><path d="M13.620 14.110q2.380 2.820 4.750 0" fill="none" class="k" style="stroke-width:1.600"/>`,
 };
+/* a health number's drawing in its square: on Today's list, and small in the Edit list (docs/look.md, "Health drawings").
+   VoiceOver skips it */
+const hicon=(k,small)=>`<span class="hicon${small?' sm':''}" aria-hidden="true"><svg viewBox="0 0 32 32">${BODY_ICONS[k]}</svg></span>`;
 const bicon=(k,bg='pinkt',small)=>`<span class="bi ${bg}${small?' sm':''}" aria-hidden="true"><svg viewBox="0 0 32 32">${FOOD_ICONS[k]||BODY_ICONS[k]}</svg></span>`;
 /* ---------- workout drawings ---------- */
 /* Tor doing each kind of workout, with a prop from biology: set B of docs/design/dec30-workout-icons, picked by Sergio on
@@ -482,7 +491,7 @@ function reading(n,now){
   else if(n.id==='asleep'){show=v=>hmm(Math.round(v/60));amount=v=>v<3600?Math.round(v/60)+' min':hmm(Math.round(v/60))+' h'}
   else if(n.id==='steps'&&now)cap='so far';
   else if(n.id==='burn'&&now)cap+=' so\u00a0far'; // a narrow line breaks before both words, never between them
-  if(n.measured)cap+=' on '+shortDate(n.measured);
+  if(n.measured)cap+=' on\u00a0'+shortDate(n.measured).replace(' ','\u00a0'); // a date stays whole
   return {name,icon,value,usual,diff,cap,amount,shown:value==null?null:show(value)};
 }
 function readingChip(n,{value,usual,diff,amount},short){ // on its page and, shorter, in its row on Today: the heading there says "against usual"
@@ -496,7 +505,7 @@ function readingChip(n,{value,usual,diff,amount},short){ // on its page and, sho
 function healthRow(n,now,bare){
   const r=reading(n,now),{name,value,cap,shown}=r,unit=value==null||cap===name.toLowerCase()?'':cap; // "steps" under Steps says it twice
   const page=n.id==='asleep'?'Sleep':name; // hours of sleep has no page of its own
-  return `<button class="row hread" data-a="cardOpen" data-id="${n.id==='asleep'?'sleep':n.id}"><span class="nm">${name}${unit&&`<small aria-hidden="true">${unit}</small>`}${
+  return `<button class="row hread" data-a="cardOpen" data-id="${n.id==='asleep'?'sleep':n.id}">${hicon(r.icon)}<span class="nm">${name}${unit&&`<small aria-hidden="true">${unit}</small>`}${
     n.daily?'<small>Apple’s value for the day</small>':''}</span><span class="hend"><span class="val"><b>${shown??NONE}</b>${unit&&`<i class="sr"> ${unit}</i>`}</span>${bare?'':readingChip(n,r,true)}${CHEV}</span>${opensWords(page)}</button>`;
 }
 function noWatchLine(){ // in place of a reminder, once a day's burn was looked for and is not there
@@ -527,7 +536,7 @@ function editNumbers(){
   const on=bodyRows(),row=id=>{const name=NUMS[id][0],i=on.indexOf(id);
     const act=(attrs,label,off)=>`<button tabindex="-1" ${attrs} data-id="${id}" aria-label="${label}"${off?' disabled':''}></button>`;
     const move=(n,word)=>act(`data-a="bodyMove" data-n="${n}"`,`Move ${name} ${word}`,!on[i+n]);
-    return `<div class="numrow${i<0?' off':''}" role="group" tabindex="0" data-id="${id}" aria-label="${rowPlace(id,on)}" aria-describedby="numkeys"><span class="nm">${name}</span><span class="numacts">${
+    return `<div class="numrow${i<0?' off':''}" role="group" tabindex="0" data-id="${id}" aria-label="${rowPlace(id,on)}" aria-describedby="numkeys">${hicon(NUMS[id][1],true)}<span class="nm">${name}</span><span class="numacts">${
       i<0?'':move(-1,'up')+move(1,'down')}${act('data-a="bodyRow"',(i<0?'Show ':'Hide ')+name)}</span>${GRIP}</div>`};
   sheet('Health today',`<p class="note" style="margin-bottom:12px">Drag a row to move it. Drag it below Hidden to take it off Today.</p><p id="numkeys" hidden>The up and down arrow keys move it. Return shows or hides it.</p>
     <div class="card" id="numlist"><h3>Shown on Today</h3>${on.map(row).join('')}<h3 data-hidden>Hidden</h3>${hiddenRows(on).map(row).join('')}</div>
@@ -1016,8 +1025,8 @@ Object.assign(A,{
 const BODY_ROWS='fuel.body.rows';
 /* the readings a cell can show: name, icon, unit */
 const NUMS={hrv:['Heart rate variability','hrv','ms'],resting:['Resting heart rate','rhr','bpm'],breathing:['Breathing rate','breath','a minute'],
-  steps:['Steps','steps','steps'],onTime:['Sleep on time','ontime','%'],burn:['Burn from your watch','burn','kcal'],wrist:['Wrist temperature','temp','°C'],
-  vo2max:['VO2 max','vo2','ml/kg/min'],weight:['Weight','weight',''],asleep:['Hours of sleep','sleep','h']};
+  steps:['Steps','steps','steps'],onTime:['Sleep on time','torclock','%'],burn:['Burn from your watch','burn','kcal'],wrist:['Wrist temperature','temp','°C'],
+  vo2max:['VO2 max','vo2','ml/kg/min'],weight:['Weight','torscale',''],asleep:['Hours of sleep','torsleep','h']};
 const NUMS_FIRST=['hrv','resting','breathing','onTime','steps','burn'];
 function bodyRows(){
   try{const list=JSON.parse(localStorage.getItem(BODY_ROWS));if(Array.isArray(list))return [...new Set(list)].filter(id=>Object.hasOwn(NUMS,id))}catch(e){}

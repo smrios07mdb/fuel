@@ -523,7 +523,7 @@ test('Edit chooses the readings on Today and their order, and they stay over a r
   for (const id of ['wrist', 'weight', 'asleep', 'vo2max']) await app.tap('bodyRow', { id });
   await app.tap('bodyMove', { id: 'weight', n: '-1' });
   assert.deepEqual(JSON.parse(storage.getItem('fuel.body.rows')), ['onTime', 'burn', 'weight', 'wrist', 'asleep', 'vo2max'], 'the ids shown, in order');
-  const names = a => [...a.screen().matchAll(/<button class="row hread"[^>]*><span class="nm">([^<]+)/g)].map(m => m[1]);
+  const names = a => [...a.screen().matchAll(/<button class="row hread"[^>]*><span class="hicon"[\s\S]*?<span class="nm">([^<]+)/g)].map(m => m[1]);
   assert.deepEqual(names(app), ['Sleep on time', 'Burn from your watch', 'Weight', 'Wrist temperature', 'Hours of sleep', 'VO2 max']);
   const seen = words(app.screen());
   // Weight is shown in the unit of the profile, with its difference worked out in that unit.
@@ -1257,11 +1257,64 @@ test('every Body icon is the drawing in docs/body/source/gen.py', () => {
   const gen = read('docs/body/source/gen.py');
   const icons = html.match(/const BODY_ICONS=\{[\s\S]*?\n\};/)[0];
   const paths = [...icons.matchAll(/ d="([^"]+)"/g)].map(m => m[1]);
-  assert.equal(icons.match(/^ \w+:/gm).length, 20);
+  assert.equal(icons.match(/^ \w+:/gm).length, 23);
   assert.ok(paths.length >= 20);
   const heart = gen.match(/^HEART='([^']+)'/m)[1];
   for (const d of paths) assert.ok(gen.includes(d) || d === heart, d);
   for (const [, shape] of icons.matchAll(/<(?:circle|ellipse|rect) ([^>]*?)(?: style| class)/g)) assert.ok(gen.includes(shape.replace(/ fill="none"$/, '')), shape);
+});
+
+// docs/look.md, "Health drawings": the ten of docs/design/jan01-health-icons that Sergio picked on Jan 1, 2027.
+const healthDrawings = app => app.json('Object.entries(NUMS).map(([id, n]) => [id, n[1], BODY_ICONS[n[1]]])');
+
+test('every health number has a drawing of its own, and only Tor in it is lime', () => {
+  const app = openApp(), drawn = healthDrawings(app);
+  assert.equal(drawn.length, 10);
+  assert.equal(new Set(drawn.map(d => d[2])).size, 10, 'no two numbers share one');
+  for (const [id, name, art] of drawn) {
+    assert.ok(art, `${id} has the drawing ${name}`);
+    assert.doesNotMatch(art, /--(sun|orange|red|coral)\b/, name);
+    // green is Tor: his outline, and the fists and feet at the end of his arms and legs
+    const green = (art.match(/<\w+ [^>]*--lime[^>]*>/g) || []).filter(tag => !/ (rx="(2\.900|3)"|r="2\.200") /.test(tag));
+    const tor = ['torclock', 'torsleep', 'torscale', 'steps', 'temp'].includes(name);
+    assert.equal(green.length, tor ? 1 : 0, name);
+    if (tor) assert.ok(green[0].includes(`d="${app.run('TOR_BODY')}"`), `${name} has Tor's own outline`);
+    else assert.doesNotMatch(art, /--lime/, name);
+  }
+});
+
+test('Tor in a health drawing is where docs/body/source/gen.py puts him', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'body-icons-'));
+  let sheet;
+  try {
+    execFileSync('python3', ['-I', fileURLToPath(new URL('../docs/body/source/gen.py', import.meta.url))], { cwd: dir });
+    sheet = readFileSync(join(dir, 'preview', 'Icons.html'), 'utf8');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const app = openApp();
+  const placed = healthDrawings(app).flatMap(([, , art]) => [...art.matchAll(/ d="[^"]+" transform="translate\([^"]+"/g)].map(m => m[0]));
+  assert.equal(placed.length, 5);
+  for (const tor of placed) assert.ok(sheet.includes(tor), tor.slice(-60));
+});
+
+test('each row on Today and in the Edit list starts with its drawing, which VoiceOver skips', async () => {
+  const { app } = await openBody();
+  const drawing = (id, small) => app.run(`hicon(NUMS.${id}[1]${small ? ', true' : ''})`);
+  assert.match(drawing('hrv'), /^<span class="hicon" aria-hidden="true"><svg viewBox="0 0 32 32">/);
+  const rows = [...app.screen().matchAll(/<button class="row hread" data-a="cardOpen" data-id="(\w+)">/g)];
+  assert.equal(rows.length, 6);
+  for (const row of rows) assert.ok(app.screen().slice(row.index + row[0].length).startsWith(drawing(row[1]) + '<span class="nm">'), row[1]);
+  await app.tap('bodyEdit');
+  const listed = [...app.sheet().matchAll(/<div class="numrow[^>]*data-id="(\w+)"[^>]*>/g)];
+  assert.equal(listed.length, 10);
+  for (const row of listed) assert.ok(app.sheet().slice(row.index + row[0].length).startsWith(drawing(row[1], true) + '<span class="nm">'), row[1]);
+});
+
+test('the date of a measured number never breaks between the month and the day', async () => {
+  const { app } = await openBody();
+  const said = app.run(`reading({ id: 'vo2max', value: 47.2, usual: 46.8, diff: 0.4, measured: '2029-12-28' }).cap`);
+  assert.equal(said, 'ml/kg/min on\u00a0Dec\u00a028');
 });
 
 // docs/today-health.md: the health-first design that building tasks copy.

@@ -267,6 +267,8 @@ What is being read above the cell is a dashed wait row (`docs/look.md`, "Waiting
 
 ### The readings
 
+Each row starts with the number's drawing, and so does each row of the Edit list (`docs/look.md`, "Health drawings"). The row still opens the number's page.
+
 A chip is lime when the reading is on the good side of the usual, sun when it is on the bad side, and white when it is the same or when neither side is good (Burn). An arrow up or down sits in the chip, beside the difference alone: "4", "3" or "Same". The heading says it is against the usual, and VoiceOver says "4 above usual". A reading's own page writes the words out.
 
 Today says "nothing yet" once, for any number of rows (Sergio's approval of Dec 31, 2026, [how it looks](design/dec31-after-the-week/README.md#4-today-says-nothing-yet-once)):
