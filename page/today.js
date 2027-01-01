@@ -491,21 +491,30 @@ function readingChip(n,{value,usual,diff,amount},short){ // on its page and, sho
   const tone=n.tone==='good'?' lime':n.tone==='look'?' sun':'';
   return value==null?'':word?`<span class="chip${tone}">${diff?arrow(diff>0):''}${word}</span>`:usual==null?'<span class="chip">No usual yet</span>':'';
 }
-/* a reading as one row: its name with the unit under it, the number, the chip. VoiceOver hears the unit after the number */
-function healthRow(n,now){
+/* a reading as one row: its name with the unit under it, the number, the chip. VoiceOver hears the unit after the number.
+   bare: no chip, as the line over the rows says it for all of them */
+function healthRow(n,now,bare){
   const r=reading(n,now),{name,value,cap,shown}=r,unit=value==null||cap===name.toLowerCase()?'':cap; // "steps" under Steps says it twice
   const page=n.id==='asleep'?'Sleep':name; // hours of sleep has no page of its own
   return `<button class="row hread" data-a="cardOpen" data-id="${n.id==='asleep'?'sleep':n.id}"><span class="nm">${name}${unit&&`<small aria-hidden="true">${unit}</small>`}${
-    n.daily?'<small>Apple’s value for the day</small>':''}</span><span class="hend"><span class="val"><b>${shown??NONE}</b>${unit&&`<i class="sr"> ${unit}</i>`}</span>${readingChip(n,r,true)}${CHEV}</span>${opensWords(page)}</button>`;
+    n.daily?'<small>Apple’s value for the day</small>':''}</span><span class="hend"><span class="val"><b>${shown??NONE}</b>${unit&&`<i class="sr"> ${unit}</i>`}</span>${bare?'':readingChip(n,r,true)}${CHEV}</span>${opensWords(page)}</button>`;
 }
 function noWatchLine(){ // in place of a reminder, once a day's burn was looked for and is not there
   const y=addDays(today(),-1);
   return noWatch(y)&&Object.keys(S.health).length?`<p class="note" style="margin-top:16px">No watch data for ${parseD(y).toLocaleDateString('en-US',{weekday:'short'})}.</p>`:'';
 }
+/* The rows and their heading (docs/today-health.md, "The readings"). It says "nothing yet" once: one line on a day with
+   no reading, with no rows to edit, and one line when no number among the rows has a usual */
 function healthRows(b,now){
-  const list=bodyRows().map(id=>b.numbers.find(n=>n.id===id)).filter(Boolean);
-  return `<div class="tcells"><div class="hhead"><h2>Health ${now?'today':'that day'}, against usual</h2><button class="textbtn" data-a="bodyEdit">Edit</button></div>${
-    list.length?`<div class="card hrows">${list.map(n=>healthRow(n,now)).join('')}</div>`:'<p class="note">No readings are chosen. Tap Edit to choose some.</p>'}${now?noWatchLine():''}</div>`;
+  const list=bodyRows().map(id=>b.numbers.find(n=>n.id===id)).filter(Boolean),numbered=list.filter(n=>n.value!=null);
+  // a weigh-in or VO2 max can have a number while b.readings is false: the rows then show
+  const none=!b.readings&&list.length&&!numbered.length;
+  const bare=numbered.length&&numbered.every(n=>n.usual==null&&n.diff==null);
+  const rows=none?'<div class="card hnone"><p class="note">No readings from Apple Health yet today.</p></div>'
+    :!list.length?'<p class="note">No readings are chosen. Tap Edit to choose some.</p>'
+    :`${bare?'<p class="note hbare">No usual yet.</p>':''}<div class="card hrows">${list.map(n=>healthRow(n,now,bare)).join('')}</div>`;
+  return `<div class="tcells"><div class="hhead"><h2>Health ${now?'today':'that day'}${none||bare?'':', against usual'}</h2>${
+    none?'':'<button class="textbtn" data-a="bodyEdit">Edit</button>'}</div>${rows}${now?noWatchLine():''}</div>`;
 }
 /* ---------- the list behind Edit ---------- */
 /* One list of two groups: the readings on Today in his order, then the hidden ones, always in the order of NUMS. A row is
@@ -733,10 +742,12 @@ function vToday(){
   let h;
   // My day stays, and what the night gave is held back until the note is answered or skipped
   if(due)return head+`<div class="reads tgrid broad">${noteCard(k)+myDay(k,b,workout)}</div>`;
-  const empty=()=>({numbers:bodyRows().map(id=>({id}))}); // every row with two dashes
   if(!healthOn())h=cellCard({state:'unlinked'},k,workout).html+myDay(k,null,workout);
   else if(!b)h=above(readState(bodyRead(),'Reading this day…'))+rest;
-  else if(!b.ok)h=cellCard({state:'failed'},k,workout).html+myDay(k,null,workout)+healthRows(empty(),now)+todayLinks();
+  else if(!b.ok){ // nothing is known, so there are no health rows. The reminder about an earlier day's watch data stays
+    const watch=now?noWatchLine():'';
+    h=cellCard({state:'failed'},k,workout).html+myDay(k,null,workout)+(watch&&`<div class="tcells">${watch}</div>`)+todayLinks();
+  }
   else if(b.updating&&!b.readings)h=wait(b)+rest;
   else if(b.updating&&now){
     const last=any?cellCard(b,from,todayWorkout(from)):{html:'',starts:false}; // of a day before, it has no button
@@ -935,8 +946,11 @@ function weekChart(r){
   const day=m=>m.to?dates(m.k,m.to):`${wd(m.k)}, ${shortDate(m.k)}`;
   const said=m=>[m.ready==null?`no ${SCORE}`:`${SCORE} ${r0(m.ready)}, ${esc(String(m.band||'').toLowerCase())}`,m.load==null?'no Load':'Load '+one(m.load),m.lift&&'lift'].filter(Boolean).join(' · ');
   if(!wide)charts.weekchart=ms.map((m,i)=>({x:x(i),y:y(m.ready==null?0:m.ready),none:m.ready==null,tip:`${day(m)}<br><span>${said(m)}</span>`}));
+  // "ATP" stands inside the chart, at 14. A week that starts near 100 writes that number there, so in it the name keeps
+  // the higher place, but for larger text, which has no room above
+  const atp=wide&&chartGrow()===1&&ms[0].ready>96?8:14;
   const label=wide?ms.map(m=>day(m)+': '+said(m)).join('. '):`${SCORE} as dots and Load as bars, ${r.span==='half'?'a mark a week for 26 weeks':'a mark a day for 30 days'}. ${r.title}`;
-  return `<div class="chart wkchart"${wide?'':' id="weekchart"'} ${loadInk()}><svg role="img" aria-label="${esc(label)}" viewBox="0 0 ${W} ${H}">${text(0,grow>1?14:8,SCORE,'','start')}${text(0,LT-24,'Load','','start')}
+  return `<div class="chart wkchart"${wide?'':' id="weekchart"'} ${loadInk()}><svg role="img" aria-label="${esc(label)}" viewBox="0 0 ${W} ${H}">${text(0,atp,SCORE,'','start')}${text(0,LT-24,'Load','','start')}
     ${bars}${topped.map(i=>put(i,top(ms[i].load)-5,one(ms[i].load),'v')).join('')}<line class="base" x1="0" x2="${W}" y1="${B}" y2="${B}"/>${line}${dots}${
     named.map(i=>wide?text(x(i),y(ms[i].ready)-17,r0(ms[i].ready),'n'):put(i,y(ms[i].ready)+(i===low?17:-9),r0(ms[i].ready),'b')).join('')}${axis}
     ${wide?'':`<line class="cross" y1="${RT}" y2="${B}" style="display:none"/><circle class="mark crossdot" r="5" style="display:none"/>`}</svg>${wide?'':'<div class="tip"></div>'}</div>`;
