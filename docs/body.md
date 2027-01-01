@@ -822,6 +822,8 @@ The table is on Settings, Apple Health. It is worked out when that page opens an
 
 Drawn, and built last, after the rest is in daily use. One age and a pace, from published study results on sleep, steps, easy and hard cardio time, lifting time (from mTOR's own log), VO2 max, resting heart rate and lean mass. Each habit has a bar with a 6 month and a 30 day marker. It is an estimate, not a medical test, and the screen says so. Ask Sergio before starting it.
 
+Redrawn on Jan 1, 2027 in today's look, as a page opened from a row on Today, in two versions with its icons and states: `docs/design/jan01-body-age`. Sergio picks from those pictures. The picture above is the old one.
+
 ## Not in the first build
 
 - A stress line through the day. The watch does not record heart rhythm often enough outside sleep.
