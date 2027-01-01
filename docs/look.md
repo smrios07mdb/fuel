@@ -212,6 +212,32 @@ Train and focus mode show the same sets (`docs/today-health.md`). Focus mode dif
 
 A finished workout looks the same on Train and in focus mode: a lime cell. The cell has a 10px ink wall with white beads on it, uneven corners and a shadow 6 right and 7 down. In it: the day's name and "done", the sets and minutes, and the drawing for Weights (below), as on the watch's Done page. On Train it sits on a card, above the buttons for what is next. In focus mode "5 of 5 sets done." and the muscle fibres are above it.
 
+### Health drawings
+
+Each health number on Today has its own drawing: one part of the body, or Tor (`docs/design/jan01-health-icons`, picked by Sergio on Jan 1, 2027).
+
+| Number | Drawing |
+| --- | --- |
+| Heart rate variability | a nerve cell, as a star |
+| Resting heart rate | the heart, with its two great vessels |
+| Breathing rate | the lungs |
+| Sleep on time | Tor asleep, with a round clock behind him |
+| Steps | Tor, walking |
+| Burn from your watch | a mitochondrion at work, cut open |
+| Hours of sleep | Tor asleep on a pillow, with a Z |
+| Weight | Tor on the scale |
+| Wrist temperature | Tor, warm, under two heat lines |
+| VO2 max | a red blood cell with oxygen |
+
+- It sits before the name on Today in a 36 square, pale pink with an ink border, the drawing 28 and its line 2.5 in a box of 32. At any text size above the usual one the square is 30 and the drawing 23. It does not grow with the text. Under 360 wide the number goes under its name.
+- The Edit list has it in a 24 square with a line of 2.9, paler in a hidden row. The top of a number's page has the same drawing in its 44 square.
+- The ground is the same for all, so it says nothing about the number. No sun, orange or red, and no lime but Tor's.
+- Tor is his own lime in every one, also asleep. He never holds a number and never takes the score's colour.
+- VoiceOver skips it. The watch has none.
+- The late and early bedtime rows on the Sleep page keep the clock, and so does the bedtime row of "What moved it".
+
+`BODY_ICONS` in `page/today.js` holds each drawing once, and `NUMS` says which a number has.
+
 ### Workout drawings
 
 Every kind of workout has its own drawing: Tor doing it, with a prop from biology (`docs/design/dec30-workout-icons`, set B, picked by Sergio on Dec 30, 2026). A rope of DNA for Jump rope, plates that are mitochondria for Weights, a flagellum for Swim, a virus to punch for Boxing. A kind with no drawing of its own has Tor flexing over a pulse.

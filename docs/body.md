@@ -741,7 +741,7 @@ Sergio, Dec 25, 2026: the watch face showed an ATP nobody could explain from the
 
 ## Icons
 
-Twenty-one icons, each a piece of cell biology, as a nod to mTOR. They sit in a rounded square: 44 in My day, 40 where small, ink border, pink tint ground (lime for a done mTOR workout and for ATP, aqua tint for Eaten). Each is drawn in a 32 box with a 2px ink line.
+Twenty-four icons, each a piece of biology, as a nod to mTOR. They sit in a rounded square: 44 in My day, 40 where small, ink border, pink tint ground (lime for a done mTOR workout and for ATP, aqua tint for Eaten). Each is drawn in a 32 box with a 2px ink line. The ten health numbers have their own, with a thicker line in a smaller square on Today (`docs/look.md`, "Health drawings").
 
 | Icon | Is |
 | --- | --- |
@@ -750,17 +750,20 @@ Twenty-one icons, each a piece of cell biology, as a nod to mTOR. They sit in a 
 | Lifting | two atoms on a bond, as a dumbbell |
 | Eaten | a meal as a molecule: protein, carbs, fat |
 | Cardio | a mitochondrion |
-| Heart rate variability | a heart with its beat running through |
-| Resting heart rate | the same heart, asleep |
-| Breathing rate | O2, two atoms on a double bond |
-| Steps | kinesin footprints |
-| Sleep on time | a petri dish with clock hands |
-| Burn | an ATP spark |
+| Heart rate variability | a nerve cell, as a star |
+| Resting heart rate | the heart, with its two great vessels |
+| Breathing rate | the lungs |
+| Steps | Tor, walking |
+| Bedtime | a petri dish with clock hands |
+| Sleep on time | Tor asleep, with a clock behind him |
+| Hours of sleep | Tor asleep on a pillow |
+| Weight | Tor on the scale |
+| Burn | a mitochondrion at work, cut open |
 | ATP | Tor, awake |
 | Load | a muscle fibre, striped |
 | Body age | a slim DNA twist with lime end caps |
-| Wrist temperature | a test tube as a thermometer |
-| VO2 max | air sacs on a branch |
+| Wrist temperature | Tor, warm |
+| VO2 max | a red blood cell with oxygen |
 | Run | kinesin in a hurry |
 | Bike | two rotors, as on ATP synthase |
 | Swim | a cell with a flagellum, swimming |

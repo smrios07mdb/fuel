@@ -66,6 +66,7 @@
    the name's longest word has no room beside them, they go under it together */
 .reads .card>.hread{position:relative;flex-wrap:wrap;gap:8px}
 .reads .hread>.nm{flex:1 1 0;min-width:min-content;overflow-wrap:normal}
+@media (max-width:359px){.reads .hread>.nm{flex-basis:7em}} /* beside its drawing a name would take a line a word: the number goes under it */
 .hend{display:flex;align-items:center;gap:8px;margin-left:auto}
 .hend svg.chev{flex:none}
 .hread .chip,.rnow .chip,.livecard .chip{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 6px;white-space:normal;line-height:1.2} /* 680 below usual fits one line at 390 */
@@ -218,7 +219,16 @@ button.ccol:active{transform:translate(3px,3px)}
 .bi svg{width:32px;height:32px}
 .bi.sm{width:40px;height:40px;border-radius:13px}
 .bi.sm svg{width:29px;height:29px}
-.bi .k{stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bi .k,.hicon .k{stroke:var(--ink);stroke-width:var(--lw,2);stroke-linecap:round;stroke-linejoin:round}
+.pnum .bi{--lw:2.5} /* the health drawing's line, as on Today's list */
+/* a health number's drawing (docs/look.md, "Health drawings"). It keeps its size when the text grows */
+.hicon{--lw:2.5;flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:var(--line);border-radius:12px;background:var(--pink-tint)}
+.hicon svg{width:28px;height:28px}
+.grown .hicon{width:30px;height:30px;border-radius:10px} /* larger text: the name needs the room */
+.grown .hicon svg{width:23px;height:23px}
+.hicon.sm{--lw:2.9;width:24px;height:24px;border-radius:8px} /* in the Edit list */
+.hicon.sm svg{width:19px;height:19px}
+.numrow.off>.hicon{opacity:.55}
 .pinkt{background:var(--pink-tint)}
 .aquat{background:var(--aqua-tint)}
 .vtint{background:var(--violet-tint)}

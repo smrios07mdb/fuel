@@ -158,14 +158,15 @@ test('in the morning the cell has the names, the drawings and the bars, and one 
   // My day holds what happened: the button names the planned workout, and Sleep is on the card
   await expect(myday(page)).toHaveText([/Walk\s*7:30 to 8:05 AM\s*3\.4 Load/]);
   await expect(page.locator('#app')).not.toContainText(/kcal left|protein|Breakfast|Not done yet/);
-  // six readings as rows of one card, each name on one line with its unit under it, the numbers in one line down
+  // six readings as rows of one card, each name with its unit under it, the numbers in one line down. Beside its drawing
+  // the last name takes two lines, as in the picture Sergio picked from (docs/design/jan01-health-icons)
   const cells = page.locator('.hrows .hread');
   await expect(cells).toHaveCount(6);
   await expect(cells.locator('.nm')).toHaveText(['Heart rate variabilityms', 'Resting heart ratebpm', 'Breathing ratea minute', 'Sleep on time%', 'Stepsso far', 'Burn from your watchkcal so\u00a0far']);
   const lines = await cells.locator('.nm').evaluateAll(all => all.map(name => {
     const range = document.createRange(); range.selectNodeContents(name.firstChild); return range.getClientRects().length;
   }));
-  expect(lines).toEqual([1, 1, 1, 1, 1, 1]);
+  expect(lines).toEqual([1, 1, 1, 1, 1, 2]);
   const ends = await cells.locator('.val').evaluateAll(all => all.map(v => Math.round(v.getBoundingClientRect().height)));
   expect(Math.max(...ends)).toBeLessThan(32);
   const arrows = await cells.locator('svg.chev').evaluateAll(all => all.map(a => Math.round(a.getBoundingClientRect().right)));
