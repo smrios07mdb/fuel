@@ -31,20 +31,19 @@ const torBad = { ready: 31, band: 'Rest', loadFrom: 0, loadTo: 10.5, load: 3.4, 
 const DAYS = { good: day(), medium: day({ ...sleepMid, ...torMid }), bad: day({ ...sleepBad, ...torBad }) };
 const LEVELS = [['good', 'Good: Sleep 84, ATP 72'], ['medium', 'Medium: Sleep 52, ATP 48'], ['bad', 'Bad: Sleep 28, ATP 31']];
 
-// The three picks. REC is the recommended face of each, and OTHER the second one
-const REC = { sleepMid: 'B', sleepBad: '2', torMid: '1' };
-const OTHER = { sleepMid: 'A', sleepBad: '1', torMid: '2' };
-const NOW = { sleepMid: 'now', sleepBad: 'now', torMid: 'now' };
+// The three picks. REC is the recommended face of each, and OTHER the second one. A bad Sleep stays as it is
+const REC = { sleepMid: 'A', torMid: 'A', torBad: 'B' };
+const OTHER = { sleepMid: 'B', torMid: 'B', torBad: 'A' };
 const PICKS = [
-  { n: 1, key: 'sleepMid', cell: 'sleep', name: 'Medium Sleep', says: 'His eyes open more than today’s half shut ones.', faces: [
-    ['A', 'The eyes red has today', 'Wide open, with a line under each. Your words.'],
-    ['B', 'Softer: a flat lid, no lines', 'Three quarters open and calm. The lines under the eyes are left for a bad night.']] },
-  { n: 2, key: 'sleepBad', cell: 'sleep', name: 'Bad Sleep', says: 'More tired than the medium one, not ill or sad.', faces: [
-    ['1', 'Heavy lids and two lines', 'The lids hang over more than half of each eye, with two lines under it.'],
-    ['2', 'A yawn and a slipping cap', 'Heavy lids with one line, a yawn, and the cap sliding down his head.']] },
-  { n: 3, key: 'torMid', cell: 'tor', name: 'Medium ATP', says: 'Something that says half charged.', faces: [
-    ['1', 'One arm up, one down', 'He flexes one arm as on a good day and lets the other hang as on a bad one.'],
-    ['2', 'One eye open, one half shut', 'Arms on his hips as today. Shows where he has no arms too.']] },
+  { n: 1, key: 'sleepMid', cell: 'sleep', level: 'medium', name: 'Medium Sleep', says: 'More drama than today’s half shut eyes, and not the eyes of a bad night.', faces: [
+    ['A', 'A larger eye under a heavy lid', 'A white eye, half covered, with the pupil cut by the lid.'],
+    ['B', 'Uneven lids', 'One eye nearly open and one nearly shut.']] },
+  { n: 2, key: 'torMid', cell: 'tor', level: 'medium', name: 'Medium ATP', says: 'The same strength of not great as a medium Sleep, in Tor’s own ink eyes.', faces: [
+    ['A', 'A larger eye under a heavy lid', 'His half eye is larger, with a glint, under a lid wider than the eye.'],
+    ['B', 'Uneven lids', 'One eye nearly open and one nearly shut.']] },
+  { n: 3, key: 'torBad', cell: 'tor', level: 'bad', name: 'Bad ATP', says: 'As tired as a bad Sleep, in a way of his own. His arms still hang.', faces: [
+    ['A', 'Flat out', 'Flat shut eyes with a line under each, and a flat battery on his forehead.'],
+    ['B', 'Slumped', 'He leans to one side. His eyes are nearly shut, with a line under each.']] },
 ];
 
 const browser = await webkit.launch();
@@ -89,18 +88,17 @@ const TAG = '<span class="tag">Recommended</span>';
 const fig = (says, html, note = '') => `<figure><figcaption>${says}</figcaption>${html}${note ? `<p class="mnote">${note}</p>` : ''}</figure>`;
 const row = figs => `<div class="mrow">${figs.join('')}</div>`;
 const head = (title, line) => `<h1>${title}</h1><p>${line}</p>`;
-const label = (p, [id]) => `${p.n}${p.n === 1 ? id : String.fromCharCode(96 + +id)}`; // 1A 1B, 2a 2b, 3a 3b
+const label = (p, [id]) => p.n + id; // 1A, 1B
 const isRec = (p, [id]) => REC[p.key] === id;
-const SETS = [['The recommended three: 1B, 2b, 3a', REC], ['The other three: 1A, 2a, 3b', OTHER]];
+const SETS = [['The recommended three: 1A, 2A, 3B', REC], ['The other three: 1B, 2B, 3A', OTHER]];
 
 /* ---------- 1. the picks, for an iPhone ---------- */
 if (want('1')) {
-  let html = `<div class="phone">${head('Pick the faces', 'Half full is settled. Three picks are left. Each shows Today’s card on a good, a medium and a bad day, and under each face its three levels side by side. The faces you are not picking are the recommended ones.')}`;
+  let html = `<div class="phone">${head('Pick the faces', 'Half full is settled, and a bad Sleep stays as it is. Three picks are left. Each shows Today’s card on a good, a medium and a bad day, and under each face its three levels side by side. The faces you are not picking are the recommended ones.')}`;
   for (const p of PICKS) {
     html += `<h2>${p.n}. ${p.name}</h2><p class="mnote">${p.says}</p>`;
-    const level = p.key === 'sleepBad' ? 'bad' : 'medium'; // the day the pick changes
     for (const [d, says] of LEVELS) {
-      if (d !== level) { html += `<div class="lvl">${says}. The same in both</div>${await todayCard(REC, DAYS[d])}`; continue; }
+      if (d !== p.level) { html += `<div class="lvl">${says}. The same in both</div>${await todayCard(REC, DAYS[d])}`; continue; }
       for (const f of p.faces) {
         const faces = { ...REC, [p.key]: f[0] };
         html += `<h3>${label(p, f)}. ${f[1]}${isRec(p, f) ? ' ' + TAG : ''}</h3><p class="mnote">${f[2]}</p>${await todayCard(faces, DAYS[d])}`
@@ -108,6 +106,9 @@ if (want('1')) {
       }
     }
   }
+  const extra = { ...REC, arms: true };
+  html += `<h2>A small extra</h2><h3>One arm up, one down</h3><p class="mnote">Only if you like it. A medium Tor flexes one arm and lets the other hang. Not in the recommendation.</p>${await todayCard(extra, DAYS.medium)}`
+    + `<div class="close">${await made(extra, "strip('night', three('tor', 84))")}</div>`;
   await shoot('1-pick-the-faces', html + '</div>', 800);
 }
 
@@ -131,7 +132,7 @@ if (want('2')) {
 if (want('3')) {
   const CARDS = [['night', 'Night blue'], ['soft', 'Soft light'], ['sunshine', 'Sunshine'], ['violet', 'Violet']];
   let html = head('Today’s card on the four cards', 'A medium day and a bad day, with the recommended faces and with the other ones.');
-  let cells = '<b></b><b>Medium: 1B and 3a</b><b>Medium: 1A and 3b</b><b>Bad: 2b</b><b>Bad: 2a</b>';
+  let cells = '<b></b><b>Medium: 1A and 2A</b><b>Medium: 1B and 2B</b><b>Bad: 3B</b><b>Bad: 3A</b>';
   for (const [card, name] of CARDS) {
     cells += `<b>${name}</b>`;
     for (const [faces, d] of [[REC, 'medium'], [OTHER, 'medium'], [REC, 'bad'], [OTHER, 'bad']]) cells += await todayCard(faces, DAYS[d], { card });
@@ -182,10 +183,12 @@ if (want('5')) {
   const small = "strip('paper', torRow(26, { card: 'light', n: '', line: 1.8 }) + SPLIT + torRow(78, { card: 'light', n: '', line: 1.8 }))";
   let html = head('Where Tor is small', 'In a chart Tor is 26 wide, with no arms and no number. A day of a month is a dot 8 wide, and a dot cannot be pale above.');
   html += '<h2>Tor at 26 wide, and 3 times as large: good, medium, bad</h2>' + row([
-    fig('3a. One arm up, one down: no arms here, so as today', await made(REC, small)),
-    fig('3b. One eye open, one half shut', await made(OTHER, small)),
-    fig('The last 7 days on ATP opened, with 3a', (await charts(REC)).week),
-    fig('The same, with 3b', (await charts(OTHER)).week),
+    fig('Today’s faces', await made({}, small)),
+    fig('2A and 3B', await made(REC, small)),
+    fig('2B and 3A', await made(OTHER, small)),
+  ]) + row([
+    fig('The last 7 days on ATP opened, with 2A and 3B', (await charts(REC)).week),
+    fig('The same, with 2B and 3A', (await charts(OTHER)).week),
   ]);
   const DOTS = [['half', 'D1. Half a dot', 'White above, lime below. The same idea as the cell.'], ['middle', 'D2. A lime middle', 'A white dot with a lime middle.'], ['small', 'D3. A smaller dot', 'Lime, 5 wide in place of 8.']];
   const figs = [];

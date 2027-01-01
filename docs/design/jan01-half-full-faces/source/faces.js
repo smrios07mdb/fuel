@@ -1,79 +1,87 @@
 // The faces of docs/design/jan01-half-full-faces/README.md, made on the open page. draw.mjs loads this file into the
 // app after ../../jan01-medium-color/source/medium.js, whose choice 3 (half full) is the ground for all of them.
-// It is a drawing aid, not the build: the build tasks are in the README. Nothing here changes the app.
+// It is a drawing aid, not the build: the build task is in the README. Nothing here changes the app.
 //
-// FACES says which face each level has. 'now' is the face the app draws today.
-//   sleepMid: 'A' the eyes red has today, 'B' softer ones with a flat lid and no lines under them
-//   sleepBad: '1' heavy lids and two lines under each eye, '2' heavy lids, a yawn and a slipping cap
-//   torMid:   '1' one arm up and one down, '2' one eye open and one half shut
+// FACES says which face each level has. 'now' is the face the app draws today. A bad Sleep is never changed.
+//   sleepMid: 'A' a larger eye under a heavy lid, 'B' uneven lids
+//   torMid:   'A' a larger eye under a heavy lid, 'B' uneven lids
+//   torBad:   'A' flat out: shut flat eyes with a line under each and a flat battery, 'B' slumped: he leans, eyes nearly shut
+//   arms:     true for a medium Tor with one arm up and one down, the small extra
 //   dot:      what a medium day is in a month: 'half', 'middle', 'small', or 'now' for the dot medium.js draws
 //   pale:     the pale part of a medium Sleep. The first drawings had #D9E4FF. line: a thin line where the color starts
 var FACES = {};
-const FACES_NOW = { sleepMid: 'now', sleepBad: 'now', torMid: 'now', dot: 'now', pale: '#C9D9FF', line: false };
+const FACES_NOW = { sleepMid: 'now', torMid: 'now', torBad: 'now', arms: false, dot: 'now', pale: '#C9D9FF', line: false };
 function setFaces(f = {}) { setMedium(3); FACES = { ...FACES_NOW, ...f }; }
 setFaces();
 // The element that carries the faces' colours and the dot of a month
 const inFaces = (html, more = '') => inChoice(3, html, (FACES.pale ? `--sleep-blue-pale:${FACES.pale};` : '') + more).replace('class="inchoice m3"', `class="inchoice m3 dot-${FACES.dot}"`);
 
-/* ---------- Sleep's eyes ---------- */
+/* ---------- an eye under a lid ---------- */
 const f2 = n => +n.toFixed(2);
-const RING = p => `style="fill:var(--white);stroke:var(--${p.ink})" stroke-width="1.2"`;
-const stroke = (d, p, w) => `<path d="${d}" fill="none" style="stroke:var(--${p.ink})" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const bag = (x, y, p, wide = 2.6, w = 1) => stroke(`M${f2(x - wide)} ${f2(y)}q${wide} 2 ${f2(wide * 2)} 0`, p, w);
-// A: open and tired, with a line under it. What a bad night has today
-const eyeAwake = (x, y, p) => `<circle cx="${x}" cy="${y}" r="2.7" ${RING(p)}/><circle cx="${x}" cy="${y}" r="1.15" style="fill:var(--${p.ink})"/>` + bag(x, y + 4.2, p);
-// B: three quarters open under a flat lid, and no line under it
-function eyeSoft(x, y, p) {
-  const lid = y - 1, half = Math.sqrt(2.7 ** 2 - 1);
-  return `<path d="M${f2(x - half)} ${lid}A2.7 2.7 0 1 0 ${f2(x + half)} ${lid}Z" ${RING(p)} stroke-linejoin="round"/><circle cx="${x}" cy="${f2(y + .5)}" r="1.15" style="fill:var(--${p.ink})"/>`
-    + stroke(`M${f2(x - 3.1)} ${lid}h6.2`, p, 1.5);
+const line = (d, ink, w) => `<path d="${d}" fill="none" style="stroke:var(--${ink})" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const bag = (x, y, ink, wide = 2.6, w = 1) => line(`M${f2(x - wide)} ${f2(y)}q${wide} 2 ${f2(wide * 2)} 0`, ink, w);
+// The part of a circle of r round (x, y) under a flat lid at y + drop. drop 0 is a half open eye, under 0 more open
+const under = (x, y, r, drop) => { const half = Math.sqrt(r * r - drop * drop); return `M${f2(x - half)} ${f2(y + drop)}A${r} ${r} 0 ${drop < 0 ? 1 : 0} 0 ${f2(x + half)} ${f2(y + drop)}Z`; };
+const lid = (x, y, r, drop, ink, w) => { const half = Math.sqrt(r * r - drop * drop) + .9; return line(`M${f2(x - half)} ${f2(y + drop)}h${f2(half * 2)}`, ink, w); };
+// Sleep's: white, with an ink line and a pupil that the lid cuts
+function sleepLidEye(x, y, r, drop, p) {
+  const pupil = 1.35, py = Math.max(y + drop, y + .3);
+  return `<path d="${under(x, y, r, drop)}" style="fill:var(--white);stroke:var(--${p.ink})" stroke-width="1.2" stroke-linejoin="round"/>`
+    + (drop < -.5 ? `<circle cx="${x}" cy="${f2(y + .5)}" r="1.25" style="fill:var(--${p.ink})"/>` : `<path d="M${f2(x - pupil)} ${f2(py)}a${pupil} ${pupil} 0 0 0 ${pupil * 2} 0z" style="fill:var(--${p.ink})"/>`)
+    + lid(x, y, r, drop, p.ink, 1.7);
 }
-// Bad: a heavy lid over more than half the eye, the pupil cut by it, and lines under the eye
-function eyeHeavy(x, y, p, bags) {
-  const r = 3.1, lid = y + .1, half = Math.sqrt(r ** 2 - .1 ** 2);
-  return `<path d="M${f2(x - half)} ${lid}A${r} ${r} 0 0 0 ${f2(x + half)} ${lid}Z" ${RING(p)} stroke-linejoin="round"/><path d="M${f2(x - 1.3)} ${lid}a1.3 1.3 0 0 0 2.6 0z" style="fill:var(--${p.ink})"/>`
-    + stroke(`M${f2(x - 3.3)} ${lid}h6.6`, p, 1.6)
-    + bag(x, y + 5.1, p, 2.8, 1) + (bags > 1 ? bag(x, y + 6.9, p, 1.9, .9) : '');
-}
+// Tor's: all ink, as his open eyes are, with their glint where there is room
+const torLidEye = (x, y, r, drop, ink, w = 2) => `<path d="${under(x, y, r, drop)}" style="fill:var(--${ink})"/>`
+  + (drop < .5 ? `<circle cx="${f2(x + .9)}" cy="${f2(y + Math.max(drop, 0) + 1.15)}" r=".8" style="fill:var(--white)"/>` : '') + lid(x, y, r, drop, ink, w);
+// [radius, how far the lid hangs] for the left and the right eye. A: the same heavy lid. B: one eye wider than the other
+const MID_EYES = { A: [[3.1, 0], [3.1, 0]], B: [[3, -1.3], [3.1, 1]] };
+
+/* ---------- Sleep on a medium night ---------- */
 const cellEyesWas = cellEyes;
 cellEyes = function (kind, p) {
-  const y = CELL_EYE_Y;
-  if (kind === 'half' && FACES.sleepMid !== 'now') return CELL_EYES.map(x => FACES.sleepMid === 'A' ? eyeAwake(x, y, p) : eyeSoft(x, y, p)).join('');
-  if (kind === 'awake' && FACES.sleepBad !== 'now') return CELL_EYES.map(x => eyeHeavy(x, y, p, FACES.sleepBad === '1' ? 2 : 1)).join('');
+  if (kind === 'half' && FACES.sleepMid !== 'now') return CELL_EYES.map((x, i) => sleepLidEye(x, CELL_EYE_Y, ...MID_EYES[FACES.sleepMid][i], p)).join('');
   return cellEyesWas(kind, p);
 };
-/* Bad, version 2: the cap slips down the side of his head, and he yawns between the eyes and the number */
-const CAP_SLIPPED = [9.6, 15.4, -47, .71], YAWN = [28, 20.7, 2.1, 2.6];
 const sleepShapesWas = sleepShapes;
-sleepShapes = function (v, card, line) {
-  let html = sleepShapesWas(v, card, line);
-  const range = v == null ? null : sleepRange(v);
-  if (range === 'bad' && FACES.sleepBad === '2') {
-    const [x, y, turn, size] = CAP_SLIPPED, [mx, my, rx, ry] = YAWN;
-    html = html.replace(/<g class="cap" transform="[^"]*">/, `<g class="cap" transform="translate(${x} ${y}) rotate(${turn}) scale(${size})">`)
-      + `<ellipse class="yawn" cx="${mx}" cy="${my}" rx="${rx}" ry="${ry}" style="fill:var(--ink)"/>`;
-  }
+sleepShapes = function (v, card, width) {
+  let html = sleepShapesWas(v, card, width);
   // a thin line where the colour starts, to hold the pale part on a light card
-  if (range === 'medium' && FACES.line) html = html.replace('<g class="cap"', `<path class="half" d="M1 ${MEDIUM_HALF}h54" clip-path="url(#${/clipPath id="(bit\d+)"/.exec(html)[1]})" style="stroke:var(--ink)" stroke-width="1" vector-effect="non-scaling-stroke"/><g class="cap"`);
+  if (v != null && sleepRange(v) === 'medium' && FACES.line) html = html.replace('<g class="cap"', `<path class="half" d="M1 ${MEDIUM_HALF}h54" clip-path="url(#${/clipPath id="(bit\d+)"/.exec(html)[1]})" style="stroke:var(--ink)" stroke-width="1" vector-effect="non-scaling-stroke"/><g class="cap"`);
   return html;
 };
 
-/* ---------- Tor on a medium day ---------- */
-// 1: his left arm flexes as on Go, and his right one hangs as on Rest
-function armsHalf(fill, edge, line) {
+/* ---------- Tor ---------- */
+// The small extra: on a medium day his left arm flexes as on Go, and his right one hangs as on Rest
+function armsHalf(fill, edge, width) {
   const up = TOR_POSES.go, down = TOR_POSES.rest.map(q => [56 - q[0], q[1]]), at = q => q[0].toFixed(2) + ' ' + q[1].toFixed(2);
-  const st = `stroke-width="${line}" stroke-linecap="round" vector-effect="non-scaling-stroke"`;
+  const st = `stroke-width="${width}" stroke-linecap="round" vector-effect="non-scaling-stroke"`;
   return `<path class="arms" d="${[up, down].map(([a, b, c, d]) => `M${at(a)}C${at(b)} ${at(c)} ${at(d)}`).join('')}" style="fill:none;stroke:var(--${edge})" ${st}/>`
     + [up[4], down[4]].map(q => `<circle cx="${q[0].toFixed(2)}" cy="${q[1].toFixed(2)}" r="${TOR_FIST}" style="fill:var(--${fill});stroke:var(--${edge})" ${st}/>`).join('');
 }
+const TOR_EYE_X = [21.5, 34.5], TOR_EYE_Y = 14.5;
+const TOR_HALF_EYES = /<path d="M[\d.]+ 14\.500a2\.600 2\.600 0 0 0 5\.200 0z" style="fill:var\(--[\w-]+\)"\/>/g;
+const TOR_SHUT_EYES = /<path d="M[\d.]+ 14\.100q2\.600 2\.800 5\.200 0"[^>]*\/>/g;
+const eyesFor = (html, was, draw) => { let i = 0; return html.replace(was, () => draw(TOR_EYE_X[i++], TOR_EYE_Y)); };
+// Bad, A: flat out. His eyes are two flat bars with a line under each, and a flat battery stands on his forehead
+const BATTERY = [25, 5.6, 5.4, 3.3];
+const flatBattery = ink => { const [x, y, w, h] = BATTERY; return `<rect class="flat" x="${x}" y="${y}" width="${w}" height="${h}" rx=".8" fill="none" style="stroke:var(--${ink})" stroke-width=".9"/><rect x="${x + w + .3}" y="${y + 1}" width=".9" height="${f2(h - 2)}" style="fill:var(--${ink})"/><rect x="${x + .9}" y="${y + .9}" width=".9" height="${f2(h - 1.8)}" style="fill:var(--${ink})"/>`; };
+const flatEye = (x, y, ink) => line(`M${x - 2.9} ${y}h5.8`, ink, 2) + bag(x, y + 3.5, ink, 2.7, 1.1);
+// Bad, B: slumped. He leans on his foot, and his eyes are nearly shut under long lids, with a line under each
+const SLUMP = [7, -2.2]; // the turn round his foot, and how far he is moved back
+const slumpEye = (x, y, ink) => torLidEye(x, y, 3.1, 1.7, ink, 1.9) + bag(x, y + 5.3, ink, 2.6, 1.1);
 const torShapesWas = torShapes;
 torShapes = function (n, fill, eyes, o = {}) {
-  const mid = fill === 'orange';
-  if (mid && FACES.torMid === '1' && o.arms) return armsHalf(fill, o.edge || 'ink', o.line || 2) + torShapesWas(n, fill, eyes, { ...o, arms: null });
-  const html = torShapesWas(n, fill, eyes, o);
-  // 2: the eye on the right is open, as on Go. The one on the left stays half shut
-  return mid && FACES.torMid === '2' && eyes === 'half' ? html.replace(/<path d="M31\.9 14\.500a2\.600 2\.600 0 0 0 5\.200 0z" style="fill:var\(--([\w-]+)\)"\/>/,
-    (eye, ink) => `<circle cx="34.5" cy="14.500" r="2.500" style="fill:var(--${ink})"/><circle cx="35.4" cy="13.600" r=".800" style="fill:var(--white)"/>`) : html;
+  const ink = o.ink || 'ink', mid = fill === 'orange' && eyes === 'half', bad = fill === 'red' && eyes === 'shut';
+  const own = mid && FACES.arms && o.arms;
+  let html = torShapesWas(n, fill, eyes, own ? { ...o, arms: null } : o), arms = own ? armsHalf(fill, o.edge || 'ink', o.line || 2) : '';
+  if (mid && FACES.torMid !== 'now') html = eyesFor(html, TOR_HALF_EYES, (x, y) => torLidEye(x, y, ...MID_EYES[FACES.torMid][x > 28 ? 1 : 0], ink));
+  if (bad && FACES.torBad === 'A') html = eyesFor(html, TOR_SHUT_EYES, (x, y) => flatEye(x, y, ink)) + flatBattery(ink);
+  if (bad && FACES.torBad === 'B') {
+    html = eyesFor(html, TOR_SHUT_EYES, (x, y) => slumpEye(x, y, ink));
+    const at = html.indexOf('<path class="blob"'); // his arms hang straight, and the rest of him leans
+    html = html.slice(0, at) + `<g class="slump" transform="translate(${SLUMP[1]} 0) rotate(${SLUMP[0]} 28 54)">${html.slice(at)}</g>`;
+  }
+  return arms + html;
 };
 
 /* ---------- the dot of a month, 8 wide ---------- */
