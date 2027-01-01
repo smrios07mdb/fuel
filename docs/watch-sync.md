@@ -434,6 +434,7 @@ That is one moment with the iPhone in use. With the watch out of reach, readings
 - When mTOR is opened or comes to the front.
 - When Apple Health has a new heart rate: at most every 5 minutes while mTOR is open, and once an hour at most while it is closed, when iOS allows it. It is the small read alone, not the one of all body readings.
 - When a workout is over, in Apple Health or by the watch's entry, and when the scores it goes by have changed. New scores alone ask Apple Health only when the last read is 5 minutes old.
+- When Apple Health ends the asking for new heart rates or for new workouts with an error, the iPhone asks again at the next unlock, or when mTOR comes to the front.
 - Apple Health is closed while the phone is locked. Then nothing is worked out, and it is made up for at the unlock, or when mTOR is opened. If one of the reads fails, the last number stays with its time: one from a part of the readings would be wrong.
 
 **What is kept.** `mine` in `ATP/live.json`: one record, the newest, made as the watch's are, with `watch` empty. `at` is when it was worked out, and `read` the time of its newest heart rate. It has the file's rules: no reading in it, out of every backup, cleared by "Erase all data" and while Apple Health is not connected, gone after 7 days. What was read of the day is in memory only.
