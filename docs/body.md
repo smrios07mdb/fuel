@@ -826,7 +826,96 @@ The table is on Settings, Apple Health. It is worked out when that page opens an
 
 ## Body age
 
-Drawn, and built last, after the rest is in daily use. One age and a pace, from published study results on sleep, steps, easy and hard cardio time, lifting time (from mTOR's own log), VO2 max, resting heart rate and lean mass. Each habit has a bar with a 6 month and a 30 day marker. It is an estimate, not a medical test, and the screen says so. Ask Sergio before starting it.
+One age in years, and a pace: how old his habits and readings make him, beside how old he is. It is there to take the place of Whoop Age, so it copies Whoop's rule as closely as public facts allow. It is an estimate of another app's number. It is not Whoop's own, and it is no medical test.
+
+**Built so far: the calculation.** The screen waits for Sergio's pick of its drawing. Nothing shows a body age yet, and nobody can type a Whoop Age yet. The rule is in `BodyAge.swift`, what goes into it in `BodyAgeInputs.swift`, and what the screen gets in `BodyAgeReply.swift`. Every number is in `scores.json`, under `age`. Sergio's readings, age, level and results are never in the repository.
+
+### The rule
+
+Each of nine inputs adds years to his real age or takes some off. Body age is his real age and all of them together. An input on its target adds nothing.
+
+| Input | Target for a man (a woman) | Worse than the target | Better than the target |
+| --- | --- | --- | --- |
+| Hours asleep | 7 | 1.12 years for each hour short | 0.26 off for the first hour more. Nothing over 9 hours |
+| Sleep on time | 70 of 100 | 0.10 a point | 0.16 off a point |
+| Steps a day | 8,000, from age 60 falling to 5,600 at 75 | 0.39 for each 1,000 | 0.19 off for each 1,000, up to 4,000 more |
+| Easy cardio, minutes a week | 100 at 25, falling to 70 at 75 | 0.07 for each 10 minutes | the same off, up to 600 minutes |
+| Hard cardio, minutes a week | 10 at 25, falling to 7 at 75 | 0.11 with none | 0.09 off for each 10 minutes from 20 to 75 |
+| Lifting, minutes a week | 40 | 1.50 with none | 1.43 × the natural log of how many times the target, up to 120 minutes: 1.57 off |
+| VO2 max | Whoop's table: 40 at 40 (34) | 0.30 a point (0.26) | the same off |
+| Resting heart rate | 60 (64) | 0.12 a beat | the same off |
+| Lean mass, percent of weight | 80 at 30, falling to 75 at 80 (67 to 62) | 0.10 a point | 0.02 off a point from 3 points over, 0.2 at most |
+
+- **The age** is from the means of the 6 months (182 days) up to the last Saturday. It changes on Sundays, as Whoop's does, and holds through the week. Until Health is read on a new Sunday, the week before stands.
+- **The pace** is 1 + 1.3 × (the years of the last 30 days − the years of the 6 months), from -1 to 3. At 1 he ages a year in a year.
+- **Enough days.** An input needs 15 days in a window, and lean mass one. A day with no reading is in no mean. It is never a zero.
+- **What is missing is named, never guessed** (`missing`, `monthMissing`). Without sleep, steps, workouts or resting heart rate there is no age. Lean mass is the exception: without a scale it counts as on target, and is still named. With an input missing in the 30 days there is no pace.
+
+### Where each input comes from
+
+- **Hours asleep** are the watch's, plus 10 minutes. **Resting heart rate** is the mean heart rate asleep plus 1 beat. In nights with both, that is what the band reads. A night with under 3 hours is a part of one and does not count.
+- **Sleep on time** compares a night with each of the 4 nights before it, by the clock where he slept. It is 91.5 less 7.9 for each hour that he was asleep in one and awake in the other, as a mean. It needs 3 of the 4.
+- **Cardio** is in every workout, walks and lifting too. A minute is easy from 40% of the way from resting to top heart rate, and hard from 80%. Resting is the mean of the lowest steady heart rate asleep over 30 days. The top one is the Load's: 208 − 0.7 × age, or the highest of the last 30 days. A workout under 4 minutes or over 6 hours is left out.
+- **Lifting** is from mTOR's own log and from strength training, core, interval training, yoga, Pilates and barre in Health. It is counted by the minute, so a session that both have counts once. The long wait before a set ticked late is left out, as for Load.
+- **Steps, cardio and lifting** count on days the watch was worn: those with a resting heart rate from Apple. A worn day with no workout is a real zero.
+- **Lean mass** is 100 less the body fat percentage of a weigh-in, or lean mass over weight when there is no body fat.
+- **The birth date** is read from Apple Health with every read, with a permission of its own. It is kept in `Body/birth.json`, with the other readings, so it is in no backup. Health does not say whether he refused it or never typed one. Then there is no age, and the reason is kept for the screen (`noBirthDate`). Before he was asked it is `birthDateNotRead`.
+
+### The level
+
+Whoop does not say which VO2 max it uses, and it is not the watch's. So body age has one fixed VO2 max, his level, in place of a reading. It is worked out from a real Whoop Age and its date: it is the VO2 max at which the rule gives that age, from the watch's own readings of the 6 months before that Sunday.
+
+- It is the setting `settings.ageLevel`, `{ vo2max, day, whoopAge }`, in the page's own data. So the backup file, the daily copy in iCloud Drive and every snapshot hold it. A backup from before it leaves the phone's level in place.
+- Without one there is no age (`noLevel`). The watch's VO2 max does not stand in for it: each point that it differs from Whoop's would move the age by 0.3 year.
+- A new Whoop Age sets it again at any time. `fuelHealth.bodyAgeLevel(age, day)` asks for it, and the page saves the answer. An age that gives a VO2 max under 15 or over 90 is taken as a typing mistake, and the level stays.
+- The watch is sent neither the level nor the age, so iPhone and watch apps of different versions work together as before.
+
+### An example
+
+Made up: a man of 40, all over 6 months.
+
+| Input | His | Years |
+| --- | --- | --- |
+| Hours asleep | 6:30 | +0.6 |
+| Sleep on time | 65 | +0.5 |
+| Steps | 9,000 | −0.2 |
+| Easy cardio | 180 minutes a week | −0.6 |
+| Hard cardio | 20 minutes a week | 0 |
+| Lifting | 90 minutes a week | −1.2 |
+| VO2 max, his level | 44 | −1.2 |
+| Resting heart rate | 54 | −0.7 |
+| Lean mass | 82% | 0 |
+
+Body age 37.1, which is 2.9 years younger. With the last 30 days half a year better than the 6 months, his pace is 0.35.
+
+### Sources
+
+- Whoop's own white paper on Whoop Age and its help pages: the nine inputs, the targets, the VO2 max table, 6 months for the age, 30 days for the pace and its scale, and that a year is 10 times the natural log of the risk ratio.
+- The studies Whoop names, for the first shape of each curve.
+- 43 public examples of a value and its years, from 7 sources. The curves are fitted to them. Nine pairs kept out of the fit missed by 0.05 year on average.
+
+### What is not proven
+
+- **The age is an estimate.** With the level set, and while his habits are steady, it is meant to be within about half a year of Whoop's. If Whoop changes what it uses, it can be off by a year or two until the level is set again.
+- **The pace is unproven.** Its 1.3 is from one public example. Whoop's own words would make it 2. The screen has to say so (`paceUnproven`).
+- The curves rest on a few public examples each, and no one outside Whoop knows the real ones.
+
+### What the body age screen is given
+
+The page asks with `fuelHealth.bodyAge()` and the app answers `window.fuelBodyAge` (`BodyAge.Reply`):
+
+| Field | Meaning |
+| --- | --- |
+| `week` | the Sunday the numbers are of |
+| `age`, `real`, `diff` | body age, real age, and the one less the other. Below zero is younger |
+| `estimate` | always `true`: the screen says the age is an estimate of Whoop Age |
+| `pace`, `paceUnproven` | the pace, and always `true`: the screen says it is unproven |
+| `inputs` | the nine, each with `half` and `month` (the two means), `target`, `years` and `monthYears`. Each is rounded by itself, so the years can differ from `diff` by a few tenths |
+| `missing`, `monthMissing` | the inputs with too few days in the 6 months, and in the 30 days |
+| `why` | why there is no age: `noBirthDate`, `birthDateNotRead`, `noLevel`, `missingInputs`, or `reading` while the 6 months are still being read from Health |
+| `levelDay` | the Sunday of the Whoop Age his level is from |
+
+`fuelHealth.bodyAgeLevel(age, day)` is answered at `window.fuelBodyAgeLevel` with a `level`, or a `why`: one of those above, `badDay` or `outOfRange`.
 
 Redrawn on Jan 1, 2027 in today's look, as a page opened from a row on Today, in two versions with its icons and states: `docs/design/jan01-body-age`. Sergio picks from those pictures. The picture above is the old one.
 

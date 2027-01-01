@@ -12,6 +12,7 @@ final class HealthReader: HealthRead.Health {
     private static let types = Set<HKObjectType>([
         HKQuantityType(.bodyMass), HKQuantityType(.bodyFatPercentage), HKQuantityType(.leanBodyMass),
         HKQuantityType(.activeEnergyBurned), HKQuantityType(.basalEnergyBurned), HKObjectType.workoutType(),
+        HKCharacteristicType(.dateOfBirth),
     ]).union(BodyStore.Kind.allCases.compactMap(type))
 
     private static let rmssd = HKQuantityTypeIdentifier(rawValue: AppInfo.rmssd)
@@ -289,6 +290,19 @@ final class HealthReader: HealthRead.Health {
     func zones() async throws -> HealthRead.Zones? {
         guard #available(iOS 27.0, *) else { return nil }
         return try await store.preferredWorkoutZoneConfiguration(for: HKQuantityType(.heartRate)).map(Self.zones)
+    }
+
+    func birthDate() async throws -> DateComponents? {
+        do {
+            return try store.dateOfBirthComponents()
+        } catch let error as HKError {
+            // Refused, or none typed in the Health app.
+            if [.errorNoData, .errorAuthorizationDenied].contains(error.code) { return nil }
+            throw error
+        } catch {
+            // Health gives nil and no error for a date that is not set, which Swift turns into an error of its own.
+            return nil
+        }
     }
 
     /// The first zone has no lower end.

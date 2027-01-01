@@ -330,6 +330,7 @@ It holds food (`foods`, `meals`, `days`, `log`), `weights`, `mornings` (the morn
 
 - At the top of the data and in `profile`, `settings`, `meta`, `targets` and each block, only the fields mTOR writes go in. So a sync address added there by something else is left out.
 - `settings.loadColour` and `settings.cardColour` are the two choices for the scores (`docs/watch-sync.md`, "The two colours in the pack"). Data and backups from before them have neither, and a word that is not known counts as none: Grape and Night blue.
+- `settings.ageLevel` is the level of body age, `{ vo2max, day, whoopAge }` (`docs/body.md`, "The level"). A new phone has none. A backup without one leaves the phone's in place, and erase takes it away. A file with a damaged one is refused. An older mTOR opens a backup that has it, so `version` stays 2.
 - Each `program` goes in with the fields under Program file only, at every level. A field of the file's own, such as a sync address, is left out, however it is named or nested. A new program field has to be added to `programFields` too.
 - Records (foods, meals, days, entries, health and body days, sets) are copied as stored. mTOR writes no sync address into them.
 - The original files of old trackers (`fuel-files`) are not in it, nor are snapshots, unreadable data, the running rest or the Week or Charts choice. The Backup screen says the original files are not in it.

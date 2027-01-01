@@ -55,6 +55,10 @@
     bodyLoad(day){sync('bodyLoad',{day})},
     bodyWorkout(day,start,name){sync('bodyWorkout',{day,start,name})},
     bodySleep(day){sync('bodySleep',{day})},
+    // body age of this week comes to window.fuelBodyAge. bodyAgeLevel sets its level from a Whoop Age and a day of its
+    // week, and the app then calls window.fuelBodyAgeLevel, where the page saves it (docs/body.md, "Body age")
+    bodyAge(){sync('bodyAge')},
+    bodyAgeLevel(age,day){sync('bodyAgeLevel',{age,day})},
     // Apple's scores, typed on the watch: {count, compared, off, first, last}. The app keeps them, not the page.
     // shareApple opens the share sheet with the file, and the app then calls window.fuelAppleShared
     apple:()=>sync('appleScores').saved,

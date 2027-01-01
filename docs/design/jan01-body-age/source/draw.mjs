@@ -4,7 +4,8 @@
 import { readFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { chromium, open, repo, font } from './phone.mjs';
-import { ICONS, ICON_CSS, COLOURS, tile } from './icons.mjs';
+import { ICONS, ICON_CSS, COLOURS, ART, tile } from './icons.mjs';
+import { TWISTS, TWIST_CSS, legend, slim } from './twists.mjs';
 const { bodyDay } = await import(repo + '/test/browser/made-up-body.mjs');
 const out = process.argv[2] + '/';
 const work = mkdtempSync(tmpdir() + '/mtor-body-age-') + '/';
@@ -184,10 +185,11 @@ const STYLE = `${ICON_CSS}
 .lab{display:block;margin:12px 0 6px;font-weight:700}.fld{display:block;width:100%;height:48px;padding:0 14px;border:2px solid var(--ink);border-radius:14px;background:var(--card);font:500 16px var(--sans);color:var(--ink)}.fld.bad{background:var(--coral-tint)}.err{margin:6px 0 0!important;font-weight:700}.openrow p.muted{margin:10px 0 0;color:var(--muted)}.ba .textbtn.undo{display:block;min-height:44px;margin:0 0 6px;padding:0;border:0;background:none;font:700 16px var(--sans);color:var(--ink);text-decoration:underline}
 .bcard.tight{padding-top:4px;padding-bottom:4px}.bcard.tight .row{margin-top:0;padding-top:0;width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left}
 .bcard.tight .nm small{display:block;font-weight:400;color:var(--muted)}
-.hread>.hi{margin-right:2px}.numrow>.hi{margin-right:2px}.numrow.off>.hi{opacity:.55}`;
+.hread>.hi{margin-right:2px}.numrow>.hi{margin-right:2px}.numrow.off>.hi{opacity:.55}
+${TWIST_CSS}`;
 
 /* ---------- the shots ---------- */
-const browser = await chromium.launch();
+const browser = await chromium.launch(), OLD_AGE = ART.age;
 const notes = [];
 /** Waits for Today, drawn on the made-up day. */
 async function today(width, height) {
@@ -219,7 +221,7 @@ const faults = (page, name, width) => page.evaluate(([name, width]) => {
   return `${name} (${width} wide): ${Math.round(app.getBoundingClientRect().height)} high, smallest text ${least}${bad.length ? ', FAULTS: ' + [...new Set(bad)].join('; ') : ', nothing cut off'}`;
 }, [name, width]);
 /** A Body age page, or any page put in the app's frame. Whole length, never shorter than the screen. */
-async function shot(name, html, { width = 390, height = 844, grow = 1, scale = 2, clip } = {}) {
+async function shot(name, html, { width = 390, height = 844, grow = 1, scale = 2, clip, until } = {}) {
   const context = await open(browser, { width, height, style: STYLE });
   const page = context;
   await page.evaluate(t => window.fuelBody(t), JSON.stringify(bodyDay(DAY)));
@@ -233,7 +235,8 @@ async function shot(name, html, { width = 390, height = 844, grow = 1, scale = 2
   const high = await page.evaluate(() => document.documentElement.scrollHeight);
   await page.setViewportSize({ width, height: Math.max(height, high) });
   const box = clip && await page.locator(clip).boundingBox();
-  await page.screenshot({ path: work + name + '.png', ...(box && { clip: { x: 0, y: Math.max(0, box.y - 14), width, height: box.height + 30 } }) });
+  const end = until && await page.locator(until).boundingBox(); // the page down to this part, and no further
+  await page.screenshot({ path: work + name + '.png', ...(box && { clip: { x: 0, y: Math.max(0, box.y - 14), width, height: box.height + 30 } }), ...(end && { clip: { x: 0, y: 0, width, height: end.y + end.height } }) });
   await page.context().close();
   return { name, width };
 }
@@ -290,7 +293,41 @@ img{display:block;border-radius:14px}${ICON_CSS}${extra.css || ''}</style><div i
 }
 const cap = (shot, cap, sub, show) => ({ ...shot, cap, sub, ...(show && { show }) });
 
+/* ---------- round 3: three twists, each with its colour for "adds years" ---------- */
+const heroT = (p, t) => {
+  const words = `<p class="agenum" aria-label="Body age ${p.age} years, an estimate"><b class="hero">${p.age.toFixed(1)}</b> <span>years</span> <span class="chip est">estimate</span></p>${gap(p)}${legend(p, t)}`;
+  return `<div class="heroblock agehero tw tw${t.n}">${t.n === 1 ? `<div class="side">${t.draw(p)}<div>${words}</div></div>` : t.draw(p) + words}
+<p class="agenote">Give or take 2 years, so watch the trend more than the number. Not a medical test.</p></div>`;
+};
+const topOf = (p, t) => `${top()}<div class="pcols broad ba tw${t.n}">${heroT(p, t)}<div class="pright">${movesA(p)}</div></div>`;
+const RESULTS = [[YOUNGER, 'Younger'], [SAME, 'The same'], [OLDER, 'Older']];
+async function twists() {
+  const first = [];
+  for (const t of TWISTS) {
+    const three = [];
+    for (const [p, word] of RESULTS) three.push(cap(await shot(`twist-${t.n}-${word[0]}`, topOf(p, t), { until: '.arow:nth-child(6)' }), word, `${p.age.toFixed(1)} at a real age of ${p.real.toFixed(1)}`));
+    first.push(cap(three[0], `${t.n}: ${t.name}`, `${t.adds} for what adds years`));
+    await sheet(`${14 + t.n}-twist-${t.n}.png`, `Twist ${t.n}: ${t.name[0].toLowerCase() + t.name.slice(1)}`, `${t.lead} The top of the page on an iPhone, 390 points wide, with the first six rows of the list. The pace card, which stands between them, is left out. Made-up numbers.`, three);
+  }
+  await sheet('14-three-twists.png', 'Three twists for the top of the page', 'Each with its own colour for "adds years", in the twist and in the chips of the rows. The same made-up man of 40 whose body age is 37.1.', first);
+  // twist 1 where it is tightest, and after the level is set: the words go under the twist when they do not fit beside it
+  const t1 = TWISTS[0], few = { until: '.arow:nth-child(3)' };
+  await sheet('19-twist-1-narrow.png', 'Twist 1 on the narrowest iPhone, at the largest text, and after the level', 'When the words do not fit beside the twist, they go under it. The level he set from his band counts in the key, so its two sums give the years beside the age. Made-up numbers.', [
+    cap(await shot('twist-1-320', topOf(YOUNGER, t1), { width: 320, height: 568, ...few }), '320 wide, usual text'), cap(await shot('twist-1-320-large', topOf(YOUNGER, t1), { width: 320, height: 568, grow: 1.2, ...few }), '320 wide, largest text'),
+    cap(await shot('twist-1-390-large', topOf(YOUNGER, t1), { grow: 1.2, ...few }), '390 wide, largest text'), cap(await shot('twist-1-level', topOf(LEVELLED, t1), few), 'After the level is set', 'takes 4.0, adds 1.4: 2.6 years younger')]);
+  const rows = [], big = [];
+  for (const [name, art, words] of [['before', OLD_AGE, 'Round 2'], ['now', slim(), 'Now: one strand over the other']]) {
+    ART.age = art; big.push(`<div>${tile('age', 96)}${tile('age', 36)}</div>`);
+    rows.push(cap(await todayShot(`today-slim-${name}`, { rows: ['age'], clip: '.hread[data-id="age"]' }), words));
+  }
+  ART.age = OLD_AGE;
+  await sheet('18-slim-twist.png', 'The slim twist for the row on Today', 'Large, at 36 points, and in its row. It matches all three twists: two strands, one over the other. It does not show the result: the chip beside the age does.', rows, {
+    css: `.big{display:flex;gap:24px;margin-bottom:20px}.big div{width:${rows[0].width}px;display:flex;align-items:center;gap:14px}`, html: `<div class="big">${big.join('')}</div>` });
+}
+
 try {
+  await twists();
+  if (process.argv[3] === 'twists') { await browser.close(); console.log(notes.join('\n')); process.exit(0); }
   // 1. The two versions, on an iPhone
   await sheet('01-two-versions.png', 'Body age: two versions of the page', 'An iPhone, 390 points wide, whole length. A made-up man of exactly 40 whose body age is 37.1.', [
     cap(await shot('a-390', pageOf(YOUNGER, 'a')), 'A: the twist', 'recommended'), cap(await shot('b-390', pageOf(YOUNGER, 'b')), 'B: Tor on the line of years')]);

@@ -1,0 +1,426 @@
+import Foundation
+import Testing
+
+@testable import FuelCore
+
+// Body age (docs/body.md, "Body age"). Everyone here is made up. Today is Thursday, June 20, 2030.
+private let calendar = HealthDays.calendar(TimeZone(identifier: "America/New_York")!)
+private let all = try! ScoreSettings.bundled()
+private let settings = all.age
+private let today = calendar.date(from: DateComponents(year: 2030, month: 6, day: 20, hour: 15))!
+
+private func date(_ day: Int, _ hour: Double = 0) -> Date {
+    BodyDays.add(day, to: calendar.startOfDay(for: today), calendar).addingTimeInterval(hour * 3600)
+}
+private func key(_ day: Int) -> String { HealthDays.key(date(day), calendar) }
+private func near(_ a: Double?, _ b: Double, _ most: Double = 0.006) -> Bool { a.map { abs($0 - b) <= most } ?? false }
+
+/// The man of docs/body.md.
+private let man: [BodyAge.Input: Double] = [
+    .sleep: 6.5, .onTime: 65, .steps: 9000, .easy: 180, .hard: 20, .lift: 90, .vo2max: 44, .resting: 54, .lean: 82,
+]
+
+@Suite struct BodyAgeRuleTests {
+    private func years(_ input: BodyAge.Input, _ value: Double, _ sex: BodyAge.Sex = .m, age: Double = 40) -> Double {
+        BodyAge.years(input, value, age: age, sex: sex, settings)
+    }
+
+    @Test func theExampleInTheDocs() {
+        let each: [(BodyAge.Input, Double)] = [
+            (.sleep, 0.56), (.onTime, 0.48), (.steps, -0.19), (.easy, -0.65), (.hard, 0), (.lift, -1.16),
+            (.vo2max, -1.21), (.resting, -0.70), (.lean, 0),
+        ]
+        for (input, expected) in each { #expect(near(years(input, man[input]!), expected), "\(input)") }
+        #expect(near(40 + BodyAge.years(man, age: 40, sex: .m, settings), 37.13))
+    }
+
+    @Test func onTheTargetNothingIsAddedOrTaken() {
+        for sex in [BodyAge.Sex.m, .f] {
+            for age in [18.0, 25, 37.5, 62, 79, 104] {
+                for input in BodyAge.Input.allCases {
+                    let target = BodyAge.target(input, age: age, sex: sex, settings)
+                    #expect(abs(years(input, target, sex, age: age)) < 1e-9)
+                }
+            }
+        }
+    }
+
+    @Test func targetsMoveWithAgeAndStopAtTheEnds() {
+        func target(_ input: BodyAge.Input, _ age: Double, _ sex: BodyAge.Sex = .m) -> Double {
+            BodyAge.target(input, age: age, sex: sex, settings)
+        }
+        #expect([30, 67.5, 90].map { target(.steps, $0) } == [8000, 6800, 5600])
+        #expect([20, 50, 90].map { target(.easy, $0) } == [100, 85, 70])
+        #expect([18, 40, 42.5, 120].map { target(.vo2max, $0) } == [46, 40, 38.5, 21])
+        #expect(target(.vo2max, 40, .f) == 34)
+        #expect((target(.resting, 40), target(.resting, 40, .f)) == (60, 64))
+        #expect((target(.lean, 55), target(.lean, 55, .f)) == (77.5, 64.5))
+    }
+
+    @Test func moreOfAGoodThingStopsCounting() {
+        #expect(near(years(.sleep, 8), -0.26) && years(.sleep, 8) == years(.sleep, 9))
+        #expect(years(.sleep, 9.1) == 0)
+        #expect(years(.steps, 12_000) == years(.steps, 20_000))
+        #expect(years(.easy, 600) == years(.easy, 900))
+        #expect(years(.hard, 9.2) < 0.01 && years(.hard, 15) == 0 && years(.hard, 75) == years(.hard, 200))
+        #expect(near(years(.lift, 120), -1.57) && years(.lift, 120) == years(.lift, 300))
+        #expect(near(years(.lean, 82, age: 30), 0) && years(.lean, 92) == -0.2)
+    }
+
+    @Test func noneOfItCosts() {
+        #expect(near(years(.lift, 0), 1.50) && near(years(.hard, 0), 0.11) && near(years(.easy, 0), 0.66))
+        #expect(near(years(.steps, 4000), 1.54) && near(years(.sleep, 5), 2.25))
+    }
+
+    @Test func aWhoopAgeGivesTheLevelThatGivesItBack() {
+        for (sex, age) in [(BodyAge.Sex.m, 40.0), (.f, 61.3)] {
+            let level = BodyAge.level(whoopAge: age - 2.4, values: man, age: age, sex: sex, settings)
+            var values = man
+            values[.vo2max] = level
+            #expect(abs(age + BodyAge.years(values, age: age, sex: sex, settings) - (age - 2.4)) < 1e-9)
+        }
+    }
+
+    @Test func thePaceStaysOnItsScale() {
+        #expect(BodyAge.pace(month: -1, half: -1, settings) == 1)
+        #expect(near(BodyAge.pace(month: -1.5, half: -1, settings), 0.35))
+        #expect(BodyAge.pace(month: -5, half: 0, settings) == -1)
+        #expect(BodyAge.pace(month: 5, half: 0, settings) == 3)
+    }
+
+    @Test func anInputNeedsEnoughDays() {
+        func means(_ count: Int) -> [BodyAge.Input: Double] {
+            BodyAge.means((0..<30).map { .init(k: key($0), sleep: $0 < count ? 7 : nil, lift: 10) }, settings)
+        }
+        #expect(means(14)[.sleep] == nil)
+        // The days without one are not zeros.
+        #expect(means(15)[.sleep] == 7)
+        #expect(means(0)[.lift] == 70)
+        #expect(BodyAge.means([.init(k: key(0), lean: 80)], settings) == [.lean: 80])
+    }
+}
+
+/// A year of the same week: asleep from 11:30 PM to 6:30 AM at a heart rate of 50, 9,000 steps, a walk of 30 minutes
+/// each day and a run of 20 on Saturdays, and 45 minutes of lifting in mTOR on Mondays and Wednesdays.
+private struct Person: BodyStore.Source {
+    var days = 330
+    /// Days counted from today.
+    var worn: @Sendable (Int) -> Bool = { _ in true }
+    /// The watch has the lifting of mTOR's log too, as its own workout.
+    var watchLifts = true
+    /// Workouts to add, by weekday.
+    var more: [(weekday: Int, hour: Double, minutes: Double, name: String, kind: String?)] = []
+    var walk = 30.0
+
+    static let lifts: Set<Int> = [2, 4]
+
+    func first(_ kind: BodyStore.Kind) async throws -> Date? { date(-days) }
+    func heart(day: Range<Date>) async throws -> [BodyDays.Beat] { [] }
+
+    func readings(days wanted: [Range<Date>], nights: Range<Date>) async throws -> BodyDays.Readings {
+        var read = BodyDays.Readings()
+        let watch = MadeUpHealth.watch
+        for n in -days...0 where worn(n) {
+            let day = date(n)
+            guard nights.contains(day) else { continue }
+            func at(_ hour: Double) -> Date { day.addingTimeInterval(hour * 3600) }
+            read.sleep.append(.init(start: at(-0.5), end: at(6.5), stage: .core, source: watch))
+            guard wanted.contains(where: { $0.contains(day) }) else { continue }
+            read.resting.append(.init(start: at(8), end: at(8), value: 58, source: watch))
+            read.steps[at(12)] = 9000
+            let weekday = calendar.component(.weekday, from: day)
+            var workouts: [(Double, Double, String, String?, Double)] = [(8, walk, "Walking", nil, 120)]
+            if weekday == 7 { workouts.append((10, 20, "Running", nil, 168)) }
+            if Self.lifts.contains(weekday) { workouts.append((17, 45, "Strength training", nil, 90)) }
+            for one in more where one.weekday == weekday { workouts.append((one.hour, one.minutes, one.name, one.kind, 90)) }
+            func bpm(_ hour: Double) -> Double {
+                if hour < 6.5 || hour >= 23.5 { return 50 }
+                return workouts.first { hour >= $0.0 - 0.1 && hour <= $0.0 + $0.1 / 60 + 0.1 }?.4 ?? 75
+            }
+            for five in 0..<288 where at(Double(five) / 12) < today {
+                read.heart.append(.init(at: at(Double(five) / 12), bpm: bpm(Double(five) / 12)))
+            }
+            for one in workouts where watchLifts || one.2 != "Strength training" {
+                read.workouts.append(
+                    .init(
+                        start: at(one.0), end: at(one.0 + one.1 / 60), name: one.2, source: watch, kind: one.3))
+            }
+        }
+        return read
+    }
+
+    /// What mTOR's own file holds. `late`: the last set of each workout was ticked this many hours after the rest.
+    func file(
+        level: BodyAge.Level? = nil, sex: String? = "m", fat: Double? = 20, late: Double = 0, lifts: Bool = true
+    ) throws -> Data {
+        var (sets, times): ([[String: Any]], [String: Any]) = ([], [:])
+        for n in -days..<0 where lifts && Self.lifts.contains(calendar.component(.weekday, from: date(n))) {
+            let start = date(n, 17).timeIntervalSince1970 * 1000
+            var ticks = stride(from: 0.0, through: 45, by: 9).map { start + $0 * 60_000 }
+            if late > 0 { ticks.append(start + late * 3_600_000) }
+            for (i, tick) in ticks.enumerated() {
+                sets.append(["done": true, "date": key(n), "at": tick, "cycle": n + days, "day": 0, "set": i])
+            }
+            times["\(n + days)|0"] = ["start": start, "end": ticks.max()!]
+        }
+        var file: [String: Any] = [
+            "training": ["blocks": ["made-up": ["sets": sets, "times": times]]], "weights": [key(-20): 80.0],
+            "profile": ["age": 20, "sex": sex as Any?].compactMapValues { $0 },
+            "body": fat.map { [key(-20): ["fat": $0]] } ?? [:],
+        ]
+        if let level {
+            file["settings"] = [
+                "unit": "kg", "ageLevel": ["vo2max": level.vo2max, "day": level.day, "whoopAge": level.whoopAge],
+            ]
+        }
+        return try JSONSerialization.data(withJSONObject: file)
+    }
+
+    /// The files of a phone that has read all of it.
+    func phone(_ file: Data? = nil, born: BirthDate? = BirthDate(day: "1990-06-16"), read: Date = today) async throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "age-\(UUID().uuidString)")
+        let store = BodyStore(folder: folder)
+        try await store.update(from: self, now: read, calendar: calendar)
+        if let born { try store.keep(born) }
+        try (file ?? self.file(level: made)).write(to: folder.appending(path: FileStore.dataFile))
+        return folder
+    }
+}
+
+private let made = BodyAge.Level(vo2max: 44, day: "2030-06-02", whoopAge: 38)
+
+private func reply(_ folder: URL, _ now: Date = today) throws -> BodyAge.Reply {
+    try BodyAge.reply(folder: folder, now: now, calendar: calendar)
+}
+
+private func change(_ folder: URL, _ file: Data) throws { try file.write(to: folder.appending(path: FileStore.dataFile)) }
+
+@Suite struct BodyAgeReplyTests {
+    private func half(_ reply: BodyAge.Reply, _ input: BodyAge.Input) -> Double? {
+        reply.inputs.first { $0.id == input }?.half
+    }
+
+    @Test func aYearOfReadingsGivesTheAgeThePaceAndEachInput() async throws {
+        let folder = try await Person().phone()
+        let reply = try reply(folder)
+        #expect(reply.ok && reply.why.isEmpty && reply.missing.isEmpty)
+        #expect(reply.week == "2030-06-16" && reply.real == 40 && reply.levelDay == made.day)
+        // On time is a little under its most: the clocks changed in March. Seven hours and the watch's ten minutes, and its heart rate asleep with one beat.
+        let expected: [(BodyAge.Input, Double, Double)] = [
+            (.sleep, 7.16, 0), (.onTime, 91.5, -3.5), (.steps, 9000, -0.2), (.easy, 210, -0.9), (.hard, 20, 0),
+            (.lift, 90, -1.2), (.vo2max, 44, -1.2), (.resting, 51, -1.1), (.lean, 80, -0.0),
+        ]
+        #expect(reply.inputs.map(\.id) == BodyAge.Input.allCases)
+        for (input, value, years) in expected {
+            let number = try #require(reply.inputs.first { $0.id == input })
+            #expect(near(number.half, value, input == .onTime ? 0.11 : 0.01), "\(input)")
+            #expect(near(number.years, years, 0.051), "\(input)")
+            if input != .lean { #expect(near(number.month, value, input == .hard ? 5 : 11), "\(input)") }
+        }
+        let age = try #require(reply.age)
+        #expect(near(age, 40 - 8.1, 0.15) && reply.diff == ((age - 40) * 10).rounded() / 10)
+        #expect(near(reply.pace, 1, 0.15)) // 30 days are not whole weeks
+        // What the screen has to say is in the answer.
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)) as? [String: Any]
+        #expect(json?["estimate"] as? Bool == true && json?["paceUnproven"] as? Bool == true)
+    }
+
+    @Test func itMovesOnSundaysOnceHealthIsRead() async throws {
+        let person = Person()
+        let folder = try await person.phone()
+        let thursday = try reply(folder)
+        #expect(try reply(folder, date(2, 23)) == thursday)
+        // On the new Sunday the last read is still Thursday's.
+        #expect(try reply(folder, date(3, 9)) == thursday)
+        let early = try await person.phone(read: date(-4, 9))
+        #expect(try reply(early, date(-4, 9)).week == "2030-06-16")
+        #expect(try reply(early, date(-5, 9)).week == "2030-06-09")
+    }
+
+    @Test func thePaceFollowsTheLastThirtyDays() async throws {
+        var still = Person()
+        still.worn = { $0 < -45 }
+        // The watch has been off for six weeks: the 6 months hold, and nobody knows the last 30 days.
+        let off = try reply(try await still.phone())
+        #expect(off.age != nil && off.pace == nil)
+        #expect(off.monthMissing == [.sleep, .onTime, .steps, .easy, .hard, .lift, .resting])
+        #expect(off.inputs.first { $0.id == .sleep }?.month == nil)
+    }
+
+    @Test func liftingCountsOnceWhoeverLoggedIt() async throws {
+        let both = try await Person().phone()
+        #expect(half(try reply(both), .lift) == 90)
+        // In mTOR's log alone, as when it never reached Health.
+        var person = Person()
+        person.watchLifts = false
+        let log = try await person.phone()
+        #expect(half(try reply(log), .lift) == 90)
+        // A set ticked four hours late does not make it a lift of four hours.
+        try change(log, person.file(level: made, late: 4))
+        #expect(half(try reply(log), .lift) == 90)
+        // On the watch alone.
+        try change(both, person.file(level: made, lifts: false))
+        #expect(half(try reply(both), .lift) == 90)
+    }
+
+    @Test func yogaAndBarreAreLiftingAndTennisIsNot() async throws {
+        var person = Person()
+        person.more = [(1, 12, 30, "Yoga", nil), (3, 12, 30, "Workout", "Barre"), (5, 12, 30, "Tennis", nil)]
+        #expect(half(try reply(try await person.phone()), .lift) == 150)
+    }
+
+    @Test func aWorkoutStartedByMistakeOrNeverEndedIsNone() async throws {
+        var person = Person()
+        person.more = [(1, 12, 3, "Yoga", nil), (3, 9, 400, "Pilates", nil)]
+        #expect(half(try reply(try await person.phone()), .lift) == 90)
+    }
+
+    @Test func withNoBirthDateThereIsNoAgeAndAReason() async throws {
+        let folder = try await Person().phone(born: BirthDate(why: .nothing))
+        let refused = try reply(folder)
+        #expect(refused.why == [.noBirthDate] && refused.ok)
+        #expect((refused.age, refused.real, refused.diff, refused.pace) == (nil, nil, nil, nil))
+        // His readings are still his, without years.
+        #expect(half(refused, .steps) == 9000 && refused.inputs.allSatisfy { $0.years == nil && $0.target == nil })
+        try BodyStore(folder: folder).keep(BirthDate(why: .notAsked))
+        #expect(try reply(folder).why == [.birthDateNotRead])
+        #expect(try reply(try await Person().phone(born: nil)).why == [.birthDateNotRead])
+        // Born after today.
+        try BodyStore(folder: folder).keep(BirthDate(day: "2031-01-01"))
+        #expect(try reply(folder).why == [.noBirthDate])
+    }
+
+    @Test func withNoLevelThereIsNoAge() async throws {
+        let folder = try await Person().phone(Person().file())
+        let without = try reply(folder)
+        #expect(without.why == [.noLevel] && without.age == nil && without.missing == [.vo2max])
+        #expect(half(without, .vo2max) == nil)
+        // Nor with one that cannot be read. The rest of the file stands.
+        try change(
+            folder, Data(#"{"settings":{"unit":"kg","ageLevel":{"vo2max":"x"}},"body":{"2030-06-01":{"fat":25},"2030-06-02":null}}"#.utf8))
+        let odd = try reply(folder)
+        #expect(odd.why == [.noLevel] && half(odd, .lean) == 75)
+    }
+
+    @Test func whatIsMissingIsNamedAndNeverGuessed() async throws {
+        // No scale: lean mass is named, and the age is there without it.
+        let folder = try await Person().phone(Person().file(level: made, fat: nil))
+        let thin = try reply(folder)
+        #expect(thin.age != nil && thin.missing == [.lean] && thin.why.isEmpty)
+        // Ten days with the watch on.
+        var person = Person()
+        person.worn = { $0 > -15 }
+        let few = try reply(try await person.phone())
+        #expect(few.age == nil && few.why == [.missingInputs])
+        #expect(few.missing == [.sleep, .onTime, .steps, .easy, .hard, .lift, .resting])
+    }
+
+    @Test func leanMassStandsInForBodyFat() throws {
+        let own = try JSONDecoder().decode(
+            BodyAge.Own.self,
+            from: Data(#"{"weights":{"2030-06-01":80},"body":{"2030-06-01":{"lean":60},"2030-06-02":{"lean":61},"2030-06-03":{"fat":22}},"profile":{"sex":"f"}}"#.utf8))
+        #expect(own.lean == ["2030-06-01": 75, "2030-06-03": 78] && own.sex == .f)
+    }
+
+    @Test func nothingReadYetOrMonthsStillToComeSaySo() async throws {
+        let empty = FileManager.default.temporaryDirectory.appending(path: "age-\(UUID().uuidString)")
+        #expect(try reply(empty).why.contains(.reading))
+        // The first read has today's months in, and was cut off before the older ones.
+        struct Cut: BodyStore.Source {
+            struct Stop: Error {}
+            func first(_ kind: BodyStore.Kind) async throws -> Date? { date(-330) }
+            func heart(day: Range<Date>) async throws -> [BodyDays.Beat] { [] }
+            func readings(days: [Range<Date>], nights: Range<Date>) async throws -> BodyDays.Readings {
+                if days[0].lowerBound < date(-130) { throw Stop() }
+                return try await Person().readings(days: days, nights: nights)
+            }
+        }
+        let folder = FileManager.default.temporaryDirectory.appending(path: "age-\(UUID().uuidString)")
+        await #expect(throws: Cut.Stop.self) {
+            try await BodyStore(folder: folder).update(from: Cut(), now: today, calendar: calendar)
+        }
+        try BodyStore(folder: folder).keep(BirthDate(day: "1990-06-16"))
+        try change(folder, Person().file(level: made))
+        let partly = try reply(folder)
+        #expect(partly.why == [.reading] && partly.age == nil)
+        let level = try BodyAge.level(folder: folder, whoopAge: 38, day: key(-1), now: today, calendar: calendar)
+        #expect(level.why == .reading && level.level == nil)
+    }
+}
+
+@Suite struct BodyAgeLevelTests {
+    private func level(_ folder: URL, _ age: Double, _ day: String, _ now: Date = today) throws -> BodyAge.LevelReply {
+        try BodyAge.level(folder: folder, whoopAge: age, day: day, now: now, calendar: calendar)
+    }
+
+    @Test func aNewWhoopAgeSetsItOnTheWatchsOwnReadings() async throws {
+        let person = Person()
+        let folder = try await person.phone(person.file())
+        let found = try #require(try level(folder, 33.3, key(-2)).level)
+        #expect(found.day == "2030-06-16" && found.whoopAge == 33.3)
+        try change(folder, person.file(level: found))
+        #expect(try reply(folder).age == 33.3)
+        // It can be set again, also from an earlier week, and the level before plays no part.
+        let again = try #require(try level(folder, 34.9, "2030-05-15").level)
+        #expect(again.day == "2030-05-12")
+        #expect(near(found.vo2max - again.vo2max, 1.6 / settings.years.vo2maxMen, 0.4))
+    }
+
+    @Test func aMistakeSetsNothing() async throws {
+        let folder = try await Person().phone()
+        for day in ["2030-06-21", "2030-02-31", "June", ""] { #expect(try level(folder, 35, day).why == .badDay, "\(day)") }
+        #expect(try level(folder, 353, key(-1)).why == .outOfRange)
+        #expect(try level(folder, 3, key(-1)).why == .outOfRange)
+        #expect(try level(folder, .nan, key(-1)).why == .outOfRange)
+        // Before the watch had enough days.
+        let early = try level(folder, 35, key(-325))
+        #expect(early.why == .missingInputs && early.missing?.contains(.sleep) == true && early.ok)
+        // Sunday's Whoop Age, and Health was last read on Thursday.
+        #expect(try level(folder, 35, key(3), date(3, 9)).why == .reading)
+        try BodyStore(folder: folder).keep(BirthDate(why: .nothing))
+        #expect(try level(folder, 35, key(-1)).why == .noBirthDate)
+    }
+}
+
+@Suite struct BirthDateTests {
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "birth-\(UUID().uuidString)")
+    private var store: BodyStore { BodyStore(folder: folder) }
+
+    private func read(_ birth: Result<DateComponents?, MadeUpHealth.Broken>) async throws -> BirthDate? {
+        let health = MadeUpHealth(calendar)
+        health.birth = birth
+        await HealthReads(health, calendar: calendar).updateBirthDate(in: store)
+        return try store.birthDate()
+    }
+
+    @Test func itIsKeptUntilHealthGivesAnother() async throws {
+        #expect(try store.birthDate() == nil)
+        // A reason alone makes no folder on a phone with no readings.
+        #expect(try await read(.success(nil)) == nil)
+        try FileManager.default.createDirectory(at: folder.appending(path: "Body"), withIntermediateDirectories: true)
+        #expect(try await read(.failure(.init(failure: .notAsked))) == BirthDate(why: .notAsked))
+        #expect(try await read(.success(.init(year: 1988, month: 2, day: 9))) == BirthDate(day: "1988-02-09"))
+        // A locked phone, or a fault of Health, says nothing about it.
+        #expect(try await read(.failure(.init(failure: .locked))) == BirthDate(day: "1988-02-09"))
+        #expect(try await read(.failure(.init(failure: .other))) == BirthDate(day: "1988-02-09"))
+        #expect(try await read(.success(.init(year: 1989, month: 2, day: 9))) == BirthDate(day: "1989-02-09"))
+        // Taken away again.
+        #expect(try await read(.success(nil)) == BirthDate(why: .nothing))
+        #expect(try await read(.success(.init(month: 2, day: 9))) == BirthDate(why: .nothing))
+        // It is with the body records, which are in no backup.
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["Body"])
+    }
+
+    @Test func theReadOfTheBodyRecordsBringsIt() async throws {
+        let health = MadeUpHealth(calendar)
+        health.birth = .success(.init(year: 1988, month: 2, day: 9))
+        try await HealthReads(health, calendar: calendar).updateBody(in: folder, now: today, recent: {}, found: {})
+        #expect(try store.birthDate()?.day == "1988-02-09")
+    }
+
+    @Test func anAgeIsInPartsOfAYear() {
+        #expect(near(BirthDate(day: "1990-06-20").age(on: today, calendar), 40, 0.01))
+        #expect(near(BirthDate(day: "1989-12-20").age(on: today, calendar), 40.5, 0.01))
+        #expect(BirthDate(day: "x").age(on: today, calendar) == nil)
+    }
+}
