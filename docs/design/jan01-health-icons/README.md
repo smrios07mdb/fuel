@@ -10,7 +10,7 @@ Sergio said on Dec 31, 2026, about Today's list "Health today, against usual": "
 
 | Question | Advice | Why |
 | --- | --- | --- |
-| Which set? | A, specimens in a square | Its parts are the ones people know at a glance: lungs, a bone, a brain. The square matches My day and each number's own page |
+| Which set? | A, specimens in a square | Its parts are the ones people know at a glance: lungs, a bone, a brain, an eye. The square matches My day and each number's own page |
 | On the watch too? | No | The icon pushes the first number off the screen as it opens. See [the watch](#the-watch) |
 | One drawing from B in A's square? | Yes, any row can swap | The two sets draw different parts for six of the ten numbers |
 
@@ -25,7 +25,7 @@ Each drawing is a real part of the body that does the work its number counts.
 | Heart rate variability | A nerve cell | A nerve cell, as a star | The vagus nerve slows the heart between beats. More of its signal gives more variability |
 | Resting heart rate | The heart, with its two great vessels | The heart and its pacemaker | A knot of cells at the top of the heart starts every beat |
 | Breathing rate | The lungs | Air sacs | Lungs fill once a breath. The sacs are where air meets blood |
-| Sleep on time | The body clock: a ring of clock genes with hands | The eye | Clock genes keep the hour the body expects sleep. Morning light through the eye sets them |
+| Sleep on time | The eye | The brain's clock cells, with the two eyes that feed them | Morning light through the eye sets the body clock. A small bunch of cells on the crossing of the eye nerves keeps its hour |
 | Steps | A leg bone | A walking protein | The thigh bone carries every step. Kinesin walks on two feet inside every cell |
 | Burn from your watch | A mitochondrion | A mitochondrion, as a bean | The part of each cell that burns fuel |
 | Hours of sleep | The brain, asleep | The brain from above | Sleep is the brain's work |
@@ -46,7 +46,7 @@ What both sets keep to:
 
 | | A: specimens in a square | B: loose drawings |
 | --- | --- | --- |
-| Size on the list | A 36 point square, the drawing 26 | A 30 point drawing, no square |
+| Size on the list | A 36 point square, the drawing 26. At a larger text size, a 30 point square | A 30 point drawing, no square |
 | Line | 2 points | 2.4 points |
 | On a dark ground | The square keeps its pale ground, so nothing changes | The line turns white. White parts then merge with it |
 | Room it takes | The same as B | The same as A |
@@ -56,7 +56,8 @@ What both sets keep to:
 - **A, wrist temperature.** Skin with two hairs and a vessel under it is the least clear of the ten. B's sweat gland is no clearer.
 - **A, weight.** The muscle can read as a leaf at 26 points. Its two pale tendon ends help.
 - **B, weight.** The fat cell reads as a ring or a magnifying glass. A fat cell may also feel like a verdict on the number.
-- **B, sleep on time.** An eye says "seeing" before it says "body clock".
+- **A, sleep on time.** An eye says "seeing" before it says "body clock". A clock face would be clearer, but a clock is not a part of the body.
+- **B, sleep on time.** Two eyes over a bunch of cells read as a small face.
 - **B, steps.** The walking protein looks much like the walker the app already draws for a walk.
 
 ## On Today's list
@@ -78,7 +79,7 @@ The real page drew this at 390 points wide. The icons were put into its rows.
 The iPhone has no dark look. This picture borrows the colours of the watch's Black look, to show how the drawings hold up if one comes.
 
 - A is unchanged: each drawing keeps its pale square.
-- B's line turns white. Its white parts then merge with the line: the brain, the fat cell and haemoglobin lose their inside.
+- B's line turns white. Its white parts then merge with the line: the eyes, the brain, the fat cell and haemoglobin lose their inside.
 
 ### The tightest rows, and the largest text
 
@@ -91,15 +92,16 @@ The rows are the longest name, the widest number with the widest chip, and the l
 | Screen | Now | A | B |
 | --- | --- | --- | --- |
 | 390 wide, usual text | 424 high | 465 | 465 |
-| 390 wide, largest text | 525 | 597 | 573 |
+| 390 wide, largest text | 525 | 573 | 573 |
 | 320 wide, largest text | 678 | 694 | 694 |
 
 - **Longest name.** "Heart rate variability" stays on one line at 390. At the largest text it takes two, and breaks between words.
 - **Widest number.** "12,480" with the chip "2,310" stays on one line with the icon, at both text sizes.
-- **Largest text at 390.** "Burn from your watch" takes three lines and "Hours of sleep" two. Nothing is cut. This is the cost of the icon at that size.
+- **Largest text at 390.** No name takes more than two lines: "Burn from / your watch", "Hours of / sleep". For that, A's square is 30 points at any text size above the usual one. At 36 the first of these took three lines.
+- The script that drew these reports a fault for any name over two lines. It found none.
 - **320 wide.** The number already goes under its name there, so the icon costs almost nothing.
 - **Smallest text.** 14, the unit under a name. At the largest size it is 16.8.
-- The icon does not grow with the text size. It is a drawing, like the numbers inside the cells.
+- The icon never grows with the text size. It is a drawing, like the numbers inside the cells.
 
 ### Other screens
 
@@ -143,13 +145,17 @@ VoiceOver skips every icon, on the list, in the Edit list and on the number's pa
 
 These are for set A with no icons on the watch. If Sergio picks otherwise, task 1 takes the other drawings and the sizes above.
 
-1. **The drawings.** Put the ten of `source/icons.mjs` into `BODY_ICONS` in `page/today.js`, under the names `NUMS` already gives each number. Weight and hours of sleep get names of their own: the scale and the sleeping face stay where other screens use them.
+1. **The drawings.** Put the ten of `source/icons.mjs` into `BODY_ICONS` in `page/today.js`, under the names `NUMS` already gives each number. Weight and hours of sleep get names of their own: the scale and the sleeping face stay where other screens use them. So `BODY_ICONS` goes from 20 names to 22.
+   - Write each drawing out as plain paths and shapes. `icons.mjs` builds them with small helpers (`f`, `tube`, `L`, `DOT`), which the page does not have.
+   - Put the same ten into `ICONS` in `docs/body/source/gen.py`, which draws the sheet of Body icons. The test "every Body icon is the drawing in docs/body/source/gen.py" in `test/today.test.mjs` checks every path and shape of `BODY_ICONS` against that script.
+   - In that test, change the count of names from 20 to 22. Do not loosen what it compares.
 2. **Today's rows.** `healthRow` puts the icon before the name: a 36 point square, pale pink, with a 2 point ink edge and a 26 point drawing. It is hidden from VoiceOver and does not grow with the text size.
+   - At any text size above the usual one, the square is 30 points and the drawing 22. A name then takes two lines at most, at 390 wide and at 1.2 times.
 3. **Each number's page.** The square at the top of a number's page shows the same drawing, so the row and its page match. The rows of "What moved it" follow.
 4. **A date stays whole.** "on Dec 28" under a name never breaks between the month and the day.
 5. **The Edit list.** Each row gets the icon in a 24 point square before its name, paler in a hidden row. Dragging, the keyboard and VoiceOver work as now.
 6. **The look's rule.** Add "Health drawings" to `docs/look.md`: one part of the body for each number, one ground, no lime and no yellow.
-7. **Tests.** Every number in `NUMS` has a drawing. No drawing uses lime or sun. The icon is hidden from VoiceOver. The text size walk and the drag test still pass with the icons in place.
+7. **Tests.** Every number in `NUMS` has a drawing. No drawing uses lime or sun. The icon is hidden from VoiceOver. At 390 wide and 1.2 times, no name on the list takes more than two lines. The text size walk and the drag test still pass with the icons in place. The test of task 1 passes with its new count.
 8. **The watch.** Nothing to build.
 
 ## How the pictures were drawn
@@ -164,4 +170,4 @@ node source/lists.mjs .
 node source/watch.mjs 06-watch.png
 ```
 
-The files were then made smaller with pngquant 3 (`--quality 70-95`).
+The files were then made smaller with pngquant 3.0.3 (`--quality 70-95`).

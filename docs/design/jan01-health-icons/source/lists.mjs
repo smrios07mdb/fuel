@@ -22,7 +22,7 @@ const TIGHT = [ALL[0], N('steps', 12480, 10170, ''), N('burn', 3240, 2060, ''), 
 const ART = Object.fromEntries(ICONS.map(ic => [ic[0], { a: tile(ic[2][2], 36), b: loose(ic[3][2], 30), a20: tile(ic[2][2], 24), b20: loose(ic[3][2], 22) }]));
 ART.sleep = ART.asleep; // the row of hours of sleep opens the Sleep page
 const STYLE = `${ICON_CSS}
-nav{display:none}.hread>.hi.loose{margin-right:2px}.numrow>.hi{margin-right:2px}.numrow.off>.hi{opacity:.55}
+nav{display:none}.grown .hread>.hi.tile{zoom:.8333}.hread>.hi.loose{margin-right:2px}.numrow>.hi{margin-right:2px}.numrow.off>.hi{opacity:.55}
 .dark,.dark body,.dark #app{background:#000!important}
 .dark .card{background:#221A47;border-color:#4B4180;box-shadow:none}
 .dark .row{color:#fff;border-color:#4B4180}.dark .row small{color:#C3BCE0}.dark h2{color:#fff;background:#000!important}
@@ -69,6 +69,7 @@ async function list(name, numbers, set, { width = 390, grow = 1, dark = false } 
       for (const el of row.querySelectorAll('.nm,.hend,.chip,.val,.hi')) { const r = el.getBoundingClientRect(); if (r.right > card.right - 1 || r.left < card.left) bad.push(name + ': past the card'); if (el.scrollWidth > el.clientWidth + 1) bad.push(name + ': cut off'); }
       const range = document.createRange(); range.selectNodeContents(nm.firstChild);
       const lines = new Set([...range.getClientRects()].map(r => Math.round(r.top))).size;
+      if (lines > 2) bad.push(name + ': its name takes ' + lines + ' lines');
       return `${name}: ${lines} line${lines > 1 ? 's' : ''}${end.top >= nr.bottom - 2 ? ', number under the name' : ''}, ${Math.round(row.getBoundingClientRect().height)} high`;
     });
     const smallest = Math.min(...[...document.querySelectorAll('.tcells *')].filter(e => e.childNodes.length && [...e.childNodes].some(c => c.nodeType === 3 && c.textContent.trim()) && !e.closest('.sr')).map(e => parseFloat(getComputedStyle(e).fontSize)));
@@ -111,7 +112,7 @@ const cap = (shot, cap, sub) => ({ ...shot, cap, sub });
 try {
   await sheet('02-on-the-list.png', 'The icons on Today’s list', 'The real page at 390 points wide, on made-up numbers. Left is the list as it is now.', [
     cap(await list('now', ALL, ''), 'Now', 'no icons'), cap(await list('a', ALL, 'a'), 'A: specimens in a square', 'recommended'), cap(await list('b', ALL, 'b'), 'B: loose drawings')]);
-  await sheet('03-on-a-dark-ground.png', 'The icons on a dark ground', 'The iPhone has no dark look, so this borrows the colours of the watch’s Black look to show that the drawings hold up.', [
+  await sheet('03-on-a-dark-ground.png', 'The icons on a dark ground', 'The iPhone has no dark look, so this borrows the colours of the watch’s Black look to show how each set holds up: A is unchanged, and some of B’s white parts merge with its white line.', [
     cap(await list('a-dark', ALL, 'a', { dark: true }), 'A: specimens in a square', 'the square keeps its pale ground'), cap(await list('b-dark', ALL, 'b', { dark: true }), 'B: loose drawings', 'the line turns white')]);
   for (const [set, word] of [['a', 'A'], ['b', 'B']]) await sheet(`04-${set}-tight-rows.png`, `${word}: the tightest rows`, 'The longest name, the widest number with the widest chip, and the longest unit. From left: an iPhone, the same at the largest text size the app follows (1.2 times), and the narrowest iPhone at that size.', [
     cap(await list(set + '-390', TIGHT, set), '390 wide', 'usual text size'), cap(await list(set + '-390-large', TIGHT, set, { grow: 1.2 }), '390 wide', 'largest text'),
