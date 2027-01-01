@@ -13,7 +13,12 @@ The task text could not be edited while it ran, so it still holds the first brie
 - 12:43 PM, on four more ideas for a bad ATP: "Melted eyes for red atp"
 - 12:46 PM, picked on a card: "The whole melted one"
 
-He also confirmed the 12:04 change through the question tool. Asked "Which brief holds?", he chose "My noon change holds".
+At 12:25 PM he also confirmed the 12:04 change through the question tool. Asked "Which brief holds?", he chose "My noon change holds".
+
+At 1:23 PM he picked the dot and the pale through the question tool, from pictures 5 and 6 below:
+
+- Asked "Which dot should a medium day get?", he chose "D1 · Half a dot".
+- Asked "Which pale should a medium Sleep get?", he chose "P2 · Deeper pale".
 
 So the first brief's two more tired bad Sleep faces, and a medium Sleep with red's lined eyes, are not drawn. A bad Sleep stays as it is.
 
@@ -76,7 +81,7 @@ Drawn with the app's own cell shapes, at the sizes of the built widgets and of t
 | --- | --- | --- |
 | Large widget | 78 and 76 | every face reads, as on Today |
 | Body widget | 74 and 101 | every face reads. Tor is largest here |
-| ATP widget | 84 | a melted Tor leaves more room over Load |
+| ATP widget | 84 | a melted Tor leaves more room above him |
 | Watch, Black and Light | 57 | 1A and 2A read as two bars with an eye under them. A melted Tor reads by his outline, and his number is 20 px high |
 | One color | 57 | the half still shows, as a dimmer upper part. A melted Tor shows by his outline. The eyes are faint in all |
 
@@ -97,7 +102,7 @@ What the dot could do:
 | D2. A lime middle | a white dot with a lime middle | yes, and about the same as D1 |
 | D3. A smaller dot | lime, 5 wide | yes, but size has no meaning elsewhere |
 
-**Sergio picked D1.** It is the cell's own idea, and the key under the chart can show the same half dot beside "ease off". At 8 wide D1 and D2 look alike, so the choice is about the key. White is used, not pale lime, since the chart's card is white.
+**Sergio picked D1**, at 1:23 PM. It is the cell's own idea, and the key under the chart can show the same half dot beside "ease off". At 8 wide D1 and D2 look alike, so the choice is about the key. White is used, not pale lime, since the chart's card is white.
 
 ## The pale part of Sleep on Soft light
 
@@ -112,7 +117,7 @@ Soft light is nearly white, and so is a pale blue. Distances are in CIE Lab, whe
 | P3. The deeper pale and a 1 px ink line where the blue starts | 15 | 27 | 24 |
 
 - **No pale blue passes both.** Blue and the card are only about 40 apart. A pale that is 30 from blue is 12 or less from the card.
-- **Sergio picked P2**, and every other picture here is drawn with it. The pale part is a little plainer on Soft light, and the half is still clear on every card.
+- **Sergio picked P2**, at 1:23 PM. Every other picture here is drawn with it. The pale part is a little plainer on Soft light, and the half is still clear on every card.
 - What holds the cell on Soft light is its ink line, the white of its eyes and its number. A cell with no score has a dashed line and no eyes open.
 - P3's line makes the cell busier and is not needed.
 
@@ -133,8 +138,8 @@ One pull request builds all of it, for exactly Sergio's picks: half full, 1A, 2A
    - `docs/three-cells.md`, a bad Tor: in "Tor's arms", the row "Bad: Rest, red" says his arms lie on the ground beside a melted body, not "hanging down, limp". Add his body, his eyes and his number from "The sizes" above.
    - `docs/three-cells.md`, "Sleep": the line that says a red sleeper is wide awake where Tor on Rest has shut eyes no longer holds. A bad Sleep and a bad Tor both have open eyes with a line under each. The cap, the bean and the melted body tell them apart.
    - `docs/today-health.md`: "shut for Rest" in the eyes' rule, "hanging on Rest" in the arms' rule, and the Empty row of the live number's table ("red, eyes shut", "hanging") become the melted Tor. A Tor with an old score or no score keeps shut eyes and his round body.
-   - `docs/widgets.md` and `docs/widget-cells.md`: "orange on Ease off" and "hanging on Rest" become half full and melted, and the bar under Sleep is blue on a medium night.
-   - `docs/look.md` and `docs/body.md`: orange goes from the cells' colors, and the live number's Low and Empty follow the two lines above. The band word "Ease off" on the watch face stays sun, as today.
+   - `docs/widgets.md` and `docs/widget-cells.md`: "orange on Ease off" and "hanging on Rest" become half full and melted, and the bar under Sleep is blue on a medium night. In `docs/widgets.md`, the rule "Rest wins: on Rest, Tor's eyes are shut whatever the Load" becomes: on Rest Tor is melted, with open eyes and a line under each, whatever the Load.
+   - `docs/look.md` and `docs/body.md`: orange goes from the cells' colors, and the live number's Low and Empty follow the two lines above. In `docs/body.md`, the watch face's eyes line, "shut for Rest", becomes open with a line under each, in the melted body. The band word "Ease off" on the watch face stays sun, as today.
 2. **FuelCore.** In `Face/CellLook.swift`, `orange` goes. A medium Sleep and a medium Tor get their good color, a pale one and the height 23. In `Face/Mito.swift`, the medium eyes are the white ones under a heavy lid (1A). The bad eyes stay. In `Face/Tor.swift`, Ease off gets the larger eye under a lid (2A). Rest gets the melted body, the round eyes with a line under each, the lower number and the arms on the ground (3F). Old and no score keep shut eyes. The sizes are in "The sizes" above and in `source/faces.js`: `sleepLidEye`, `torLidEye`, `MID_EYES`, `BAD_EYES.F`, `SAG.F` and `groundArms`. FuelCore's tests of the cell colors, eyes and poses follow.
 3. **The widgets and the watch.** `apple/Widget/CellParts.swift` and `apple/Widget/TorPart.swift` draw the half fill, the new eyes and the melted Tor. The half fill is drawn as Load under its aim is. In one color the upper part is dimmer, as Load's is. The band word's color in `apple/Watch/Look/Look.swift` does not change.
 4. **The page.** In `page/style.css` the token `--orange` goes, and the two pales come in. In `page/today.js`: `SLEEP_LOOK`, `TOR_LOOK`, `TOR_EYES`, `TOR_POSES`, `LIVE_LOOK`, `cellEyes` and `torShapes` draw the same as step 2, with `cellBody`'s pale and level for the half. `chartTor` is half full or melted at 26 wide. `docs/three-cells/source/barbell.py` and `set.py` get the same values, since `test/today.test.mjs` holds the page to them.

@@ -73,7 +73,8 @@ async function shoot(name, html, viewport = 2900) {
   execFileSync('pngquant', ['--force', '--skip-if-larger', '--quality=70-95', '--output', file, file], { stdio: 'inherit' });
   console.log('drew', name);
 }
-const TAG = '<span class="tag">Picked</span>';
+// Sergio picked the dot D1 and the pale P2 with the question tool, Jan 1, 2027
+const PICK = { tag: '<span class="tag">Picked</span>', not: 'not picked' };
 const fig = (says, html, note = '') => `<figure><figcaption>${says}</figcaption>${html}${note ? `<p class="mnote">${note}</p>` : ''}</figure>`;
 const row = figs => `<div class="mrow">${figs.join('')}</div>`;
 const head = (title, line) => `<h1>${title}</h1><p>${line}</p>`;
@@ -159,21 +160,21 @@ if (want('5')) {
     fig('Today’s faces', await made({}, small)), fig('Picked: 2A and 3F', await made(REC, small)),
     fig('The last 7 days on ATP opened, with the picked faces', (await charts(REC)).week),
   ]);
-  const DOTS = [['half', 'D1. Half a dot', 'White above, lime below. The same idea as the cell.'], ['middle', 'D2. A lime middle, not picked', 'A white dot with a lime middle.'], ['small', 'D3. A smaller dot, not picked', 'Lime, 5 wide in place of 8.']];
+  const DOTS = [['half', 'D1. Half a dot', 'White above, lime below. The same idea as the cell.'], ['middle', `D2. A lime middle, ${PICK.not}`, 'A white dot with a lime middle.'], ['small', `D3. A smaller dot, ${PICK.not}`, 'Lime, 5 wide in place of 8.']];
   const figs = [];
-  for (const [kind, says, note] of DOTS) figs.push(fig(says + (kind === 'half' ? ' ' + TAG : ''), await made({ ...REC, dot: kind }, `dotRow('${kind}')`) + '<div style="height:10px"></div>' + (await charts({ ...REC, dot: kind })).month, note));
+  for (const [kind, says, note] of DOTS) figs.push(fig(says + (kind === 'half' ? ' ' + PICK.tag : ''), await made({ ...REC, dot: kind }, `dotRow('${kind}')`) + '<div style="height:10px"></div>' + (await charts({ ...REC, dot: kind })).month, note));
   html += '<h2>A medium day as a dot of a month: good, medium, bad at 8 wide, then 5 times as large</h2>' + row(figs);
   await shoot('5-small-sizes', html);
 }
 
 /* ---------- 6. the pale part of Sleep on Soft light ---------- */
 if (want('6')) {
-  const PALES = [['#D9E4FF', false, 'P1. As in the first drawings, not picked: #D9E4FF', '9 from the card and 34 from blue.'], ['#C9D9FF', false, 'P2. A deeper pale: #C9D9FF', '15 from the card and 27 from blue.'],
-    ['#C9D9FF', true, 'P3. The deeper pale, and a thin line where the blue starts, not picked', 'The line is 1 px of ink, on every card.']];
+  const PALES = [['#D9E4FF', false, `P1. As in the first drawings, ${PICK.not}: #D9E4FF`, '9 from the card and 34 from blue.'], ['#C9D9FF', false, 'P2. A deeper pale: #C9D9FF', '15 from the card and 27 from blue.'],
+    ['#C9D9FF', true, `P3. The deeper pale, and a thin line where the blue starts, ${PICK.not}`, 'The line is 1 px of ink, on every card.']];
   let html = head('The pale part of Sleep on Soft light', 'Soft light is nearly white, and so is a pale blue. Each row is a medium Sleep on Soft light, beside good and bad, then Today’s card on Soft light and on Night blue.');
   for (const [pale, line, says, note] of PALES) {
     const faces = { ...REC, pale, line };
-    html += `<h2>${says}${pale === '#C9D9FF' && !line ? ' ' + TAG : ''}</h2>` + row([
+    html += `<h2>${says}${pale === '#C9D9FF' && !line ? ' ' + PICK.tag : ''}</h2>` + row([
       fig('Good, medium, bad, 96 wide', await made(faces, "strip('soft', three('sleep', 96, { card: 'soft' }))"), note),
       fig('Beside no score and Load under its aim', await made(faces, "strip('soft', named(mSleep('medium', 96, { card: 'soft' }), 'medium') + named(mSleepNone(96, 'soft'), 'none') + named(mLoad(4.2, [8.5, 11.5], 96, { card: 'soft' }), 'Load'))")),
       fig('Today on Soft light', await todayCard(faces, DAYS.medium, { card: 'soft' })),
