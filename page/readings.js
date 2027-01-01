@@ -226,7 +226,9 @@ function readingChart(id,marks,{low,high,usual,now,label}){
   const day=m=>months?month(m.k):m.to?dates(m.k,m.to):`${wd(m.k)}, ${shortDate(m.k)}`;
   const said=m=>m.value==null?'no reading':SAID[id](m.value)+(m.soFar?' so far':'')+(m.over?', over that day’s aim':'');
   if(!all)charts.readingchart=marks.map((m,i)=>({x:x(i),y:y(vals[i]??lo),none:vals[i]==null,tip:`${day(m)}<br><span>${said(m)}</span>`}));
-  return `<div class="chart rchart"${all?'':' id="readingchart"'}><svg role="img" aria-label="${esc(all?marks.map(m=>day(m)+': '+said(m)).join('. '):label)}" viewBox="0 0 ${W} ${H}">${
+  // Load and the hours of Sleep are charts of a score, in its colour. A reading's chart is pink
+  const score=id==='load'?[' ofload',' '+loadInk()]:[id==='asleep'?' ofsleep':'',''];
+  return `<div class="chart rchart${score[0]}"${all?'':' id="readingchart"'}${score[1]}><svg role="img" aria-label="${esc(all?marks.map(m=>day(m)+': '+said(m)).join('. '):label)}" viewBox="0 0 ${W} ${H}">${
     body}${gaps}${axis}${all?'':`<line class="cross" y1="${T}" y2="${B}" style="display:none"/><circle class="mark crossdot" r="5" style="display:none"/>`}</svg>${all?'':'<div class="tip"></div>'}</div>`;
 }
 function trendCard(id,n,r,data,now){
@@ -459,7 +461,7 @@ function loadDayChart(b,data,now){
   const ticks=(first?[360,720,1080,1440]:[0,360,720,1080,1440]).map(at=>`<text x="${p(x(at))}" y="${H-8}" text-anchor="${at===first?'start':at===1440?'end':'middle'}">${clockMin(at%1440).replace(':00','')}</text>`).join('');
   const label=[`Load by the hour: ${said}`,aim&&`${now?'today’s':'that day’s'} aim ${aimRange(b)}`,usually&&`a usual day ends at ${one(data.usual)}`].filter(Boolean).join('. ');
   const key=(cls,t)=>`<span><i class="${cls}"></i>${t}</span>`;
-  return `<div class="chart rchart daycurve"><svg role="img" aria-label="${label}" viewBox="0 0 ${W} ${H}">`
+  return `<div class="chart rchart daycurve" ${loadInk(loadTone(load,aim))}><svg role="img" aria-label="${label}" viewBox="0 0 ${W} ${H}">`
     +(aim?`<rect class="aim" x="0" y="${p(y(aim[1]))}" width="${W}" height="${p(y(aim[0])-y(aim[1]))}" rx="4"/>`:'')
     +(shown.length?`<path class="area" d="M${p(x(shown[0].at))} ${B}L${points(shown).split(' ').join('L')}L${p(dot[0])} ${B}Z"/>`:'')
     +(usual.length?`<polyline class="usual" points="${points(usual)}"/>`:'')
@@ -505,7 +507,7 @@ function whyAimCard(b,data,now){
   return foldRow('why',`Why the aim ${now?'is':'was'} ${aimRange(b)}`,`<h2>${SCORE} said ${esc(b.band)} ${now?'this':'that'} morning.</h2>
     <div class="rrows">${rows}</div>`+rnote([data.floored&&'A spread counts as at least 2.',held,'The ends are rounded to halves.',others].filter(Boolean).join(' ')));
 }
-/* a week, a month or 6 months: bars, coral where a day went over its aim, and the usual as a line */
+/* a week, a month or 6 months: bars, red where a day went over its aim, and the usual as a line */
 function movedCard(data,now){
   const span=Object.hasOwn(SPANS,ui.card.span)?ui.card.span:'week',s=data[span];
   if(!s)return '';

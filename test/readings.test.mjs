@@ -1481,6 +1481,39 @@ test('an earlier day shows its note and cannot be changed; with no note, with th
 
 // docs/three-cells.md, "The pages behind the cells": the Sleep and Load pages start on the chosen card with the cell
 // Today draws. What differs is the width of a line, since the cell is larger there.
+const inked = (colour, shown) => `style="--load:var(--load-${colour});--load-pale:var(--load-${colour}-pale)${shown ? `;--shown:var(--${shown})` : ''}"`;
+// docs/three-cells.md, "The charts of Sleep and Load"
+test('the dot of the day’s chart has the colour of the Load cell, and the bars of the days have Load’s own', async () => {
+  const { app, k } = await openBody();
+  app.run("S.settings.loadColour='jade'");
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k)));
+  await app.tap('cardOpen', { id: 'load' });
+  // 12.6 inside an aim of 11.5 to 14.5, 9 under it, 15.2 over it, and a day with no aim
+  for (const [more, shown] of [[{}, 'load-jade'], [{ load: 9 }, 'load-jade'], [{ load: 15.2 }, 'red'], [{ loadFrom: undefined, loadTo: undefined }, 'lilac']]) {
+    const day = bodyDay(k, more);
+    app.context.window.fuelBody(JSON.stringify(day));
+    app.context.window.fuelBodyLoad(JSON.stringify(bodyLoad(k, day)));
+    const page = app.screen();
+    assert.ok(page.includes(`<div class="chart rchart daycurve" ${inked('jade', shown)}>`), `the day, ${JSON.stringify(more)}`);
+    assert.ok(page.includes(`<div class="chart rchart ofload" ${inked('jade')}>`), `the days, ${JSON.stringify(more)}`);
+    assert.match(page, new RegExp(`<div class="cell loadhero"[^>]*><svg class="bit load"[\\s\\S]*?<rect class="lit"[^>]*style="fill:var\\(--${shown}\\)"`), 'as the cell');
+  }
+  await app.tap('readingSpan', { s: 'month' });
+  assert.ok(app.screen().includes(`<div class="chart rchart ofload" id="readingchart" ${inked('jade')}>`), 'a month too');
+});
+
+test('Sleep’s charts are marked for its blue on a medium night too, and a health reading’s chart for neither score', async () => {
+  const { app } = await openSleep(k => sleepDay(k, { sleep: 52 }));
+  const page = app.screen();
+  assert.match(page, /<svg class="bit sleep"[\s\S]*?<rect class="lit"[^>]*style="fill:var\(--orange\)"/);
+  assert.match(page, /<div class="chart rchart ofsleep"><svg/);
+  await app.tap('readingSpan', { s: 'month' });
+  assert.match(app.screen(), /<div class="chart rchart ofsleep" id="readingchart"><svg/);
+  await app.tap('cardClose');
+  await openReading(app, 'hrv', bodyDay(app.run('today()')));
+  assert.match(app.screen(), /<div class="chart rchart"><svg/);
+});
+
 test('the Sleep and Load pages start on the chosen card with Today’s cell, on every card, in every range and in each of Load’s colours', async () => {
   const { app, k } = await openBody();
   const drawing = kind => app.screen().match(new RegExp(`<svg class="bit ${kind}"[\\s\\S]*?</svg>`))[0]

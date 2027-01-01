@@ -743,6 +743,20 @@ test('a past day speaks of that day, and a day that could not be worked out can 
   assert.equal(phone.asked.filter(d => d === y).length, 2);
 });
 
+// docs/three-cells.md, "The charts of Sleep and Load": the part done is today's Load, in the colour of the Load cell
+test('the “Aim for Load” bar has the colour of the Load cell: Load’s own, red over the aim and lilac with no aim', async () => {
+  const { app } = await openBody();
+  app.run("S.settings.loadColour='sunny'");
+  await app.tap('readyOpen');
+  const k = app.run('today()');
+  for (const [more, shown] of [[{}, 'load-sunny'], [{ load: 2 }, 'load-sunny'], [{ load: 14.5 }, 'load-sunny'], [{ load: 15 }, 'red'],
+    [{ loadFrom: undefined, loadTo: undefined }, 'lilac']]) {
+    app.context.window.fuelBody(JSON.stringify(bodyDay(k, more)));
+    assert.ok(app.screen().includes(`<div class="loadbar" style="--load:var(--load-sunny);--load-pale:var(--load-sunny-pale);--shown:var(--${shown})" aria-hidden="true"><i class="sofar"`), JSON.stringify(more));
+  }
+  assert.doesNotMatch(app.screen(), /class="aim"/, 'no aim marks with no aim');
+});
+
 test('a tap on the ATP circle or its row opens what made it, today’s Load range and tonight’s bedtime', async () => {
   const { app } = await openBody();
   await app.tap('readyOpen');

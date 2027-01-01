@@ -259,6 +259,52 @@ test('under, over and on a day to rest', async ({ context }) => {
   await expect(card(page, 'What you can do').locator('h2')).toHaveText('You are inside the aim. Keep the rest of the day easy.');
 });
 
+// docs/three-cells.md, "The charts of Sleep and Load". Jade, so that a chart that keeps the first colour is caught
+const JADE = 'rgb(0, 184, 148)', PALE = 'rgb(168, 231, 219)', RED = 'rgb(255, 59, 82)', LILAC = 'rgb(181, 161, 255)';
+const fills = of => of.evaluateAll(all => all.map(x => getComputedStyle(x).fill));
+const done = page => page.locator('.loadbar .sofar');
+
+test('the charts take Load’s colour, with red over the aim and lilac with no aim', async ({ context }) => {
+  const phone = await open(context);
+  const { page } = phone;
+  await page.evaluate(() => { S.settings.loadColour = 'jade'; render(); });
+  const dot = card(page, 'Today so far').locator('circle.dot'), area = card(page, 'Today so far').locator('path.area');
+  const moved = card(page, 'How it has moved');
+
+  // inside the aim
+  await expect(dot).toHaveCSS('fill', JADE);
+  await expect(area).toHaveCSS('fill', PALE);
+  const week = bodyLoad(TODAY).week.marks.map(m => m.over ? RED : JADE);
+  expect(await fills(moved.locator('rect.bar'))).toEqual(week);
+  await expect(moved.locator('.legend i.over')).toHaveCSS('background-color', RED);
+  await shot(page, 'charts-inside');
+  await moved.getByRole('button', { name: 'Month', exact: true }).click();
+  expect(await fills(moved.locator('rect.bar'))).toEqual(bodyLoad(TODAY).month.marks.map(m => m.over ? RED : JADE));
+
+  // under it, over it and with no aim: the dot is the cell's colour, and the area stays pale
+  for (const [more, colour] of [[{ load: 9 }, JADE], [{ load: 15.2 }, RED], [{ loadFrom: undefined, loadTo: undefined }, LILAC]]) {
+    const day = loadDay(TODAY, more);
+    await phone.answer(day);
+    await phone.answerLoad(bodyLoad(TODAY, day));
+    await expect(heart(page).locator('.lit')).toHaveCSS('fill', colour);
+    await expect(dot).toHaveCSS('fill', colour);
+    await expect(area).toHaveCSS('fill', PALE);
+  }
+  await shot(page, 'charts-no-aim');
+
+  // ATP opened: the part of "Aim for Load" done so far
+  await page.locator('#app [data-back]').click();
+  await page.evaluate(() => A.readyOpen());
+  await expect(done(page)).toHaveCSS('background-color', LILAC);
+  await expect(page.locator('.loadbar .aim')).toHaveCount(0);
+  for (const [more, colour] of [[{}, JADE], [{ load: 9 }, JADE], [{ load: 15.2 }, RED]]) {
+    await phone.answer(loadDay(TODAY, more));
+    await expect(done(page)).toHaveCSS('background-color', colour);
+    await expect(page.locator('.loadbar .aim')).toHaveCount(1);
+  }
+  await shot(page, 'charts-atp-over');
+});
+
 test('where a floor holds the aim, the card does not claim the plain rule', async ({ context }) => {
   const day = loadDay(TODAY, { load: 3, band: 'Rest', loadFrom: 0, loadTo: 5 });
   const { page } = await open(context, { day, reply: bodyLoad(TODAY, day, { usual: 4, spread: 2, floored: true, plain: false, reached: undefined }) });

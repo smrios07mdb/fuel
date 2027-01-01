@@ -44,10 +44,10 @@ Every screen follows them. The biology look comes from `docs/look-culture.md`, `
 | pink tint | #FFE4F5 | the ground of a body figure |
 | locked | #F1ECFF | cannot be used now: a disabled button, a day ahead |
 | graph dot | #E1D6F8 | the dots of the graph paper ground, nothing else |
-| sleep blue | #8FB1FF | the Sleep cell on a good night, and the bar under it |
+| sleep blue | #8FB1FF | the Sleep cell on a good night, and the bar under it; the bars on the Sleep page at every score |
 | orange | #FF8A1F | medium on a cell of the scores card: Sleep on a medium night, Tor on Ease off |
-| red | #FF3B52 | bad on a cell of the scores card: Sleep on a bad night, Tor on Rest, Load over its aim |
-| load grape | #BC5CFF | Load's colour, when chosen: the cell inside its aim, its fill under it, the aim on its bar. A new install has it |
+| red | #FF3B52 | bad on a cell of the scores card: Sleep on a bad night, Tor on Rest, Load over its aim, also in its charts |
+| load grape | #BC5CFF | Load's colour, when chosen: the cell inside its aim, its fill under it, the aim on its bar, Load's charts. A new install has it |
 | load jade | #00B894 | Load's colour, when chosen |
 | load spring green | #3EE06A | Load's colour, when chosen |
 | load sunny | #FFD93D | Load's colour, when chosen |
@@ -66,7 +66,7 @@ Every screen follows them. The biology look comes from `docs/look-culture.md`, `
 | cell dim line | #8C84B8 | the dashed line of that cell |
 | cell dim ink | #C3BCE0 | the eyes and the two dashes of that cell |
 
-One colour, one meaning. The colours from sleep blue down are for the Sleep, ATP and Load cells, Today's scores card and the iPhone widgets only (`docs/three-cells.md`, picked Dec 30, 2026): "The cells and the scores card" below. A tint means what its colour means. Never use a colour for decoration. A molecule colours protein, carbs and fat, but its places tell them apart (protein top left, carbs right, fat below), and the grams are in text beside it. There is no lime tint: go and done are always full lime.
+One colour, one meaning. The colours from sleep blue down are for the Sleep, ATP and Load cells, Today's scores card, the iPhone widgets and the charts of Sleep, ATP and Load only (`docs/three-cells.md`, picked Dec 30, 2026): "The cells and the scores card" below. A tint means what its colour means. Never use a colour for decoration. A molecule colours protein, carbs and fat, but its places tell them apart (protein top left, carbs right, fat below), and the grams are in text beside it. There is no lime tint: go and done are always full lime.
 
 ## The cells and the scores card
 
@@ -75,7 +75,7 @@ The Sleep, ATP and Load cells, Today's scores card and the iPhone widgets have t
 - The cells are plain: one flat colour inside the line, with no gradient. The number, the eyes and the barbell are ink on every cell colour.
 - Tor on Go is the look's lime. Load with no aim is the look's lilac. The cells do not use sun, coral, aqua or the look's pink.
 - The card is one of four: Night blue, Soft light, Sunshine, or the look's own violet with white text. On Violet a cell near violet gets a thin light edge, 1 px wide: `docs/three-cells.md` has which.
-- The card at the top of the Sleep, ATP and Load pages takes the chosen card and the same cell, and Tor in the charts is lime, orange or red, as are the dots of a month and their key (`docs/three-cells.md`, "The pages behind the cells"). Nothing else uses these colours.
+- The card at the top of the Sleep, ATP and Load pages takes the chosen card and the same cell, and Tor in the charts is lime, orange or red, as are the dots of a month and their key (`docs/three-cells.md`, "The pages behind the cells"). The charts of Load take Load's colour, and those of Sleep take sleep blue (`docs/three-cells.md`, "The charts of Sleep and Load"). Heart rate zones are mixed from Load's colour ("Chart" below). Nothing else uses these colours.
 
 ## Text pairs
 
@@ -173,7 +173,7 @@ On Today and Foods the arrows hold the date between them, under the title: one t
 
 ### Hero block
 
-One per screen at most: what the screen is about. That is one number, except on Today, where it is the cell: an uneven violet wall with a dotted white membrane just inside it, holding Sleep as a cell asleep, Tor with the ATP score, Load as a cell with a barbell (picked Dec 29 and 30, 2026, `docs/three-cells.md`), their names above them, a bar under Sleep and Load, and at most one button (`docs/today-health.md`, "The circles"). The numbers in the three drawings grow with them, so they are not among the six sizes. Today's aim for Load is lime, and what is over it is coral. With the three cells the card is the one chosen in Settings: Night blue `#141B4D` with white text, Soft light `#F3EEFF` or Sunshine `#FFE680` with ink text, or Violet with white text. A new install has Night blue. Sleep is blue on a good night, orange on a medium one and red on a bad one, and the bar under it takes that colour. Load has the colour chosen in Settings inside its aim, red over it, a pale tint filling with the colour under it and lilac with no aim, and its aim on the bar has Load's colour. Tor is lime, orange or red, with his arms. The cells are plain: one flat colour inside the line, with no gradient (`docs/three-cells.md`). The Sleep, ATP and Load pages start with the same card, holding that page's cell at 112 wide beside its words. Any other hero: violet, ink border, corners 20, card shadow. Text sitting directly on violet is white. A meter inside it has a violet tint track, an ink border and a fill in the colour of what it counts: aqua for food eaten, lime for work done. Over target, the block stays violet and gains a coral chip that says "over", in ink text.
+One per screen at most: what the screen is about. That is one number, except on Today, where it is the cell: an uneven violet wall with a dotted white membrane just inside it, holding Sleep as a cell asleep, Tor with the ATP score, Load as a cell with a barbell (picked Dec 29 and 30, 2026, `docs/three-cells.md`), their names above them, a bar under Sleep and Load, and at most one button (`docs/today-health.md`, "The circles"). The numbers in the three drawings grow with them, so they are not among the six sizes. Today's aim for Load is lime on the day's chart of the Load page, and what is over an aim is red. With the three cells the card is the one chosen in Settings: Night blue `#141B4D` with white text, Soft light `#F3EEFF` or Sunshine `#FFE680` with ink text, or Violet with white text. A new install has Night blue. Sleep is blue on a good night, orange on a medium one and red on a bad one, and the bar under it takes that colour. Load has the colour chosen in Settings inside its aim, red over it, a pale tint filling with the colour under it and lilac with no aim, and its aim on the bar has Load's colour. Tor is lime, orange or red, with his arms. The cells are plain: one flat colour inside the line, with no gradient (`docs/three-cells.md`). The Sleep, ATP and Load pages start with the same card, holding that page's cell at 112 wide beside its words. Any other hero: violet, ink border, corners 20, card shadow. Text sitting directly on violet is white. A meter inside it has a violet tint track, an ink border and a fill in the colour of what it counts: aqua for food eaten, lime for work done. Over target, the block stays violet and gains a coral chip that says "over", in ink text.
 
 ### Buttons and chips
 
@@ -243,7 +243,7 @@ A very faint dot grid on the page ground, dots 18 apart. It is under every scree
 
 On a card, over a faint violet tint grid, with a 2px ink baseline and axis labels in 14 muted. A target is a dashed ink line. A lab sticker names the card ("Fig. 1"): sun, 2px ink border, 4px corners, tilted 3 degrees, at the top left.
 
-- Trend: a 2px ink line. Daily body readings: pink dots with an ink edge.
+- Trend: a 2px ink line. Daily body readings: pink dots with an ink edge. Load and Sleep are scores, and their charts take the colour of the score in place of pink (`docs/three-cells.md`, "The charts of Sleep and Load").
 - Bars have an ink border and rounded corners. Eaten so far is aqua, a complete day lime, a past day still open sun, the part over target coral. A day ahead is empty, parted from the next by a dashed line.
 - Heart rate zones: five tones from nearly white to the full Load color he chose, mixed from that color and its pale one, with ink numbers and a thin ink line between bands.
 - Meters for protein, carbs and fat: card track, ink border, aqua fill, coral when over.
