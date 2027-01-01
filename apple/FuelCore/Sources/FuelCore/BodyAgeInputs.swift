@@ -75,7 +75,7 @@ extension BodyAge {
             let range = minutes.ranges[row.k]
             let resting = lowest.count >= settings.zones.restingLeastNights ? BodyScores.mean(lowest) : range?.resting
             (day.easy, day.hard, day.lift) = trained(
-                row.workouts, minutes, hearts, resting: resting, top: range?.top, settings.zones)
+                row, minutes, hearts, resting: resting, top: range?.top, settings.zones)
             return day
         }
     }
@@ -96,11 +96,15 @@ extension BodyAge {
     /// The day's minutes of easy and hard cardio and of lifting. By the minute, so two records of one workout, such as
     /// mTOR's and the watch's, count once. Lifting has its cardio minutes too, as at Whoop.
     private static func trained(
-        _ workouts: [BodyScores.Workout], _ found: BodyScores.Minutes, _ hearts: Hearts, resting: Double?, top: Double?,
+        _ row: BodyScores.Row, _ found: BodyScores.Minutes, _ hearts: Hearts, resting: Double?, top: Double?,
         _ settings: Settings.Zones
     ) -> (easy: Double, hard: Double, lift: Double) {
         var (zones, lift): ([Int: Double], Set<Int>) = ([:], [])
-        for workout in workouts {
+        func cardio(_ minutes: [Int]) {
+            guard let resting, let top, top > resting else { return }
+            for (minute, bpm) in hearts.during(minutes, settings) { zones[minute] = (bpm - resting) / (top - resting) }
+        }
+        for workout in row.workouts {
             guard let start = workout.start, let end = workout.end else { continue }
             var own = BodyScores.minutes(from: start, to: end).map { $0 }
             if BodyScores.isLifting(workout.name, workout.fuel) {
@@ -115,9 +119,12 @@ extension BodyAge {
             } else {
                 continue
             }
-            guard let resting, let top, top > resting else { continue }
-            for (minute, bpm) in hearts.during(own, settings) { zones[minute] = (bpm - resting) / (top - resting) }
+            cardio(own)
         }
+        // A session of mTOR's log that is not in the list, as another app's record of part of it stands for it.
+        let unlisted = found.stoodFor[row.k] ?? []
+        lift.formUnion(unlisted)
+        cardio(unlisted.sorted())
         let hard = zones.values.count { $0 >= settings.hardFrom }
         let easy = zones.values.count { $0 >= settings.easyFrom } - hard
         return (Double(easy), Double(hard), Double(lift.count))
