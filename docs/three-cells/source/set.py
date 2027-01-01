@@ -18,6 +18,12 @@ PALE = {c: mix(c) for c in (LIME, SUN, CORAL, PINK, BLUE, ORANGE, LILAC)}
 AIM, TOP = G.AIM, G.TOP
 DIMFILL, DIMLINE = '#1B1638', '#8C84B8'             # Tor's old score, in docs/tor-everywhere/source/gen.py
 NS = 'vector-effect="non-scaling-stroke"'
+LID = 3.1                          # half the width of a half open eye under a heavy lid: Sleep's on a medium night, Tor's on Ease off
+def under(x, y, r):
+    """The lower half of a circle: an eye under a flat lid."""
+    return 'M%.2f %.2fA%s %s 0 0 0 %.2f %.2fZ' % (x - r, y, r, r, x + r, y)
+def lid(x, y, ink, width):
+    return '<path d="M%.2f %.2fh%.2f" fill="none" stroke="%s" stroke-width="%s" stroke-linecap="round"/>' % (x - LID - .9, y, 2 * (LID + .9), ink, width)
 
 # ---------- what the three share, in a box of 56. All of it is Tor's ----------
 HEAD, FOOT = 2.0, 54.0             # every body stands from 2 to 54, as Tor does
@@ -62,7 +68,9 @@ def eyes(kind, p, halo=False):
     ink, y, s = p['ink'], EYE_Y, ''
     for i, x in enumerate(EYES):
         if kind == 'open': one = '<circle cx="%s" cy="%s" r="2.500" fill="%s"/>' % (x, y, ink) + ('' if p['tint'] else '<circle cx="%s" cy="%s" r=".800" fill="#fff"/>' % (x + .9, y - .9))
-        elif kind == 'half': one = '<path d="M%s %sa2.600 2.600 0 0 0 5.200 0z" fill="%s"/>' % (x - 2.6, y, ink)
+        elif kind == 'half':      # Sleep on a medium night: white, half covered by a heavy lid that cuts the pupil
+            one = ('<path d="%s" fill="%s" stroke="%s" stroke-width="1.200" stroke-linejoin="round"/><path d="%s" fill="%s"/>' % (under(x, y, LID), 'none' if p['tint'] else '#fff', ink, under(x, y + .3, 1.35), ink)
+                   + lid(x, y, ink, 1.7))
         elif kind == 'awake':
             one = ('<circle cx="%s" cy="%s" r="2.700" fill="%s" stroke="%s" stroke-width="1.200"/><circle cx="%s" cy="%s" r="1.150" fill="%s"/>' % (x, y, 'none' if p['tint'] else '#fff', ink, x, y, ink)
                    + '<path d="M%s %sq2.600 2 5.200 0" fill="none" stroke="%s" stroke-width="1" stroke-linecap="round"/>' % (x - 2.6, y + 4.2, ink))

@@ -126,7 +126,7 @@ private struct ReadyView: View {
                 }
             case .accessoryRectangular: WideReady(face: face)
             default:
-                TorPart(tor: Tor(face), full: mode == .fullColor)
+                TorPart(tor: Tor(face), full: mode == .fullColor, inCircle: true)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(face.readyWords)
             }

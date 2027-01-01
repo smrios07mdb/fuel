@@ -20,7 +20,10 @@ INK, LIME, CORAL, SUN, AQUA, PINK = T.INK, T.LIME, T.CORAL, T.SUN, T.AQUA, T.PIN
 # that i love the candy finish and the colors for the cells. I liked the original lime green for tor atp and color for blue sleep cell."
 BLUE = '#8FB1FF'                    # Sleep on a good night. First drawn in commit edf6d55 (round two), on main in 1d1b707 (pull request 281)
 assert LIME == '#C6F432'            # Tor on Go. The app's lime, --lime in page/style.css, since commit 50bf050 (pull request 9)
-ORANGE, RED = '#FF8A1F', '#FF3B52'  # medium and bad. First drawn in commit bf52521 (pull request 290), there with Candy. Flat here
+RED = '#FF3B52'                     # bad. First drawn in commit bf52521 (pull request 290), there with Candy. Flat here
+# Medium is half full, in the good colour: Sleep's blue and Tor's lime from HALF down, their pale above it. Sergio, Jan 1, 2027.
+SLEEP_PALE, LIME_PALE = '#C9D9FF', '#ECFBB9'
+HALF = 23                           # in the box of 56: between the eyes and the number
 LILAC = '#B5A1FF'                   # Load with no aim to go by. Since commit edf6d55
 # Load's colour is a choice in Settings. The build reads the choice and takes its values from here: it never fixes one colour.
 LOADS = {'grape': ('Grape', '#BC5CFF'), 'jade': ('Jade', '#00B894'), 'spring': ('Spring green', '#3EE06A'),
@@ -56,21 +59,21 @@ def lab(c):
     f = lambda t: t ** (1 / 3) if t > .008856 else 7.787 * t + 16 / 116
     return 116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))
 def apart(a, b):
-    """How far two colours are from each other, in CIE Lab. Lime and orange are 80 apart, orange and red 51."""
+    """How far two colours are from each other, in CIE Lab. Lime and red are 125 apart, Sleep's blue and its pale 27."""
     return math.dist(lab(a), lab(b))
 def flat(c):
     """What a cell of this colour needs. bar: its bar under the cell. pale: what is not filled of Load under its aim, 34 parts of
     the colour and 66 of white. The number is white where white reads better on the colour than ink."""
     ink, white = contrast(c, INK), contrast(c, '#FFFFFF'); assert max(ink, white) >= 4.5, 'the number is hard to read on %s' % c
     return dict(a=c, bar=c, pale=blend('#FFFFFF', c, .34), white=white > ink, reads=max(ink, white))
-ROWS = dict(sleep=flat(BLUE), tor=flat(LIME), orange=flat(ORANGE), red=flat(RED), lilac=flat(LILAC), load=flat(LOADS[START['load']][1]))
+ROWS = dict(sleep=flat(BLUE), tor=flat(LIME), red=flat(RED), lilac=flat(LILAC), load=flat(LOADS[START['load']][1]))
 def use(load=None, card=None):
     """Draws what follows in this pair of choices. With nothing, in the pair a new install has."""
     NOW.update(load=load or START['load'], card=card or START['card']); ROWS['load'] = flat(LOADS[NOW['load']][1])
 
 # Every pair must stay readable, and red must still read as over the aim. The script stops when one of these fails.
 FAR, NEAR, SEEN = 30, 20, 3         # two colours with two meanings; two of Load's choices; a line on its ground, as a contrast
-FIXED = (('Sleep', BLUE), ('Tor', LIME), ('orange', ORANGE), ('red', RED))
+FIXED = (('Sleep', BLUE), ('Tor', LIME), ('red', RED))
 SINKS = []                          # the pairs where only the line holds Load apart from the card
 for _i, (_k, (_n, _c)) in enumerate(LOADS.items()):
     for _m, _d in FIXED: assert apart(_c, _d) >= FAR, '%s is too near %s: %.0f' % (_n, _m, apart(_c, _d))
@@ -100,10 +103,11 @@ def paint(name, ground, state=None):
     r = ROWS[name]; p.update(row=r, strong=r['a'], ink='#fff' if r['white'] else INK)
     if DARK[0]: p['edge'] = LIGHTLINE
     return p
-def body(d, p, line, level=None):
-    """The body: round two's for an old score, none and one colour. level: Load under its aim, filled from there down."""
+def body(d, p, line, level=None, pale=None):
+    """The body: round two's for an old score, none and one colour. level: Load under its aim and a medium Sleep, filled from
+    there down. pale: what is above it, where that is not the row's own."""
     if not p['row']: return S.body(d, p, [(-10, -10 if level is None else level, 76, 80, p['strong'])], line)
-    s = inside(d, p['row'], S.key(), p['row']['pale'] if level is not None else None, -10 if level is None else level)
+    s = inside(d, p['row'], S.key(), (pale or p['row']['pale']) if level is not None else None, -10 if level is None else level)
     if p['edge'] and near(p['row']['a']):    # under the body and its ink line, so that it shows only outside them
         s = '<path d="%s" fill="none" stroke="%s" stroke-width="%s" stroke-linejoin="round" %s/>' % (d, HALO[0]['halo'], line + 2 * HALO_WIDE, S.NS) + s
     if p['edge']: s += '<path d="%s" fill="none" stroke="%s" stroke-width="%s" stroke-linejoin="round" %s/>' % (d, p['edge'], line, S.NS)
@@ -112,7 +116,7 @@ AIM, DIMLINE, NS, FOOT = S.AIM, S.DIMLINE, S.NS, S.FOOT
 svg, sec, tiles, tile, ln = S.svg, S.sec, S.tiles, S.tile, S.ln
 
 # ---------- the colours. Colour follows the number ----------
-SLEEPCOL = {'Charged': 'sleep', 'Steady': 'sleep', 'Low': 'orange', 'Empty': 'red'}    # good from 67, medium 34 to 66, bad 33 and under. From 75 a good night adds the sparks
+SLEEPCOL = {'Charged': 'sleep', 'Steady': 'sleep', 'Low': 'sleep', 'Empty': 'red'}    # good from 67, medium 34 to 66, bad 33 and under. From 75 a good night adds the sparks
 def srng(v):
     """Sleep's own steps, picked by Sergio on Dec 29, 2026. Not those of Tor's live ATP, which keeps 75, 45 and 15."""
     return 'Charged' if v >= 75 else 'Steady' if v >= 67 else 'Low' if v >= 34 else 'Empty'
@@ -136,7 +140,7 @@ def sleep_cell(v, ground='violet', old=False, line=2):
     state = 'none' if v is None else 'old' if old else None
     r = None if state else srng(v)
     p = paint(SLEEPCOL.get(r, 'sleep'), ground, state)
-    s = body(S.BEAN, p, line) + cap(p, line) + S.eyes(S.SEYES[r] if r else 'shut', p)
+    s = body(S.BEAN, p, line, HALF if r == 'Low' else None, SLEEP_PALE) + cap(p, line) + S.eyes(S.SEYES[r] if r else 'shut', p)
     if r == 'Charged': s += S.sparks(p, ((43, 11.5, 3.6, 1), (49.5, 19.5, 2.4, .8)))
     return s + S.number('--' if v is None else str(v), p)
 
@@ -217,13 +221,13 @@ def load_cell(v, ground='violet', aim=AIM, old=False, line=2, small=False):
     if w == 'over' and not small: s += '<g transform="translate(-2.5 2)">%s</g>' % S.drop(p, line)
     return s + S.number('--' if v is None else '%.1f' % v, p, S.LSIZE)
 
-# ---------- Tor: orange and red in place of sun and coral, and his arms ----------
-TORROW = {'go': 'tor', 'ease': 'orange', 'rest': 'red'}
+# ---------- Tor: half full on Ease off, melted on Rest, and his arms ----------
+TORROW = {'go': 'tor', 'ease': 'tor', 'rest': 'red'}
 # The arms, one pose for each of Tor's colours. Each is the left arm in the box of 56: where it leaves the body, the two handles of
 # its curve, where it ends, and the middle of the fist. The right arm is its mirror. They are drawn behind the body.
 POSES = {'go': ((5.5, 36), (-2.5, 36), (-5.5, 28), (-2, 21), (-2.5, 19)),            # good: both arms up, flexing. As drawn in set 3
          'ease': ((5, 29.5), (-3.5, 29.5), (-6.5, 37), (.6, 41.2), (1.6, 43.2)),      # medium: hands on his hips, elbows out
-         'rest': ((5.5, 36), (-1, 36), (-2.6, 41), (-1.9, 46.6), (-1.9, 48.8))}       # bad: both arms hanging down, limp
+         'rest': ((6.5, 46), (2, 46), (0, 48.2), (-1.4, 50), (-2.6, 50.9))}           # bad: both arms on the ground
 FIST = 4.2
 ARMS = [False]                      # the place being drawn has room for the arms
 def reach(band, px, line=2):
@@ -236,6 +240,29 @@ def arms(band, fill, stroke, line):
     path = ''.join('M%.2f %.2fC%.2f %.2f %.2f %.2f %.2f %.2f' % (*x(a), *x(b), *x(c), *x(d)) for x in (lambda q: q, m))
     return '<path d="%s" fill="none" %s/>' % (path, st) + ''.join('<circle cx="%.2f" cy="%.2f" r="%s" fill="%s" %s/>' % (*x, FIST, fill, st) for x in (f, m(f)))
 _tor = T.tor
+def melted(r=26.2, seed=.6):
+    """Tor on Rest: his outline 108% as wide and 78% as high, on the same foot."""
+    pts = []
+    for i in range(72):
+        t = 2 * math.pi * i / 72; rr = r + 1.1 * math.sin(3 * t + seed) + .6 * math.sin(5 * t + 2 * seed)
+        pts.append('%.2f %.2f' % (28 + rr * math.cos(t) * 1.08, 54 + (28 + rr * math.sin(t) - 54) * .78))
+    return 'M' + 'L'.join(pts) + 'Z'
+MELTED, SUNK = melted(), 14.5 + 6.6            # his body on Rest, and the height of his eyes there
+def tired(s, band, ink, tint):
+    """The eyes of round one's Tor, made those of Ease off or Rest: half covered by a heavy lid, or round and looking down with
+    a line under each."""
+    y = 14.5
+    for x in (21.5, 34.5):
+        if band == 'ease':
+            was = '<path d="M%s %sa2.600 2.600 0 0 0 5.200 0z" fill="%s"/>' % (x - 2.6, y, ink)
+            new = ('<path d="%s" fill="%s"/><circle cx="%s" cy="%.2f" r=".800" fill="#fff"/>' % (S.under(x, y, S.LID), ink, x + .9, y + 1.15)
+                   + S.lid(x, y, ink, 2))
+        else:
+            was = '<path d="M%s %sq2.600 2.800 5.200 0" fill="none" stroke="%s" stroke-width="1.500" stroke-linecap="round"/>' % (x - 2.6, y - .4, ink)
+            new = ('<circle cx="%s" cy="%.2f" r="3.200" fill="%s" stroke="%s" stroke-width="1.300"/><circle cx="%s" cy="%.2f" r="1.500" fill="%s"/>' % (x, SUNK, 'none' if tint else '#fff', ink, x, SUNK + 1.2, ink)
+                   + '<path d="M%.2f %.2fq2.700 2 5.400 0" fill="none" stroke="%s" stroke-width="1.200" stroke-linecap="round"/>' % (x - 2.7, SUNK + 4.9, ink))
+        s = s.replace(was, new)    # with happy eyes there is nothing to change
+    return s
 def tor_cell(n, band, px, mode='ink', arms_=False, line=2, dark=False, old=False, **k):
     """Round one's Tor, in the colours above. arms_ still gives him happy eyes: Load is inside its aim. Whether the arms are
     drawn is up to the place (ARMS), and their pose follows his colour."""
@@ -244,10 +271,14 @@ def tor_cell(n, band, px, mode='ink', arms_=False, line=2, dark=False, old=False
     s = re.sub(r'<path d="M5\.500 36c[^>]*/>(?:<circle cx="(?:-2\.5|58\.5)" cy="19"[^>]*/>){2}', '', s)
     if n is None or old or not band: return s
     r = ROWS[TORROW[band]]; edge = LIGHTLINE if DARK[0] else INK
+    s = tired(s, band, '#fff' if mode == 'tint' else INK, mode == 'tint')
+    if band == 'rest':
+        s = s.replace(T.BLOB, MELTED).replace('y="40" text-anchor="middle"', 'y="47" text-anchor="middle"')
+        s = s.replace('font-size:%spx' % 22.0, 'font-size:20px').replace('font-size:%spx' % 22, 'font-size:20px').replace('font-size:%spx' % (22 * .8), 'font-size:16px')
     if mode != 'tint':
         m = re.search(r'<path d="([^"]+)" fill="%s" ([^>]*)/>' % T.BAND[band][0], s); assert m and not r['white']
         outline = '<path d="%s" fill="none" %s/>' % (m.group(1), m.group(2).replace('stroke="%s"' % INK, 'stroke="%s"' % edge)) if m.group(2) else ''
-        s = s.replace(m.group(0), inside(m.group(1), r, S.key()) + outline)
+        s = s.replace(m.group(0), inside(m.group(1), r, S.key(), LIME_PALE if band == 'ease' else None, HALF if band == 'ease' else -10) + outline)
     if ARMS[0]:
         a = arms(band, 'none', '#fff', line) if mode == 'tint' else arms(band, r['a'], edge if mode == 'ink' else r['a'], line)
         s = s.replace('>', '>' + a, 1)
@@ -322,7 +353,7 @@ def posed(band, v, px, g='light', inside=False):
     if g in CARDS:
         with place(CARDS[g]['dark']): return tor(str(v), band, px, 'violet', arms=inside)
     with place(): return tor(str(v), band, px, g, arms=inside)
-POSE = (('go', 72, 'Good: both arms up, flexing'), ('ease', 48, 'Medium: hands on his hips'), ('rest', 12, 'Bad: both arms hanging'))
+POSE = (('go', 72, 'Good: both arms up, flexing'), ('ease', 48, 'Medium: hands on his hips'), ('rest', 12, 'Bad: melted, arms on the ground'))
 def armrow(px, g, h, inside=True):
     return tiles([(posed(b, v, px, g, inside and b == 'go'), g, t if px > 90 else t.split(':')[0]) for b, v, t in POSE], h)
 def three():
@@ -332,9 +363,9 @@ def three():
                + tiles([(tri(96, c), c, 'iPhone Today, real size')], 132) + tiles([(tri(57, 'light'), 'light', 'Watch, real size, Light'), (tri(57, 'black'), 'black', 'Black')], 84))
     out += sec('In the morning', 'Sleep 84, ATP 72, Load 4.2: the cell has begun to fill', today(4.2)
                + '<div style="height:10px"></div>' + tiles([(tri(57, 'light', 4.2), 'light', 'Watch, Light'), (tri(57, 'black', 4.2), 'black', 'Black')], 84))
-    out += sec('A medium night, and Load over its aim', 'Sleep 48, ATP 48, Load 17.3. Orange is medium on every cell, and Tor has his hands on his hips. Red is over the aim', today(17.3, band='ease', r='48', sv=48, slept=(3, 2), btn=None)
+    out += sec('A medium night, and Load over its aim', 'Sleep 48, ATP 48, Load 17.3. Medium is half full on Sleep and ATP, and Tor has his hands on his hips. Red is over the aim', today(17.3, band='ease', r='48', sv=48, slept=(3, 2), btn=None)
                + '<div style="height:10px"></div>' + tiles([(tri(57, 'light', 17.3, 48, 38), 'light', 'Watch, Light'), (tri(57, 'black', 17.3, 48, 38), 'black', 'Black')], 84))
-    out += sec('A bad night', 'Sleep 20, ATP 12, Load 4.2. Red is bad on every cell: Sleep is wide awake, and Tor&rsquo;s arms hang', today(4.2, band='rest', r='12', sv=20, slept=(2, 10), btn=None))
+    out += sec('A bad night', 'Sleep 20, ATP 12, Load 4.2. Red is bad on every cell: Sleep is wide awake, and Tor has melted', today(4.2, band='rest', r='12', sv=20, slept=(2, 10), btn=None))
     out += sec('On Soft light and on Sunshine', 'The same good day. Violet, the fourth card, has its row on the sheet of all the pairs', today(look='soft') + '<div style="height:10px"></div>' + today(look='sunshine'))
     out += sec('Tor&rsquo;s arms', 'One pose for each of his colours. Enlarged, then at the size of Today and of the large widget', armrow(104, 'light', 140) + armrow(96, c, 126) + armrow(76, 'soft', 104))
     out += sec('%s inside the aim, red over it' % name, 'The face and the bar say it too: over the aim the eyes shut tight, a sweat drop falls, a plate is added a side and the bar bends',
@@ -380,7 +411,7 @@ T.page('1-load', 'Load in every state', 'Its colour inside the aim, here Grape, 
 # 2. Sleep in every range
 def sleeps():
     rows = ((91, 'Good, 75 and up: sparks'), (70, 'Good, 67 to 74'), (48, 'Medium, 34 to 66'), (20, 'Bad, 33 and under'))
-    out = sec('The ranges', 'Blue on a good night, orange on a medium one, red on a bad one', tiles([(Sl(91, 120) + Sl(70, 120), 'light', 'Good: 91, with two sparks, and 70. Asleep')], 150)
+    out = sec('The ranges', 'Blue on a good night, half full of it on a medium one, red on a bad one', tiles([(Sl(91, 120) + Sl(70, 120), 'light', 'Good: 91, with two sparks, and 70. Asleep')], 150)
               + tiles([(Sl(48, 120) + Sl(20, 120), 'light', 'Medium 48: eyes half open. Bad 20: wide awake')], 150))
     for g, gname in GROUNDS:
         px = 57 if g == 'black' else 76
@@ -474,7 +505,7 @@ def oncard(k, f):
 def phone():
     name = LOADS[NOW['load']][0]
     out = sec('iPhone Today', 'Inside the aim, on Night blue. The bar under Sleep is blue, and Load&rsquo;s aim on its bar has Load&rsquo;s colour', today())
-    out += sec('Under the aim, in the morning', '', today(4.2)) + sec('Over the aim, after a medium night', 'The bar under Sleep is orange, as the cell is', today(17.3, band='ease', r='48', sv=48, slept=(3, 2), btn=None))
+    out += sec('Under the aim, in the morning', '', today(4.2)) + sec('Over the aim, after a medium night', 'The bar under Sleep is blue, and shorter', today(17.3, band='ease', r='48', sv=48, slept=(3, 2), btn=None))
     out += sec('The card on Soft light', 'Ink text, and the cells have an ink line', today(look='soft') + '<div style="height:10px"></div>' + today(17.3, band='ease', r='48', sv=48, slept=(3, 2), btn=None, look='soft'))
     out += sec('The card on Sunshine', '', today(look='sunshine') + '<div style="height:10px"></div>' + today(17.3, band='ease', r='48', sv=48, slept=(3, 2), btn=None, look='sunshine'))
     out += sec('With no aim yet', 'Lilac, with collars only', tiles([(grounded(NOW['card'], lambda g: Sl(84, 96, g) + atp(72, 96, g) + Ld(6.3, 96, g, None)), NOW['card'], 'Under 7 days of Load')], 132))
@@ -493,7 +524,7 @@ T.page('4-on-the-iphone', 'On the iPhone', 'Today and the three widgets on Night
 
 # 5. The colours
 CELLS = (('sleep', 'Sleep blue', 'Sleep from 67', 'commit edf6d55, on main in 1d1b707'), ('tor', 'Lime', 'Tor on Go', 'the app&rsquo;s lime, commit 50bf050'),
-         ('orange', 'Orange', 'medium: Sleep from 34 to 66, Tor on Ease off', 'commit bf52521, flat here'), ('red', 'Red', 'bad: Sleep at 33 and under, Tor on Rest, Load over its aim', 'commit bf52521, flat here'),
+         ('red', 'Red', 'bad: Sleep at 33 and under, Tor on Rest, Load over its aim', 'commit bf52521, flat here'),
          ('lilac', 'Lilac', 'Load with no aim', 'commit edf6d55'))
 def tables():
     """The three tables of docs/three-cells.md, "Every colour, in one place"."""
@@ -514,13 +545,13 @@ print('Load nearest its card:', ', '.join('%s on %s %.0f' % (LOADS[a][0], CARDS[
 def colours():
     sq = lambda c: '<i style="flex:none;width:30px;height:30px;border:2px solid #14102B;border-radius:9px;box-sizing:border-box;background:%s"></i>' % c
     line = lambda sqs, head, small: '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">%s<div><b>%s</b><div style="font-size:14px;color:#4A4563">%s</div></div></div>' % (sqs, head, small)
-    cell = {'sleep': lambda g: Sl(84, 62, g), 'tor': lambda g: atp(72, 62, g), 'orange': lambda g: Sl(48, 62, g), 'red': lambda g: Ld(17.3, 62, g), 'lilac': lambda g: Ld(6.3, 62, g, None)}
+    cell = {'sleep': lambda g: Sl(84, 62, g), 'tor': lambda g: atp(72, 62, g), 'red': lambda g: Ld(17.3, 62, g), 'lilac': lambda g: Ld(6.3, 62, g, None)}
     out = sec('The cells', 'One flat colour each. No gradient', ''.join(line(sq(ROWS[k]['a']), '%s %s: %s' % (n, ROWS[k]['a'], u), f) for k, n, u, f in CELLS))
     out += sec('Load&rsquo;s five colours', 'A choice in Settings. The second square is its pale tint, under the aim. A new install has Grape',
                ''.join(line(sq(c) + sq(flat(c)['pale']), '%s %s' % (n, c), 'pale %s' % flat(c)['pale']) for n, c in LOADS.values()))
     out += sec('The four cards', 'A choice in Settings, for Today&rsquo;s scores card and the iPhone widgets. A new install has Night blue. Violet came last: the sheet of all the pairs has its row',
                ''.join(line(sq(v['bg']) + sq(v['line']), '%s %s' % (v['name'], v['bg']), 'text %s &middot; line of a cell %s' % (v['text'], v['line'])) for v in CARDS.values()))
-    out += sec('Each with its number on it', 'Sleep, Tor, orange, red, lilac. On Light, on Night blue, Soft light and Sunshine, and on Black',
+    out += sec('Each with its number on it', 'Sleep, Tor, red, lilac. On Light, on Night blue, Soft light and Sunshine, and on Black',
                ''.join(tiles([(grounded(g, lambda q: ''.join(cell[k](q) for k, *_ in CELLS)), g, t)], 88) for g, t in GROUNDS))
     each = choices(lambda: [grounded(g, lambda q: Ld(12.6, 62, q) + Ld(4.2, 62, q)) for g, _ in GROUNDS])
     out += sec('Load&rsquo;s colours, each with its number on it', 'Inside the aim and under it. On Light, on Night blue, Soft light and Sunshine, and on Black',

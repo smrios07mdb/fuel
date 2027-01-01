@@ -1515,7 +1515,7 @@ test('the dot of the day’s chart has the colour of the Load cell, and the bars
 test('Sleep’s charts are marked for its blue on a medium night too, and a health reading’s chart for neither score', async () => {
   const { app } = await openSleep(k => sleepDay(k, { sleep: 52 }));
   const page = app.screen();
-  assert.match(page, /<svg class="bit sleep"[\s\S]*?<rect class="lit"[^>]*style="fill:var\(--orange\)"/);
+  assert.match(page, /<svg class="bit sleep"[\s\S]*?<rect x="-10"[^>]*style="fill:var\(--sleep-blue-pale\)"\/><rect class="lit" x="-10" y="23\.00"[^>]*style="fill:var\(--sleep-blue\)"/);
   assert.match(page, /<div class="chart rchart ofsleep"><svg/);
   await app.tap('readingSpan', { s: 'month' });
   assert.match(app.screen(), /<div class="chart rchart ofsleep" id="readingchart"><svg/);

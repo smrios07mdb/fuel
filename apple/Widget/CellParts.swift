@@ -8,7 +8,7 @@ import WidgetKit
 
 /// A drawing in the box of 56, with room round it for a line on the edge of the body. `draw` gets the size of a point
 /// in the box, so that a line can keep its width at every size.
-private struct BoxCanvas: View {
+struct BoxCanvas: View {
     private static let room = 3.0
     let draw: (GraphicsContext, _ point: Double) -> Void
 
@@ -25,8 +25,17 @@ private struct BoxCanvas: View {
 }
 
 extension GraphicsContext {
-    /// The body of a cell in its line. With `fillFrom` it is pale above that height and has its colour from there down:
-    /// the two never lie over each other.
+    /// The inside of a body. With `fillFrom` it is pale above that height and has its colour from there down: the two
+    /// never lie over each other.
+    func cellFill(_ outline: Path, body: Color, pale: Color, fillFrom: Double?) {
+        guard let fillFrom else { return fill(outline, with: .color(body)) }
+        var inside = self
+        inside.clip(to: outline)
+        inside.fill(Path(CGRect(x: -10, y: -10, width: 76, height: fillFrom + 10)), with: .color(pale))
+        inside.fill(Path(CGRect(x: -10, y: fillFrom, width: 76, height: 80)), with: .color(body))
+    }
+
+    /// The body of a cell in its line.
     fileprivate func cellBody(
         _ outline: Path, _ paint: CellPaint, line: Double, point: Double, fillFrom: Double? = nil
     ) {
@@ -36,14 +45,7 @@ extension GraphicsContext {
                 outline, with: .color(Color(edge)),
                 style: StrokeStyle(lineWidth: line + 2 * CellLook.edgeWidth * point, lineJoin: .round))
         }
-        if let fillFrom {
-            var inside = self
-            inside.clip(to: outline)
-            inside.fill(Path(CGRect(x: -10, y: -10, width: 76, height: fillFrom + 10)), with: .color(Color(paint.pale)))
-            inside.fill(Path(CGRect(x: -10, y: fillFrom, width: 76, height: 80)), with: .color(Color(paint.body)))
-        } else {
-            fill(outline, with: .color(Color(paint.body)))
-        }
+        cellFill(outline, body: Color(paint.body), pale: Color(paint.pale), fillFrom: fillFrom)
         if let colour = paint.line {
             stroke(
                 outline, with: .color(Color(colour)),
@@ -63,7 +65,7 @@ extension GraphicsContext {
     }
 }
 
-/// Sleep: a bean in its nightcap, in the colour of the score, with the score inside.
+/// Sleep: a bean in its nightcap, in the colour of the score, with the score inside. Half full on a medium night.
 struct SleepCellPart: View {
     let cell: SleepCell
     let ground: CellGround
@@ -74,7 +76,8 @@ struct SleepCellPart: View {
         let paint = cell.paint(on: ground)
         ZStack {
             BoxCanvas { context, point in
-                context.cellBody(Path(corners: SleepCell.outline), paint, line: line * point, point: point)
+                context.cellBody(
+                    Path(corners: SleepCell.outline), paint, line: line * point, point: point, fillFrom: cell.fillFrom)
             }
             .widgetAccentable()
             BoxCanvas { context, point in
@@ -113,7 +116,7 @@ struct SleepCellPart: View {
         for x in CellBox.eyes {
             switch cell.eyes {
             case .shut: context.eye(.shut, at: x, ink: ink)
-            case .half: context.eye(.half, at: x, ink: ink)
+            case .half: heavyLidded(context, at: x, ink: ink)
             case .awake:
                 let (eye, y) = (SleepCell.awakeEye, CellBox.eyeHeight)
                 // In one colour a white eye would hide its own line.
@@ -128,6 +131,17 @@ struct SleepCellPart: View {
         if cell.sparks {
             for spark in SleepCell.sparkShapes { context.fill(Path(corners: spark), with: .color(ink)) }
         }
+    }
+
+    /// The eye of a medium night: white, half covered by a heavy lid that cuts the pupil.
+    private func heavyLidded(_ context: GraphicsContext, at x: Double, ink: Color) {
+        let (y, sizes) = (CellBox.eyeHeight, LidEye.sleep)
+        let eye = Path.underLid(x, y, LidEye.radius)
+        // In one colour a white eye would hide its own line.
+        if ground != .tint { context.fill(eye, with: .color(.white)) }
+        context.stroke(eye, with: .color(ink), style: StrokeStyle(lineWidth: sizes.line, lineJoin: .round))
+        context.fill(.underLid(x, y + sizes.pupilDrop, sizes.pupil), with: .color(ink))
+        context.lid(at: x, y, width: sizes.lid, ink: ink)
     }
 }
 

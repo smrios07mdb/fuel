@@ -28,7 +28,7 @@ private func widgetTor(
 
 @Suite struct TorTests {
     @Test(arguments: [
-        ("Go", BodyFace.Band.go, Tor.Eyes.open), ("Ease off", .easeOff, .half), ("Rest", .rest, .shut),
+        ("Go", BodyFace.Band.go, Tor.Eyes.open), ("Ease off", .easeOff, .half), ("Rest", .rest, .down),
     ])
     func todaysBandPicksTheEyes(word: String, band: BodyFace.Band, eyes: Tor.Eyes) {
         let part = tor(48, word)
@@ -95,7 +95,7 @@ private func widgetTor(
     @Test func aWidgetsTorNeverFlexesOnRest() {
         // Inside its aim, which starts at 0.
         let part = widgetTor(31, "Rest", load: 2.4, to: 10.5)
-        #expect(!part.flexed && part.eyes == .shut && part.state == .today(.rest) && !part.asleep)
+        #expect(!part.flexed && part.eyes == .down && part.state == .today(.rest) && !part.asleep)
     }
 
     @Test func aWidgetKeepsAnOldScoresNumberAndDashesNone() {
@@ -124,10 +124,85 @@ private func widgetTor(
     }
 }
 
+/// Half full on Ease off and melted on Rest (`docs/three-cells.md`, "A bad Tor").
+@Suite struct TorShapeTests {
+    @Test func easeOffIsHalfFullAndNoOtherIs() {
+        #expect(tor(48, "Ease off").fillFrom == 23)
+        for part in [tor(72, "Go"), tor(31, "Rest"), tor(72, "Later"), tor(48, "Ease off", day: "2029-12-31"), tor(nil)] {
+            #expect(part.fillFrom == nil)
+        }
+    }
+
+    /// Only a score of today on Rest melts him: an old score and none keep the round body and the shut eyes.
+    @Test func onlyRestMeltsHim() {
+        let puddle = tor(31, "Rest")
+        #expect(puddle.melted && puddle.eyes == .down && puddle.eyeHeight == 21.1 && puddle.baseline == 47)
+        for part in [tor(72, "Go"), tor(48, "Ease off"), tor(31, "Rest", day: "2029-12-31"), tor(nil)] {
+            #expect(!part.melted && part.body == Tor.outline() && part.eyeHeight == 14.5 && part.baseline == 40)
+        }
+        #expect(tor(31, "Rest", day: "2029-12-31").eyes == .shut && tor(nil).eyes == .shut)
+    }
+
+    /// Lower and wider on the same foot: 78% as high and 108% as wide.
+    @Test func theMeltedBodyIsLowerAndWider() {
+        let (round, low) = (Tor.outline(), tor(31, "Rest").body)
+        func size(_ points: [Tor.Point], _ axis: (Tor.Point) -> Double) -> Double {
+            points.map(axis).max()! - points.map(axis).min()!
+        }
+        #expect(abs(size(low, \.x) / size(round, \.x) - 1.08) < 1e-9)
+        #expect(abs(size(low, \.y) / size(round, \.y) - 0.78) < 1e-9)
+        #expect(abs((54 - low.map(\.y).max()!) - 0.78 * (54 - round.map(\.y).max()!)) < 1e-9)
+    }
+
+    /// The round watch face part is a circle, which a melted body is wider than.
+    @Test func aMeltedTorIsNotCutByACircle() {
+        let part = tor(31, "Rest")
+        let reach = part.body.map { hypot($0.x - 28, $0.y - 28) }.max()!
+        #expect(reach > 28 && reach * part.circleScale <= 28)
+        #expect(abs(part.circleScale - 0.898) < 0.001)
+        for other in [tor(72, "Go"), tor(48, "Ease off"), tor(nil)] { #expect(other.circleScale == 1) }
+    }
+
+    /// His number is inside his melted body, also three figures: the corners of the room it takes are within the
+    /// outline. The widths are those of the display face, 0.65 of its size a figure at most.
+    @Test(arguments: [31.0, 9, 100])
+    func theNumberIsInsideTheMeltedBody(value: Double) {
+        let part = tor(value, "Rest")
+        #expect(part.numberSize == (value == 100 ? 16 : 20))
+        let half = Double(part.number.count) * 0.65 * part.numberSize / 2
+        let (top, foot) = (part.baseline - 0.72 * part.numberSize, part.baseline)
+        for x in [28 - half, 28 + half] {
+            for y in [top, foot] { #expect(inside(x, y, part.body), "\(value): \(x) \(y)") }
+        }
+        // And under the eyes and the lines under them.
+        #expect(top > part.eyeHeight + DownEye.bagBelow + 1)
+    }
+
+    /// The tired eyes are inside the body too.
+    @Test func theEyesAreInsideTheMeltedBody() {
+        let part = tor(31, "Rest")
+        for x in CellBox.eyes {
+            for dx in [-DownEye.radius - 0.65, DownEye.radius + 0.65] {
+                #expect(inside(x + dx, part.eyeHeight, part.body))
+            }
+            #expect(inside(x, part.eyeHeight - DownEye.radius - 0.65, part.body))
+        }
+    }
+
+    private func inside(_ x: Double, _ y: Double, _ corners: [Tor.Point]) -> Bool {
+        var within = false
+        for (a, b) in zip(corners, corners.dropFirst() + corners.prefix(1))
+        where (a.y > y) != (b.y > y) && x < a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y) {
+            within.toggle()
+        }
+        return within
+    }
+}
+
 /// Tor's arms: the pose follows his colour, and they are left off where there is no room.
 @Suite struct TorArmsTests {
     @Test(arguments: [
-        ("Go", Tor.Pose.flexing), ("Ease off", .onHips), ("Rest", .hanging),
+        ("Go", Tor.Pose.flexing), ("Ease off", .onHips), ("Rest", .onGround),
     ])
     func thePoseFollowsTheBand(word: String, pose: Tor.Pose) {
         for value in [12.0, 48, 72] {
@@ -161,11 +236,11 @@ private func widgetTor(
         let hips = Tor.Pose.onHips.arm
         #expect(hips.from == .init(x: 5, y: 29.5) && hips.to == .init(x: 0.6, y: 41.2))
         #expect(hips.fist == .init(x: 1.6, y: 43.2) && hips.handle2 == .init(x: -6.5, y: 37))
-        let down = Tor.Pose.hanging.arm
-        #expect(down.from == .init(x: 5.5, y: 36) && down.to == .init(x: -1.9, y: 46.6))
-        #expect(down.fist == .init(x: -1.9, y: 48.8) && down.handle1 == .init(x: -1, y: 36))
+        let down = Tor.Pose.onGround.arm
+        #expect(down.from == .init(x: 6.5, y: 46) && down.to == .init(x: -1.4, y: 50))
+        #expect(down.fist == .init(x: -2.6, y: 50.9) && down.handle1 == .init(x: 2, y: 46))
         #expect(Tor.fist == 4.2)
-        // A fist beside each shoulder, hands at the hips, and hands low.
+        // A fist beside each shoulder, hands at the hips, and hands on the ground.
         #expect(up.fist.y < 28 && hips.fist.y > 40 && down.fist.y > hips.fist.y)
         for pose in Tor.Pose.allCases {
             let (left, right) = (pose.arm, pose.arm.mirrored)
@@ -180,34 +255,34 @@ private func widgetTor(
     /// How much room the arms need a side, at the width of each place (`docs/three-cells.md`, "Tor's arms").
     @Test(arguments: [
         (Tor.Pose.flexing, [12.486, 10.093, 15.836, 12.964, 7.820]), (.onHips, [6.779, 5.575, 8.465, 7.020, 4.431]),
-        (.hanging, [11.457, 9.279, 14.507, 11.893, 7.209]),
+        (.onGround, [12.657, 10.229, 16.057, 13.143, 7.921]),
     ])
     func theArmsNeedRoom(pose: Tor.Pose, needs: [Double]) {
         let widths = [96.0, 76, 124, 100, 57]
         for (width, need) in zip(widths, needs) { #expect(abs(pose.reach(width: width) - need) < 0.002) }
         // Today has 23 free a side, the large widget 32, and the arms need up to 13, 10, 16 and 13.
-        #expect(pose.reach(width: 96) <= 13 && pose.reach(width: 76) <= 10.1)
-        #expect(pose.reach(width: 124) <= 16 && pose.reach(width: 100) <= 13)
+        #expect(pose.reach(width: 96) <= 13 && pose.reach(width: 76) <= 10.3)
+        #expect(pose.reach(width: 124) <= 16.1 && pose.reach(width: 100) <= 13.2)
         // On the watch the three stand 6 apart at 57 wide. The arms need 4 to 8 a side, so they would touch.
         #expect(pose.reach(width: 57) > 4 && pose.reach(width: 57) < 8 && pose.reach(width: 57) > 3)
     }
 
-    /// The iPhone widgets keep 6.7 of his 56 a side, and 1 more for the line, free of Sleep, Load and the food
+    /// The iPhone widgets keep 6.8 of his 56 a side, and 1 more for the line, free of Sleep, Load and the food
     /// (`BodyView` and `MediumView` in `apple/PhoneWidget/Views.swift`). No pose reaches past that, at any of their
     /// widths, so nothing moves when he changes colour.
     @Test func noPoseLeavesTheRoomTheWidgetsKeep() {
         for pose in Tor.Pose.allCases {
             for width in [116.0, 107, 101, 124, 106] {
-                #expect(pose.reach(width: width) <= width * 6.7 / Tor.box + 1, "\(pose) at \(width)")
+                #expect(pose.reach(width: width) <= width * 6.8 / Tor.box + 1.001, "\(pose) at \(width)")
             }
         }
-        #expect(abs(Tor.Pose.flexing.reach(width: 116) - (116 * 6.7 / Tor.box + 1)) < 0.001)
+        #expect(abs(Tor.Pose.onGround.reach(width: 116) - (116 * 6.8 / Tor.box + 1)) < 0.001)
     }
 
     /// Adding the arms changed nothing else of Tor: his eyes keep their rule.
     @Test func theEyesKeepTheirRule() {
         #expect(widgetTor(72, "Go", load: 12.6).eyes == .happy && widgetTor(72, "Go", load: 4.2).eyes == .open)
-        #expect(widgetTor(48, "Ease off", load: 12.6).eyes == .happy && widgetTor(12, "Rest", load: 5).eyes == .shut)
+        #expect(widgetTor(48, "Ease off", load: 12.6).eyes == .happy && widgetTor(12, "Rest", load: 5).eyes == .down)
         #expect(tor(72, "Go").eyes == .open && !tor(72, "Go").flexed)
     }
 }

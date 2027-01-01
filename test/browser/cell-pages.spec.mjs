@@ -1,5 +1,5 @@
 // The three cells on the pages Today opens (docs/three-cells.md, "The pages behind the cells"): Sleep, Load and ATP each
-// open on the chosen card with the cell of Today, larger, and Tor in the charts is lime, orange or red. In WebKit, as
+// open on the chosen card with the cell of Today, larger, and Tor in the charts is lime, half full or red. In WebKit, as
 // the pages run inside the iPhone app. All data here is made up.
 // PICTURES=<folder> also saves the pictures of docs/three-cells/built: each page on a good, a medium and a bad day, and
 // the charts. TILES=<folder> keeps the single pictures, and BEFORE=<folder> is such a folder from the code before a
@@ -11,7 +11,7 @@ import { test, expect, bodyPhone } from './phone.mjs';
 import { atpDays, bodyDay, bodyLoad, bodyMonth, bodySleep, bodyWeek } from './made-up-body.mjs';
 
 const TODAY = '2030-01-15', PICTURES = process.env.PICTURES, BEFORE = process.env.BEFORE;
-const INK = '#14102B', LIGHT = '#F1ECFF', LIME = '#C6F432', ORANGE = '#FF8A1F', RED = '#FF3B52', BLUE = '#8FB1FF', LILAC = '#B5A1FF';
+const INK = '#14102B', LIGHT = '#F1ECFF', LIME = '#C6F432', RED = '#FF3B52', BLUE = '#8FB1FF', LILAC = '#B5A1FF';
 const LOADS = { grape: '#BC5CFF', jade: '#00B894', spring: '#3EE06A', sunny: '#FFD93D', turquoise: '#22D3EE' };
 // the ground, the text and the line of a cell (docs/three-cells.md, "The card")
 const CARDS = { night: ['#141B4D', '#FFFFFF', LIGHT], soft: ['#F3EEFF', INK, INK], sunshine: ['#FFE680', INK, INK], violet: ['#5B2EFF', '#FFFFFF', INK] };
@@ -22,7 +22,7 @@ const DAYS = {
   medium: bodyDay(TODAY, { sleep: 52, asleep: 385 * 60, ready: 48, band: 'Ease off', readyDiff: -15, load: 4.2, loadFrom: 8, loadTo: 11 }),
   bad: bodyDay(TODAY, { sleep: 28, asleep: 290 * 60, ready: 30, band: 'Rest', readyDiff: -33, load: 9.4, loadFrom: 0, loadTo: 5.5 }),
 };
-const LOOKS = { good: [BLUE, LIME, null, 'go'], medium: [ORANGE, ORANGE, null, 'ease'], bad: [RED, RED, RED, 'rest'] }; // Sleep, Tor, Load, his pose
+const LOOKS = { good: [BLUE, LIME, null, 'go'], medium: [BLUE, LIME, null, 'ease'], bad: [RED, RED, RED, 'rest'] }; // Sleep, Tor, Load, his pose
 const PAGES = { sleep: ['Sleep', '.sleephero', 0], atp: ['ATP', '.readyhero', 1], load: ['Load', '.loadhero', 2] };
 
 const sideways = page => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -170,7 +170,7 @@ test('each page starts on the chosen card with the cell of Today, in its colour 
         await expect(page.locator(`${hero}>div :is(b,p)`).first(), at).toHaveCSS('color', rgb(text));
         // and the drawing is Today's, shape for shape and colour for colour
         expect(await shapes(page, svg), `${id}: ${at}`).toEqual(today[id]);
-        const body = page.locator(`${svg} :is(.lit,.blob)`).last();
+        const body = page.locator(`${svg} :is(.lit,.blob)`).first(); // a half full Tor has his colour in the lower half
         await expect(body, `${id}: ${at}`).toHaveCSS('fill', rgb({ sleep, atp: tor, load: over || LOADS[load] }[id]));
         await expect(page.locator(`${svg} :is(.edge,.blob)`).last(), `${id}: ${at}`).toHaveCSS('stroke', rgb(line));
         if (id === 'atp') {
@@ -222,12 +222,12 @@ test('each page fits from 320 to 430 wide and at the largest text, on a good, a 
   }
 });
 
-test('Tor in the charts is lime, orange or red, with no arms, and so are the dots and their key', async ({ context }) => {
+test('Tor in the charts is lime, half full or melted, with no arms, and so are the dots and their key', async ({ context }) => {
   const phone = await open(context), { page } = phone;
   await openPage(phone, 'atp', DAYS.good);
   // the last 7 days of ATP opened: 58, 66, 44, 31, 64, 77, 72
-  const tors = root => page.locator(`${root} g.tor .blob`).evaluateAll(all => all.map(b => getComputedStyle(b).fill));
-  const week = [LIME, LIME, ORANGE, RED, LIME, LIME, LIME].map(rgb);
+  const tors = root => page.locator(`${root} g.tor`).evaluateAll(all => all.map(g => [getComputedStyle(g.querySelector('.lit, .blob')).fill, !!g.querySelector('.lit')]));
+  const week = [LIME, LIME, LIME, RED, LIME, LIME, LIME].map((c, i) => [rgb(c), i === 2]); // the third day is half full
   expect(await tors('.atpweek')).toEqual(week);
   await expect(page.locator('.atpweek .arms')).toHaveCount(0);
   expect((await page.locator('.atpweek g.tor').first().boundingBox()).width).toBeCloseTo(26, 0);
@@ -236,15 +236,18 @@ test('Tor in the charts is lime, orange or red, with no arms, and so are the dot
   await phone.answerWeek(bodyWeek(TODAY));
   expect(await tors('.wkchart')).toEqual(week);
   await expect(page.locator('.wkchart .arms')).toHaveCount(0);
-  const keys = () => page.locator('.legend i.round').evaluateAll(all => all.map(i => getComputedStyle(i).backgroundColor));
-  expect(await keys()).toEqual([LIME, ORANGE, RED].map(rgb));
-  // a month: a dot a day, in the same three colours
+  // the key: lime, half a dot with white above, and red
+  const keys = () => page.locator('.legend i.round').evaluateAll(all => all.map(i => getComputedStyle(i)).map(c => c.backgroundImage === 'none' ? c.backgroundColor : c.backgroundImage));
+  const KEYS = [rgb(LIME), `linear-gradient(${rgb('#FFFFFF')} 50%, ${rgb(LIME)} 50%)`, rgb(RED)];
+  expect(await keys()).toEqual(KEYS);
+  // a month: a dot a day, with the same three looks
   await page.getByRole('button', { name: 'Month', exact: true }).click();
   await expect.poll(() => phone.spans.at(-1)).toBe('month');
   const month = bodyMonth(TODAY);
   await phone.answerWeek(month);
   const dots = await page.locator('.wkchart circle.dot').evaluateAll(all => all.map(d => getComputedStyle(d).fill));
-  expect(dots).toEqual(month.marks.map(m => rgb({ Go: LIME, 'Ease off': ORANGE, Rest: RED }[m.band])));
+  expect(dots).toEqual(month.marks.map(m => ({ Go: rgb(LIME), 'Ease off': 'url("#halfdot")', Rest: rgb(RED) })[m.band]));
   expect(new Set(dots).size).toBe(3);
-  expect(await keys()).toEqual([LIME, ORANGE, RED].map(rgb));
+  expect(await keys()).toEqual(KEYS);
+  await page.screenshot({ path: test.info().outputPath('month-dots.png') });
 });

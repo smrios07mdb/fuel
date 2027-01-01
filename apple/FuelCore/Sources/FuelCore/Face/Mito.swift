@@ -1,10 +1,10 @@
 import Foundation
 
 /// Sleep as a cell asleep (`docs/three-cells.md`, "Sleep"): a bean as tall as Tor, in its nightcap, in one flat
-/// colour that follows the score. Measures are in a box of 56, as `sleep_cell` of
+/// colour that follows the score, and half full of it on a medium night. Measures are in a box of 56, as `sleep_cell` of
 /// `docs/three-cells/source/barbell.py` draws it. The iPhone widgets and the watch's Body screen draw it.
 public struct SleepCell: Equatable, Sendable {
-    /// The three colours. Their steps are in `scores.json`, under `sleep.steps`.
+    /// The three ranges. Their steps are in `scores.json`, under `sleep.steps`.
     public enum Range: Equatable, Sendable, CaseIterable { case good, medium, bad }
 
     public enum State: Equatable, Sendable {
@@ -12,7 +12,8 @@ public struct SleepCell: Equatable, Sendable {
         case old, noScore
     }
 
-    /// Asleep, eyes half open, and wide awake with bags. A sleeper with shut eyes is never red.
+    /// Asleep, eyes half covered by a heavy lid (`LidEye`), and wide awake with bags. A sleeper with shut eyes is
+    /// never red.
     public enum Eyes: Equatable, Sendable { case shut, half, awake }
 
     public typealias Point = Tor.Point
@@ -51,20 +52,24 @@ public struct SleepCell: Equatable, Sendable {
         }
     }
 
-    /// Today's colour: blue, orange or red. Nil for an old score or none.
+    /// Today's colour: blue or red. Nil for an old score or none. A medium night is blue too, half full of it.
     public var colour: CellColour? {
         switch state {
-        case .today(.good): CellLook.sleepBlue
-        case .today(.medium): CellLook.orange
+        case .today(.good), .today(.medium): CellLook.sleepBlue
         case .today(.bad): CellLook.red
         case .old, .noScore: nil
         }
     }
 
+    /// The height the colour starts at, on a medium night. Nil: the whole bean has it.
+    public var fillFrom: Double? { state == .today(.medium) ? CellLook.halfFrom : nil }
+
     /// The colours it is drawn in. The cap stays in every state, and the sleeper is never Tor's dim body with a z.
     public func paint(on ground: CellGround) -> CellPaint {
         switch state {
-        case .today: CellPaint(colour ?? CellLook.sleepBlue, on: ground)
+        case .today:
+            CellPaint(
+                colour ?? CellLook.sleepBlue, pale: fillFrom == nil ? nil : CellLook.sleepBluePale, on: ground)
         case .old: .old(on: ground)
         case .noScore: .noScore(on: ground)
         }
@@ -140,13 +145,6 @@ public struct SleepCell: Equatable, Sendable {
 
     /// The bag under the wide-awake eye at `x`: a line 1 thick with round ends.
     public static func bag(under x: Double) -> [Point] {
-        let y = CellBox.eyeHeight + 4.2
-        let (from, dip, to) = (Point(x: x - 2.6, y: y), Point(x: x, y: y + 2), Point(x: x + 2.6, y: y))
-        return (0...8).map { i in
-            let t = Double(i) / 8
-            let u = 1 - t
-            return Point(
-                x: u * u * from.x + 2 * u * t * dip.x + t * t * to.x, y: u * u * from.y + 2 * u * t * dip.y + t * t * to.y)
-        }
+        CellBox.bag(x: x, y: CellBox.eyeHeight + 4.2, half: 2.6)
     }
 }

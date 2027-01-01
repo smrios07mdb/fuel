@@ -291,9 +291,8 @@ button.why:active{background:var(--press);box-shadow:-10px 0 0 var(--press),10px
 .wkchart rect{fill:var(--load)}
 .wkchart .lifted{fill:var(--ink)}
 .wkchart .dot{stroke:var(--ink);fill:var(--card)}
-.wkchart .dot.lime,.legend .lime{fill:var(--lime);background:var(--lime)}
-.wkchart .dot.orange,.legend .orange{fill:var(--orange);background:var(--orange)}
-.wkchart .dot.red,.legend .red{fill:var(--red);background:var(--red)}
+.wkchart .dot.at-go,.legend .at-go{fill:var(--lime);background:var(--lime)}
+.wkchart .dot.at-rest,.legend .at-rest{fill:var(--red);background:var(--red)}
 .legend i.sq{width:12px;height:12px;background:var(--load)}
 .legend i.round{width:12px;height:12px;border-radius:var(--r-pill)}
 .legend i.lifted{width:7px;height:7px;background:var(--ink)}
@@ -308,6 +307,10 @@ button.why:active{background:var(--press);box-shadow:-10px 0 0 var(--press),10px
 .mdot{display:inline-block;width:10px;height:10px;margin-right:6px;border:1.5px solid currentColor;border-radius:50%;vertical-align:1px}
 .bcard h2.mornhead{display:flex;align-items:center}
 .mornhead .mdot{flex:none;width:14px;height:14px;margin-right:8px;border-width:2px}
+.mdot.at-go{background:var(--lime)}
+.mdot.at-rest{background:var(--red)}
+/* a medium day is half a dot, white above and lime below, in an ink ring. A month's dots have it from their chart */
+.legend .at-ease,.mdot.at-ease{background:linear-gradient(var(--white) 50%,var(--lime) 50%);border-color:var(--ink)}
 .mwhat{margin-top:14px;padding-top:12px;border-top:2px solid var(--violet-tint)}
 .atpweek{margin-top:8px}
 .atpweek svg{overflow:visible}

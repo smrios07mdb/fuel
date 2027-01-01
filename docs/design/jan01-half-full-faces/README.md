@@ -1,6 +1,6 @@
 # The faces for a half full Sleep and ATP
 
-Drawings only, Jan 1, 2027. Nothing here is built. Every number is made up.
+Drawings, Jan 1, 2027, built the same day: "As built" at the end has the pictures of the app. The other sections are the drawings as he saw them. Every number is made up.
 
 ## The request, in Sergio's words
 
@@ -168,3 +168,19 @@ node docs/design/jan01-half-full-faces/source/draw.mjs
 ```
 
 `draw.mjs` opens the app from this repo on the made-up phone of `test/browser`. `medium.js` of `docs/design/jan01-medium-color` makes the half full cell on the open page, and `faces.js` the faces. So Today's card and the charts are the app's own. The single cells, the widgets and the watch are drawn with the page's cell shapes. Nothing here changes the app.
+
+## As built
+
+Pictures of the built app, with made-up numbers. The page is the app's own in WebKit. The watch screens and face parts are drawn on a Mac from the watch's own views, not on a watch.
+
+| What | Picture |
+| --- | --- |
+| Today's card, a good, a medium and a bad day on the four cards | [iPhone 390](built/today-iphone-390.png), [iPhone 320](built/today-iphone-320.png), [iPad mini upright](built/today-ipad-upright.png), [iPad mini sideways](built/today-ipad-sideways.png), [1280](built/today-wide-1280.png), [2560](built/today-wide-2560.png) |
+| The whole of Today, on Night blue | [iPhone 390](built/screen-iphone-390.png), [iPhone 320](built/screen-iphone-320.png), [iPad mini upright](built/screen-ipad-upright.png), [iPad mini sideways](built/screen-ipad-sideways.png), [1280](built/screen-wide-1280.png), [2560](built/screen-wide-2560.png) |
+| The live number, no score and an old one | [iPhone](built/live-and-empty.png) |
+| ATP opened | [three days](built/atp-opened.png) |
+| The last 7 days, the week and the month | [charts](built/charts.png) |
+| The watch Ultra in Black and Light, and the round face parts, also in one colour | [watch](built/watch.png) |
+| The widgets | [large](../../widgets/built/large.png), [Body](../../widgets/built/medium.png), [Body and food](../../widgets/built/medium-food.png), [ATP, food and Lock Screen](../../widgets/built/small-and-lock.png), [one colour](../../widgets/built/one-colour.png) |
+
+One thing the drawings did not show: on the round watch face part a melted Tor at full size is wider than the circle. There he is drawn at 0.9, so that nothing of him is cut.

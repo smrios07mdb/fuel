@@ -74,7 +74,7 @@ test('a full night: the Sleep cell, what cost most, the points that add up, the 
 });
 
 // docs/three-cells.md, "The charts of Sleep and Load": blue under a cell of any colour
-for (const [night, score, cell] of [['good', 80, 'rgb(143, 177, 255)'], ['medium', 62, 'rgb(255, 138, 31)'], ['bad', 28, 'rgb(255, 59, 82)']]) {
+for (const [night, score, cell] of [['good', 80, 'rgb(143, 177, 255)'], ['medium', 62, 'rgb(143, 177, 255)'], ['bad', 28, 'rgb(255, 59, 82)']]) {
   test(`the charts of Sleep are blue on a ${night} night`, async ({ context }) => {
     const blue = 'rgb(143, 177, 255)';
     const { page } = await open(context, sleepDay(TODAY, { sleep: score }));

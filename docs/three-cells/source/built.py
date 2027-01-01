@@ -73,9 +73,9 @@ def loads():
     out += sec('Under 44 wide the sweat drop is left out', 'Over the aim, 43 wide', tiles([(load(17.3, 43, g), g, NAME[g]) for g in ('light', 'black', 'tint')], 70))
     return out
 # 0. Tor's arms
-POSE = (('go', 72, 'Go: both arms up, flexing'), ('ease', 48, 'Ease off: hands on his hips'), ('rest', 12, 'Rest: both arms hanging'))
+POSE = (('go', 72, 'Go: both arms up, flexing'), ('ease', 48, 'Ease off: hands on his hips'), ('rest', 12, 'Rest: melted, arms on the ground'))
 def arms():
-    out = sec('The three poses, on Light', 'The pose follows his colour: lime, orange, red. Enlarged', tiles([(tor(b, v, 104, 'light'), 'light', t) for b, v, t in POSE], 140))
+    out = sec('The three poses, on Light', 'The pose follows his level: lime, half full, melted. Enlarged', tiles([(tor(b, v, 104, 'light'), 'light', t) for b, v, t in POSE], 140))
     for g in B.CARDS:
         out += sec(NAME[g] + ', at the size of Today', 'The arms and the fists have the card&rsquo;s line', tiles([(tor(b, v, 96, g), g, t) for b, v, t in POSE], 126))
     out += sec('The large widget', '76 wide', tiles([(tor(b, v, 76, 'night', 'largeWidget'), 'night', t) for b, v, t in POSE], 104))

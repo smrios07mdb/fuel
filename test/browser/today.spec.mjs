@@ -9,7 +9,9 @@ const TODAY = '2030-01-15';
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
 const LIME = 'rgb(198, 244, 50)', VIOLET = 'rgb(91, 46, 255)';
 // the scores card and its cells (docs/three-cells.md): a new install has Night blue and Load in Grape
-const NIGHT = 'rgb(20, 27, 77)', LIGHT_LINE = 'rgb(241, 236, 255)', BLUE = 'rgb(143, 177, 255)', ORANGE = 'rgb(255, 138, 31)', RED = 'rgb(255, 59, 82)';
+const NIGHT = 'rgb(20, 27, 77)', LIGHT_LINE = 'rgb(241, 236, 255)', BLUE = 'rgb(143, 177, 255)', RED = 'rgb(255, 59, 82)';
+// the pale halves of a medium Sleep and Tor, which share their colour with a good one
+const BLUE_PALE = 'rgb(201, 217, 255)', LIME_PALE = 'rgb(236, 251, 185)';
 const GRAPE = 'rgb(188, 92, 255)', GRAPE_PALE = 'rgb(232, 200, 255)', LILAC = 'rgb(181, 161, 255)', DIM = 'rgb(27, 22, 56)';
 // the day of the approved pictures: a walk before breakfast, Load to aim for from 6 to 8
 const morning = k => bodyDay(k, {
@@ -409,12 +411,14 @@ const uncut = page => cell(page).evaluate(el => {
   }
   return bad;
 });
+// the element that has Tor's colour: the lower half of a half full one, else his body
+const torColour = page => tor(page).locator('.lit, .blob').first();
 const DAYS = {
   go: { eyes: 'open', fill: LIME, says: '72', arms: 'go', day: {} },
-  ease: { eyes: 'half', fill: ORANGE, says: '48', arms: 'ease', day: { ready: 48, band: 'Ease off', readyDiff: -15, loadFrom: 10.5, loadTo: 12.5 } },
-  rest: { eyes: 'shut', fill: RED, says: '30', arms: 'rest', day: { ready: 30, band: 'Rest', readyDiff: -33, loadFrom: 0, loadTo: 10.5 } },
+  ease: { eyes: 'half', fill: LIME, half: true, says: '48', arms: 'ease', day: { ready: 48, band: 'Ease off', readyDiff: -15, loadFrom: 10.5, loadTo: 12.5 } },
+  rest: { eyes: 'down', fill: RED, says: '30', arms: 'rest', day: { ready: 30, band: 'Rest', readyDiff: -33, loadFrom: 0, loadTo: 10.5 } },
   flexed: { eyes: 'happy', fill: LIME, says: '72', arms: 'go', day: { load: 12.6, loadFrom: 11.5, loadTo: 14.5 } },
-  easeInside: { eyes: 'happy', fill: ORANGE, says: '48', arms: 'ease', day: { ready: 48, band: 'Ease off', load: 11.3, loadFrom: 10.5, loadTo: 12.5 } },
+  easeInside: { eyes: 'happy', fill: LIME, half: true, says: '48', arms: 'ease', day: { ready: 48, band: 'Ease off', load: 11.3, loadFrom: 10.5, loadTo: 12.5 } },
   hundred: { eyes: 'happy', fill: LIME, says: '100', arms: 'go', day: { ready: 100, load: 19.5, loadFrom: 17.5, loadTo: 21 } },
   none: { eyes: 'shut', fill: DIM, says: '--', dashed: true, day: { ready: undefined, band: undefined, readyDiff: undefined, trend: undefined, learning: true, nights: 3, nightsNeeded: 7 } },
 };
@@ -422,11 +426,14 @@ const DAYS = {
 test('Tor shows the ATP score in every state with the arms of his colour, on a narrow phone and on both iPad sizes', async ({ context }) => {
   const phone = await openToday(context);
   const { page } = phone;
-  for (const [name, { eyes, fill, says, arms, dashed, day }] of Object.entries(DAYS)) {
+  for (const [name, { eyes, fill, half, says, arms, dashed, day }] of Object.entries(DAYS)) {
     await page.setViewportSize({ width: 390, height: 844 });
     await phone.answer({ ...morning(TODAY), ...day });
     await expect(tor(page), name).toHaveAttribute('data-eyes', eyes);
-    await expect(tor(page).locator('.blob'), name).toHaveCSS('fill', fill);
+    // his colour: all of him, or on Ease off from the middle down, with the pale above
+    await expect(torColour(page), name).toHaveCSS('fill', fill);
+    await expect(tor(page).locator('.lit'), name).toHaveCount(half ? 1 : 0);
+    if (half) await expect(tor(page).locator('g[clip-path] rect').first(), name).toHaveCSS('fill', LIME_PALE);
     await expect(tor(page).locator('.blob'), name).toHaveCSS('stroke', dashed ? 'rgb(140, 132, 184)' : LIGHT_LINE); // the card's line on Night blue
     await expect(tor(page).locator('.blob'), name).toHaveCSS('stroke-width', '2px');
     // his arms: all day, in the pose of his colour, with a fist in his colour. None with no score
@@ -455,7 +462,7 @@ test('a past day has its own Tor, and it opens that day’s ATP', async ({ conte
   await page.getByRole('button', { name: 'Previous day' }).click();
   await phone.answer({ ...morning('2030-01-14'), ...DAYS.rest.day, load: 4.2 });
   await expect(title(page)).toHaveText('Jan 14');
-  await expect(tor(page)).toHaveAttribute('data-eyes', 'shut');
+  await expect(tor(page)).toHaveAttribute('data-eyes', 'down');
   await expect(tor(page).locator('text').last()).toHaveText('30');
   await shot(page, 'tor-past');
   await cell(page).getByRole('button', { name: 'ATP 30 percent, Rest, heart rate variability level over 7 nights. Open ATP' }).click();
@@ -541,11 +548,14 @@ test('Sleep shows each score with no % sign, in the colour of its range with the
   const { page } = phone;
   const sleep = cell(page).locator('.bit.sleep'), body = sleep.locator('rect.lit'), bar = cell(page).locator('.ccol').first().locator('.got');
   // good from 67, with two sparks from 75; medium from 34; bad under it
-  for (const [score, colour, sparks] of [[100, BLUE, 2], [84, BLUE, 2], [75, BLUE, 2], [74, BLUE, 0], [67, BLUE, 0], [66, ORANGE, 0], [48, ORANGE, 0], [34, ORANGE, 0], [33, RED, 0], [9, RED, 0], [undefined, DIM, 0]]) {
+  for (const [score, colour, sparks] of [[100, BLUE, 2], [84, BLUE, 2], [75, BLUE, 2], [74, BLUE, 0], [67, BLUE, 0], [66, BLUE, 0], [48, BLUE, 0], [34, BLUE, 0], [33, RED, 0], [9, RED, 0], [undefined, DIM, 0]]) {
     await sized(page, [390, 844]);
     await phone.answer({ ...morning(TODAY), sleep: score });
     await expect(sleep.locator('text')).toHaveText(score === undefined ? '--' : String(score));
     await expect(body, `Sleep ${score}`).toHaveCSS('fill', colour);
+    const half = score >= 34 && score < 67; // pale above, from 23 of the 56 down in blue
+    await expect(body, `Sleep ${score}`).toHaveAttribute('y', half ? '23.00' : '-10.00');
+    if (half) await expect(sleep.locator('g[clip-path] rect').first(), `Sleep ${score}`).toHaveCSS('fill', BLUE_PALE);
     await expect(sleep.locator('.spark'), `Sleep ${score}`).toHaveCount(sparks);
     await expect(sleep.locator('.cap > *'), `Sleep ${score}: the cap stays`).toHaveCount(3);
     await expect(bar, `Sleep ${score}: the bar`).toHaveCSS('background-color', score === undefined ? BLUE : colour);
@@ -579,13 +589,13 @@ const withLive = (live, more) => k => ({ ...morning(k), ...(live && { liveNow: l
 const line = page => page.locator('.mornrow');
 for (const [what, live, more, says, fill] of [
   ['just worked out', liveNow(TODAY, clock(11, 40)), {}, 'This morning 72', LIME],
-  ['in another colour than the morning', liveNow(TODAY, clock(11, 40), 39), {}, 'This morning 72, which sets the aim', ORANGE],
+  ['at another level than the morning', liveNow(TODAY, clock(11, 40), 39), {}, 'This morning 72, which sets the aim', LIME],
   ['old', liveNow(TODAY, clock(9, 40)), {}, 'From 9:40 AM. This morning 72', DIM],
-  ['none yet today', null, { ready: 48, band: 'Ease off' }, null, ORANGE],
+  ['none yet today', null, { ready: 48, band: 'Ease off' }, null, LIME],
 ]) {
   test(`Today with a live number ${what} fits 390 and 320 wide`, async ({ context }) => {
     const { page } = await openToday(context, { day: withLive(live, more) });
-    await expect(tor(page).locator('.blob')).toHaveCSS('fill', fill);
+    await expect(torColour(page)).toHaveCSS('fill', fill);
     await expect(line(page)).toHaveCount(says ? 1 : 0);
     if (says) await expect(line(page)).toHaveText(says);
     for (const width of [390, 320]) {
@@ -604,3 +614,35 @@ for (const [what, live, more, says, fill] of [
     }
   });
 }
+
+// docs/three-cells.md: the live number changes Tor's shape, and nothing on the screen may move with it
+test('nothing moves when the live number makes Tor half full or melts him, and his number stays inside him', async ({ context }) => {
+  const { page, answer } = await openToday(context, { day: withLive(liveNow(TODAY, clock(11, 40), 90)) });
+  await expect(line(page)).toHaveCount(1);
+  const places = () => page.locator('#app .cell :is(.ccol, .cdraw, .mornrow)').evaluateAll(all => all.map(e => { const b = e.getBoundingClientRect(); return [Math.round(b.x), Math.round(b.y), Math.round(b.width)]; }));
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    let was;
+    for (const shown of [100, 60, 30, 9, 0]) {
+      await answer({ ...morning(TODAY), liveNow: liveNow(TODAY, clock(11, 40), shown) });
+      await expect(tor(page).locator('text').last()).toHaveText(String(shown));
+      const now = await places();
+      if (was) expect(now.map(([x, y, w]) => [x, w, y]).slice(0, 6), `${shown} at ${width}`).toEqual(was.map(([x, y, w]) => [x, w, y]).slice(0, 6));
+      was = now;
+      // the corners of the number are inside his body
+      const inside = await tor(page).evaluate(svg => {
+        const n = svg.querySelector('text:last-of-type').getBBox(), body = svg.querySelector('.blob');
+        return [n.x, n.x + n.width].every(x => [n.y + n.height * 0.25, n.y + n.height * 0.75].every(y => body.isPointInFill(new DOMPoint(x, y))));
+      });
+      expect(inside, `${shown} at ${width}`).toBe(true);
+      await shot(page, `today-live-shape-${shown}-${width}`);
+    }
+  }
+});
+
+test('the dot beside This morning is half on a medium morning', async ({ context }) => {
+  const ease = { ready: 48, band: 'Ease off' };
+  const { page } = await openToday(context, { day: withLive(liveNow(TODAY, clock(11, 40), 90), ease) });
+  await expect(line(page).locator('.mdot')).toHaveCSS('background-image', `linear-gradient(rgb(255, 255, 255) 50%, ${LIME} 50%)`);
+  await expect(line(page)).toHaveText('This morning 48, which sets the aim');
+});
