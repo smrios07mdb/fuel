@@ -146,12 +146,33 @@ private func part(_ title: String, _ said: String, _ part: ApplePart) -> (AppleM
         // A word that is whole over the bar counts.
         let whole = page([line("Fitness", 0.07, 1.14, 0.04), line("Your activity has been steady", 0.07, 1.19, 0.04)])
         #expect(whole?.answers.word(.fitness) == "steady")
-        // A tab read alone is no part of a line either.
+        // One tab read low on the picture is the bar too, so a half-hidden sentence is not Other.
+        let low = AppleReading(cards() + [
+            line("Raising Your Score", 0.04, 0.6), line("Fitness", 0.07, 1.74, 0.04),
+            line("Your recent days have", 0.07, 1.8, 0.04), line("been much the same", 0.07, 1.87, 0.04),
+            line("Browse", 0.75, 2, 0.025),
+        ])
+        #expect(low?.answers.marks == AppleMarks(activity: .raising) && low?.answers.words == AppleWords())
+        // A tab read alone higher up is no bar, and no part of a line either.
         let one = AppleReading(cards() + [
             line("Raising Your Score", 0.04, 0.6), line("Vitals", 0.07, 0.72), line("Overnight", 0.07, 0.78, 0.04),
             line("Browse", 0.75, 0.83, 0.025),
         ])
         #expect(one?.answers.marks == AppleMarks(vitals: .raising) && one?.answers.words == AppleWords())
+    }
+
+    @Test func aPartIsSeenWithNoHeading() {
+        let parts = [line("• Fitness >", 0.07, 0.72), line("• Vitals, Overnight >", 0.07, 0.92), line("• Sleep Score >", 0.07, 1.1)]
+        let read = AppleReading(cards() + parts)
+        #expect(read?.score == 7 && read?.answers == AppleAnswers() && read?.there == [.fitness, .vitals, .sleep])
+        // The card of last night's sleep names no part, beside the score's card or over it.
+        #expect(AppleReading(cards())?.there == [])
+        let stacked = [
+            line("Sleep", 0.08, 0.2), line("68", 0.7, 0.2, 0.1), line("Readiness", 0.08, 0.4), line("7", 0.7, 0.4, 0.1),
+            line("Ready", 0.8, 0.43),
+        ]
+        let two = AppleReading(stacked)
+        #expect(two?.score == 7 && two?.sleepScore == 68 && two?.there == [])
     }
 
     @Test func aLineThatIsCutOffHasNoWord() {

@@ -32,13 +32,13 @@ public struct AppleReading: Equatable, Sendable {
         // The two cards are over the first heading.
         let top = headings.first.map { first in lines.filter { $0.middle < first.middle } } ?? lines
         guard let score = Self.number("readiness", in: top, Entry.appleScores, agrees: Self.agrees) else { return nil }
-        self.score = score
-        sleepScore = Self.number("sleep", in: top, Entry.sleepScores) { _, _ in true }
-        if let first = headings.first {
-            let under = lines.filter { $0.middle >= first.middle }
-            there = Set(under.compactMap(Self.named))
-            answers = Self.parts(under, bar: Self.bar(lines) ?? .infinity)
-        }
+        self.score = score.value
+        sleepScore = Self.number("sleep", in: top, Entry.sleepScores) { _, _ in true }?.value
+        // With no heading read, no part has an answer, and one under the score was still there. The name on the card of
+        // last night's sleep is over the score, or beside its name.
+        let under = lines.filter { $0.middle >= headings.first?.middle ?? score.foot }
+        there = Set(under.compactMap(Self.named))
+        if !headings.isEmpty { answers = Self.parts(under, bar: Self.bar(under) ?? .infinity) }
     }
 
     private struct Line {
@@ -118,12 +118,12 @@ public struct AppleReading: Equatable, Sendable {
     /// How much higher than all other lines on its card a score is. It was 1.34 times and more on the made-up pictures.
     private static let large = 1.3
 
-    /// The number on the card with this name. Nil when there is none, or more than one that it could be.
+    /// The number on the card with this name, and where it ends. Nil when there is none, or more than one that it could be.
     private static func number(
         _ name: String, in lines: [Line], _ range: ClosedRange<Int>, agrees: (Int, String) -> Bool
-    ) -> Int? {
+    ) -> (value: Int, foot: Double)? {
         let names = names(lines)
-        var found: Set<Int> = []
+        var found: [Int: Double] = [:]
         for own in names where own.text.lowercased() == name {
             let card = place(own, among: names, foot: .infinity)
             var numbers: [(word: PictureWord, value: Int?)] = []
@@ -154,9 +154,9 @@ public struct AppleReading: Equatable, Sendable {
             guard let value = first.value, range.contains(value), agrees(value, said.joined(separator: " ")) else {
                 return nil
             }
-            found.insert(value)
+            found[value] = max(found[value] ?? 0, first.word.y + first.word.height)
         }
-        return found.count == 1 ? found.first : nil
+        return found.count == 1 ? found.first.map { ($0.key, $0.value) } : nil
     }
 
     // MARK: The three parts
@@ -168,8 +168,8 @@ public struct AppleReading: Equatable, Sendable {
     /// The part a line names, with what else is on the line. "Sleep score has been" is a sentence and names none.
     private static func title(_ line: Line) -> (part: ApplePart, rest: String)? {
         var said = line.words.map(\.text)
-        // The round check mark before a name is read as a sign or a letter, alone or joined to the name. The arrow after
-        // the name can be read as a letter too.
+        // The round check mark before a name is read as a sign or a letter of its own, or as a sign joined to the name. The
+        // arrow after the name can be read as a letter too.
         if said.count > 1, said[0].count == 1 { said.removeFirst() }
         if said.count > 1, said[said.count - 1].count == 1 { said.removeLast() }
         let text = said.joined(separator: " ").drop { !$0.isLetter }
@@ -198,8 +198,12 @@ public struct AppleReading: Equatable, Sendable {
     /// The bar starts this far above the tops of its words, in widths of the picture.
     private static let overTabs = 0.11
 
-    /// Where the tab bar that floats over the foot of the page starts. Nil without two of its words side by side. What is
-    /// under it is covered in part or whole, so nothing from there down is read.
+    /// One of its words read alone counts only this far down, in widths of the picture. An iPhone's screen is 1.78 or more.
+    private static let low = 1.5
+
+    /// Where the tab bar that floats over the foot of the page starts. Nil without two of its words side by side, or one
+    /// that is a line by itself low on the picture. What is under it is covered in part or whole, so nothing from there
+    /// down is read.
     private static func bar(_ lines: [Line]) -> Double? {
         let words = lines.flatMap(\.words).filter { tabs.contains($0.text) }
         let beside = words.filter { one in
@@ -208,7 +212,8 @@ public struct AppleReading: Equatable, Sendable {
                     && abs($0.x - one.x) > max($0.width, one.width) + one.height
             }
         }
-        return beside.map(\.y).min().map { $0 - overTabs }
+        let alone = lines.filter { $0.words.count == 1 && tabs.contains($0.text) && $0.top >= low }.flatMap(\.words)
+        return (beside + alone).map(\.y).min().map { $0 - overTabs }
     }
 
     /// `lines` start at the first heading, from the top down. `bar` is where the tab bar starts.
@@ -221,7 +226,7 @@ public struct AppleReading: Equatable, Sendable {
         var found: [ApplePart: [Found]] = [:]
         var mark: AppleMarks.Mark?
         var open: ApplePart?
-        // A tab's name alone is never part of a line, also when the other two were not read.
+        // A tab's name alone is never part of a line, also where it does not show where the bar is.
         for line in inReadingOrder(lines.filter { $0.foot <= bar && !tabs.contains($0.text) }) {
             if let heading = line.heading {
                 (mark, open) = (heading, nil)
