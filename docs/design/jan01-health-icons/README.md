@@ -1,10 +1,77 @@
 # An icon for each health number
 
-Drawings, Jan 1, 2027. Nothing here is built. Sergio picks from the pictures first. All numbers are made up.
+Drawings, Jan 1, 2027. Nothing here is built. Sergio picks from the pictures first: [round 3](#round-3-pick-one-of-two-for-each-number) is the one to answer. All numbers are made up.
 
 Sergio said on Dec 31, 2026, about Today's list "Health today, against usual": "We should add icons here bio related".
 
-## The answer
+## Round 3: pick one of two for each number
+
+Sergio said on Jan 1, 2027, about the two sets below: "i like in the square, but i like the other drawings better. Not all of them are good, give me a final proposal in a square with 2 options for each. Tor where it makes sense".
+
+**Answer with one for each number, such as "1a, 2b".** All twenty sit in A's square. The line is bolder and the shapes rounder, as in B. The `a` of each number is the one recommended.
+
+![All twenty, large, at 36 points and at 24](07-twenty-in-the-square.png)
+
+| Number | a, recommended | b | Why a |
+| --- | --- | --- | --- |
+| 1 Heart rate variability | A nerve cell, as a star | A nerve cell and its wire | One bold shape. The wire makes b the busier of the two |
+| 2 Resting heart rate | The heart, with its two great vessels | The heart and its pacemaker | The vessels make it the organ, not a like button |
+| 3 Breathing rate | The lungs | Air sacs | Lungs say breathing at a glance. The sacs can read as a flower |
+| 4 Sleep on time | The eye, with the hour in it | A heavy eyelid under a moon | It says body and clock in one drawing. The eyelid says sleepy, which is closer to hours of sleep |
+| 5 Steps | Tor, walking | The sole of a foot | Tor moves, and a walk is what the number counts. The foot is the calmer choice |
+| 6 Burn from your watch | A mitochondrion, as a bean | A mitochondrion at work, cut open | One line inside it, so it holds at 24 points |
+| 7 Hours of sleep | Tor, asleep | The brain, asleep | Sleep is read at once from a sleeping face |
+| 8 Weight | Tor on the scale | A flexed arm | A scale is the number and nothing more. The arm says strength, which the number does not measure |
+| 9 Wrist temperature | The wrist, with the watch on it | Tor, warm | The wrist is where the watch reads it. Warm Tor says heat, but not where |
+| 10 VO2 max | A red blood cell with oxygen | Haemoglobin | The cell has one clear outline. Haemoglobin's four parts can read as buttons |
+
+### What changed from round 2
+
+- **The square is A's.** A 36 point square, pale pink, with a 2 point ink edge. Its colour says nothing about the number.
+- **The line is bolder.** 2.5 in the drawing's box of 32, against A's 2. The drawing is 28 points of the square's 36, against 26.
+- **Kept from B:** the star nerve cell, the air sacs, the bean and haemoglobin. Haemoglobin now holds aqua oxygen, the colour of the air sacs.
+- **Kept from A, drawn bolder:** the heart, the lungs, the cut mitochondrion, the sleeping brain and the red blood cell.
+- **Gone:** B's fat cell, the clock cells, the sweat gland, the walking protein and A's skin. A's leg bone went too: it read as a dog's bone.
+- **Redrawn:** B's heart, whose wiring read as a crack, now sends one beat out as a ring. A's muscle, which read as a leaf, is a flexed arm.
+- **New:** both drawings for sleep on time, the foot, the wrist and the four with Tor.
+
+### Tor
+
+Tor is in four of the twenty: 5a walking, 7a asleep, 8a on the scale and 9b warm. Three are in the recommended ten.
+
+- **He is lilac, not lime.** On this list lime is the chip that says good, and lime is also Tor's colour when ATP says go. A lime Tor beside a yellow chip would say two things at once. The last part of the picture above shows both, on hours of sleep.
+- **Asleep he is pale violet,** as dozing Tor is in `docs/look-culture.md`.
+- **He is not the ATP cell.** He never holds a number, and he is never lime, orange or red. Walking, on the scale and warm he also has arms. Asleep he has none, so there his pale colour and the missing number are what set him apart.
+- **Left out of heart rate variability, resting heart rate, breathing rate and VO2 max.** Those count a nerve, a heart, lungs and blood. Tor has none of them, and the real part is clearer.
+- **Left out of sleep on time.** A second sleeping Tor would be mistaken for hours of sleep.
+- **Left out of burn.** The mitochondrion is already the weight Tor lifts in the workout drawings.
+- **Not lifting for weight.** The Weights workout drawing is already Tor lifting. On the scale he is new.
+
+### Honest weak spots
+
+- **5a, Tor walking.** The Walk workout drawing is also Tor walking. There he is lime on aqua and leads a small cell. If the two are too close, 5b is the answer.
+- **8a, Tor on the scale.** At 24 points his face is two dots. The outline still reads as someone on a scale.
+- **9b, warm Tor.** The heat above him is three thin lines. At 24 points they are fine, and he then reads as Tor alone.
+- **2b.** The ring round the pacemaker can read as an eye.
+- **7a.** The pillow can read as a cloud. Either says sleep.
+- **8b.** The fist is a plain ball.
+
+### On Today's list and in the Edit list
+
+![The real list at 390 wide: the recommended ten beside the other ten](08-each-ten-on-the-list.png)
+
+![The Edit list, with each ten at 24 points](09-each-ten-in-the-edit-list.png)
+
+- The real page drew both lists at 390 points wide, on made-up numbers. The icons were put into its rows.
+- The list is 724 points high with either ten, the same as A in round 2. Nothing is cut off and nothing runs past the card.
+- At 744 wide the list keeps its height of 683. That was checked and is not drawn.
+- The square is the one of round 2, so what round 2 found still holds: a 30 point square at larger text, and no icons on the watch. See below.
+- In the Edit list the line is a little heavier, 2.9 in the box of 32, so it stays 1.7 points on the screen.
+- Only the light look is drawn. The app has no dark look.
+
+## Round 2: the two sets
+
+Sergio answered this round on Jan 1, 2027: the square of A, with drawings more like B's. Round 3 above follows from it. What this round found about the square, the text sizes and the watch still holds.
 
 **Pick A.** Each of the ten rows gets a small drawing of the body part behind its number, in a square. Leave the watch's list as it is.
 
@@ -143,25 +210,30 @@ VoiceOver skips every icon, on the list, in the Edit list and on the number's pa
 
 ## Build tasks
 
-These are for set A with no icons on the watch. If Sergio picks otherwise, task 1 takes the other drawings and the sizes above.
+These are for the ten he picks, in the square, with no icons on the watch.
 
-1. **The drawings.** Put the ten of `source/icons.mjs` into `BODY_ICONS` in `page/today.js`, under the names `NUMS` already gives each number. Weight and hours of sleep get names of their own: the scale and the sleeping face stay where other screens use them. So `BODY_ICONS` goes from 20 names to 22.
-   - Write each drawing out as plain paths and shapes. `icons.mjs` builds them with small helpers (`f`, `tube`, `L`, `DOT`), which the page does not have.
+1. **The drawings.** Put the ten he picks from `source/final.mjs` into `BODY_ICONS` in `page/today.js`, under the names `NUMS` gives each number. Weight, hours of sleep and sleep on time get names of their own: the scale, the sleeping face and the clock stay where other screens use them. So `BODY_ICONS` goes from 20 names to 23, and `NUMS` points all three numbers at their new names.
+   - Write each drawing out as plain paths and shapes. `final.mjs` builds them with small helpers (`f`, `tube`, `tor`, `arm`, `leg`), which the page does not have.
+   - A picked drawing with Tor uses his outline from the page (`TOR_BODY`), in lilac, or pale violet asleep. Never lime, orange or red, and never a number.
    - Put the same ten into `ICONS` in `docs/body/source/gen.py`, which draws the sheet of Body icons. The test "every Body icon is the drawing in docs/body/source/gen.py" in `test/today.test.mjs` checks every path and shape of `BODY_ICONS` against that script.
-   - In that test, change the count of names from 20 to 22. Do not loosen what it compares.
-2. **Today's rows.** `healthRow` puts the icon before the name: a 36 point square, pale pink, with a 2 point ink edge and a 26 point drawing. It is hidden from VoiceOver and does not grow with the text size.
-   - At any text size above the usual one, the square is 30 points and the drawing 22. A name then takes two lines at most, at 390 wide and at 1.2 times.
-3. **Each number's page.** The square at the top of a number's page shows the same drawing, so the row and its page match. The rows of "What moved it" follow.
-   - So do the late bedtime and early bedtime rows of "What cost you most", on the Sleep page. They take the eye on purpose, in place of the clock, so a bedtime has one drawing on both cards. These rows need no code of their own: they already use the name `ontime`.
+   - In that test, change the count of names from 20 to 23. Do not loosen what it compares.
+2. **Today's rows.** `healthRow` puts the icon before the name: a 36 point square, pale pink, with a 2 point ink edge and a 28 point drawing. Its line is 2.5 in the box of 32. It is hidden from VoiceOver and does not grow with the text size.
+   - At any text size above the usual one, the square is 30 points and the drawing 23. A name then takes two lines at most, at 390 wide and at 1.2 times.
+3. **Each number's page.** The square at the top of a number's page shows the same drawing, so the row and its page match.
+   - **The bedtime rows keep their clock.** Sergio chose that on Jan 1, 2027. The late and the early bedtime row on the Sleep page use the clock drawing, which stays as it is.
+   - The bedtime row of "What moved it" uses the same clock, so it keeps it too. Its other rows are not changed by this work.
+   - The test 'the late and early bedtime rows of "What cost you most" show the drawing of sleep on time' in `test/readings.test.mjs` checks the name `ontime`. It keeps passing. Change its name and the line above it to say the clock.
 4. **A date stays whole.** "on Dec 28" under a name never breaks between the month and the day.
-5. **The Edit list.** Each row gets the icon in a 24 point square before its name, paler in a hidden row. Dragging, the keyboard and VoiceOver work as now.
-6. **The look's rule.** Add "Health drawings" to `docs/look.md`: one part of the body for each number, one ground, no lime and no yellow.
-7. **Tests.** Every number in `NUMS` has a drawing. No drawing uses lime or sun. The icon is hidden from VoiceOver. At 390 wide and 1.2 times, no name on the list takes more than two lines. The text size walk and the drag test still pass with the icons in place. The test of task 1 passes with its new count.
+5. **The Edit list.** Each row gets the icon in a 24 point square before its name, with a line of 2.9 in the box of 32. It is paler in a hidden row. Dragging, the keyboard and VoiceOver work as now.
+6. **The look's rule.** Add "Health drawings" to `docs/look.md`: one part of the body or Tor for each number, one ground, no lime and no yellow, and Tor in lilac.
+7. **Tests.** Every number in `NUMS` has a drawing. No drawing uses lime, sun, orange or red. The late and early bedtime rows still show the clock. The icon is hidden from VoiceOver. At 390 wide and 1.2 times, no name on the list takes more than two lines. The text size walk and the drag test still pass with the icons in place. The test of task 1 passes with its new count.
 8. **The watch.** Nothing to build.
 
 ## How the pictures were drawn
 
-`source/icons.mjs` holds the twenty drawings, each in a 32 by 32 box. `sheet.mjs` draws the sheet. `lists.mjs` opens the real page, draws its list and its Edit list on made-up numbers, and puts the icons in. It also checks that nothing is cut off and prints each row's height. `watch.mjs` draws the watch's list to the sizes of the built one, under the three cells cut from `docs/design/dec31-watch-readings/built/1-main-screen.png`.
+`source/final.mjs` holds the twenty drawings of round 3, and `final-pictures.mjs` draws its three pictures: the sheet, then the real page's list and Edit list with each ten put in. It checks that nothing is cut off.
+
+`source/icons.mjs` holds the twenty drawings of round 2, each in a 32 by 32 box. `sheet.mjs` draws the sheet. `lists.mjs` opens the real page, draws its list and its Edit list on made-up numbers, and puts the icons in. It also checks that nothing is cut off and prints each row's height. `watch.mjs` draws the watch's list to the sizes of the built one, under the three cells cut from `docs/design/dec31-watch-readings/built/1-main-screen.png`.
 
 ```
 cd docs/design/jan01-health-icons
@@ -169,6 +241,7 @@ export PLAYWRIGHT=<a folder with node_modules/playwright-core 1.66.1 and its Chr
 node source/sheet.mjs 01-the-icons.png
 node source/lists.mjs .
 node source/watch.mjs 06-watch.png
+node source/final-pictures.mjs .
 ```
 
 The files were then made smaller with pngquant 3.0.3 (`--quality 70-95`).
