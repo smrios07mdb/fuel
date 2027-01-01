@@ -5,7 +5,7 @@ import { test, expect, bodyPhone } from './phone.mjs';
 import { bodyDay } from './made-up-body.mjs';
 
 const TODAY = '2030-01-15';
-const FIRST = ['hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn'];
+const FIRST = ['hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn', 'age']; // Body age stands last
 const HIDDEN = ['wrist', 'vo2max', 'weight', 'asleep'];
 
 async function open(context, edit = true) {
@@ -51,7 +51,7 @@ test('a held row lifts, the others make room, and the drop is saved at once', as
   await expect.poll(async () => Math.round((await row(page, 'resting').boundingBox()).y - before.y)).toBe(Math.round(before.height));
   expect(await saved(page)).toBe(null);
   await finger(page, 'touchend', { ...from, y: to.y });
-  const now = ['hrv', 'steps', 'resting', 'breathing', 'onTime', 'burn'];
+  const now = ['hrv', 'steps', 'resting', 'breathing', 'onTime', 'burn', 'age'];
   expect(await saved(page)).toEqual(now);
   expect(await groups(page)).toEqual([now, HIDDEN]);
   await expect(page.locator('#app .hread').nth(1)).toContainText('Steps');
@@ -66,7 +66,7 @@ test('a row dragged over the line is hidden, and one dragged back is shown where
   await expect(lifted(page)).toHaveClass(/off/);
   await finger(page, 'touchend', { ...from, y: to.y });
   // the hidden ones keep their own order, wherever one is let go
-  expect(await groups(page)).toEqual([['hrv', 'resting', 'onTime', 'steps', 'burn'], ['breathing', ...HIDDEN]]);
+  expect(await groups(page)).toEqual([['hrv', 'resting', 'onTime', 'steps', 'burn', 'age'], ['breathing', ...HIDDEN]]);
 
   await page.locator('#numlist .lands').waitFor({ state: 'detached' });
   from = await middle(row(page, 'breathing')); to = await middle(row(page, 'hrv'));
@@ -74,7 +74,7 @@ test('a row dragged over the line is hidden, and one dragged back is shown where
   await expect(lifted(page)).toHaveCount(1);
   await finger(page, 'touchmove', { ...from, y: to.y });
   await finger(page, 'touchend', { ...from, y: to.y });
-  expect(await saved(page)).toEqual(['breathing', 'hrv', 'resting', 'onTime', 'steps', 'burn']);
+  expect(await saved(page)).toEqual(['breathing', 'hrv', 'resting', 'onTime', 'steps', 'burn', 'age']);
 });
 
 test('a swipe over the rows scrolls the sheet, a rest without a move changes nothing, and a stopped touch puts the row back', async ({ context }) => {
@@ -121,8 +121,8 @@ test('a mouse drags a row, and all of them can be hidden', async ({ context }) =
   await expect(lifted(page)).toHaveCount(1);
   await page.mouse.move(to.x, to.y, { steps: 5 });
   await page.mouse.up();
-  expect(await saved(page)).toEqual(['burn', 'hrv', 'resting', 'breathing', 'onTime', 'steps']);
-  for (const id of ['burn', ...FIRST.slice(0, 5)]) await page.evaluate(id => A.bodyRow({ id }), id);
+  expect(await saved(page)).toEqual(['burn', 'hrv', 'resting', 'breathing', 'onTime', 'steps', 'age']);
+  for (const id of ['burn', ...FIRST.slice(0, 5), 'age']) await page.evaluate(id => A.bodyRow({ id }), id);
   expect(await saved(page)).toEqual([]);
   await expect(page.locator('#app')).toContainText('No readings are chosen. Tap Edit to choose some.');
   // the empty group still takes a row
@@ -147,7 +147,7 @@ test('holding a reading on Today opens the list with it lifted, and a tap still 
   await page.evaluate(() => render());
   await finger(page, 'touchmove', { ...from, y: from.y - 60 });
   await finger(page, 'touchend', { ...from, y: from.y - 60 });
-  expect(await saved(page), 'up by one row').toEqual(['hrv', 'resting', 'breathing', 'steps', 'onTime', 'burn']);
+  expect(await saved(page), 'up by one row').toEqual(['hrv', 'resting', 'breathing', 'steps', 'onTime', 'burn', 'age']);
   await expect.poll(() => page.evaluate(() => { const l = document.querySelector('#numlist'), b = l.closest('.shb'); return l.offsetTop - b.offsetTop < 120 && !l.style.margin; }), 'the room is gone').toBe(true);
   await page.locator('#sheet').getByRole('button', { name: 'Done' }).click();
   await page.waitForTimeout(500); // the cover that takes a double tap
@@ -159,26 +159,26 @@ test('a keyboard and the buttons for VoiceOver move, hide and show a row, and st
   const page = await open(context), focused = () => page.evaluate(() => document.activeElement.getAttribute('aria-label'));
   await row(page, 'steps').focus();
   await page.keyboard.press('ArrowUp');
-  expect(await focused()).toBe('Steps, 4 of 6 on Today');
-  expect(await saved(page)).toEqual(['hrv', 'resting', 'breathing', 'steps', 'onTime', 'burn']);
-  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown'); // the third goes over the line
+  expect(await focused()).toBe('Steps, 4 of 7 on Today');
+  expect(await saved(page)).toEqual(['hrv', 'resting', 'breathing', 'steps', 'onTime', 'burn', 'age']);
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown'); // the fourth goes over the line
   expect(await focused()).toBe('Steps, hidden');
   await page.keyboard.press('ArrowUp');
-  expect(await focused()).toBe('Steps, 6 of 6 on Today');
+  expect(await focused()).toBe('Steps, 7 of 7 on Today');
   await page.keyboard.press('Enter');
   expect(await focused()).toBe('Steps, hidden');
 
   const press = name => page.getByRole('button', { name, exact: true }).evaluate(b => { b.focus(); b.click(); });
   await press('Show Weight');
   expect(await focused()).toBe('Hide Weight');
-  await expect(page.locator('#shsaid')).toHaveText('Weight, 6 of 6 on Today');
-  for (let i = 0; i < 4; i++) await press('Move Weight up');
+  await expect(page.locator('#shsaid')).toHaveText('Weight, 7 of 7 on Today');
+  for (let i = 0; i < 5; i++) await press('Move Weight up');
   expect(await focused()).toBe('Move Weight up');
   await press('Move Weight up');
   expect(await focused(), 'at the top there is no up').toBe('Move Weight down');
   await press('Hide Weight');
   expect(await focused()).toBe('Show Weight');
-  expect(await saved(page)).toEqual(['hrv', 'resting', 'breathing', 'onTime', 'burn']);
+  expect(await saved(page)).toEqual(['hrv', 'resting', 'breathing', 'onTime', 'burn', 'age']);
 });
 
 test('a reading held on Today and dropped in any place is in view in the sheet, also with no move', async ({ context }) => {
@@ -213,7 +213,7 @@ test('a row moved with the keyboard stays in view, and a failed save is what Voi
   for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowUp');
   expect((await saved(page))[0]).toBe('burn');
   expect(await cutOff(page, 'burn')).toBe(0);
-  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown');
+  for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowDown');
   await expect(said).toHaveText('Burn from your watch, hidden');
   expect(await cutOff(page, 'burn')).toBe(0);
 
@@ -226,5 +226,5 @@ test('a row moved with the keyboard stays in view, and a failed save is what Voi
   await finger(page, 'touchmove', { ...from, y: from.y - 120 });
   await finger(page, 'touchend', { ...from, y: from.y - 120 });
   await expect(said).toHaveText('That could not be saved. Try again.');
-  expect((await groups(page))[0]).toEqual(['hrv', 'resting', 'breathing', 'onTime', 'steps']);
+  expect((await groups(page))[0]).toEqual(['hrv', 'resting', 'breathing', 'onTime', 'steps', 'age']);
 });

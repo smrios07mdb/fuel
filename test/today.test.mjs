@@ -1346,7 +1346,7 @@ test('every Body icon is the drawing in docs/body/source/gen.py', () => {
   const gen = read('docs/body/source/gen.py');
   const icons = html.match(/const BODY_ICONS=\{[\s\S]*?\n\};/)[0];
   const paths = [...icons.matchAll(/ d="([^"]+)"/g)].map(m => m[1]);
-  assert.equal(icons.match(/^ \w+:/gm).length, 23);
+  assert.equal(icons.match(/^ \w+:/gm).length, 28);
   assert.ok(paths.length >= 20);
   const heart = gen.match(/^HEART='([^']+)'/m)[1];
   for (const d of paths) assert.ok(gen.includes(d) || d === heart, d);
@@ -1358,8 +1358,8 @@ const healthDrawings = app => app.json('Object.entries(NUMS).map(([id, n]) => [i
 
 test('every health number has a drawing of its own, and only Tor in it is lime', () => {
   const app = openApp(), drawn = healthDrawings(app);
-  assert.equal(drawn.length, 10);
-  assert.equal(new Set(drawn.map(d => d[2])).size, 10, 'no two numbers share one');
+  assert.equal(drawn.length, 11, 'ten readings and Body age');
+  assert.equal(new Set(drawn.map(d => d[2])).size, 11, 'no two numbers share one');
   for (const [id, name, art] of drawn) {
     assert.ok(art, `${id} has the drawing ${name}`);
     assert.doesNotMatch(art, /--(sun|orange|red|coral)\b/, name);

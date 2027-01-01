@@ -88,7 +88,7 @@ test('Hours of sleep opens the Sleep page', async ({ context }) => {
   await context.addInitScript(() => localStorage.setItem('fuel.body.rows', '["asleep"]'));
   const phone = await bodyPhone(context);
   await phone.answer(bodyDay(TODAY));
-  await phone.page.locator('.hread').click();
+  await phone.page.locator('.hread[data-id="sleep"]').click(); // Body age has a row here too
   await expect(title(phone.page)).toHaveText('Sleep');
   expect(phone.readings).toEqual([]);
 });

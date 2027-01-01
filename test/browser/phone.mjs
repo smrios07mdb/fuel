@@ -139,7 +139,7 @@ export async function pasteLine(page) {
 // `answerSleep` a Sleep page.
 // `health: false` for a phone that has not connected Apple Health.
 export async function bodyPhone(context, { health = true, at } = {}) {
-  const asked = [], spans = [], readings = [], moves = [], loads = [], workouts = [], sleeps = [], files = new Map(); // the phone's files, so that a reload finds what was saved
+  const asked = [], spans = [], readings = [], moves = [], loads = [], workouts = [], sleeps = [], ages = [], files = new Map(); // the phone's files, so that a reload finds what was saved
   context.on('dialog', dialog => {
     const { fuel, day, span, id, name, key, value } = JSON.parse(dialog.message());
     if (fuel === 'body') asked.push(day);
@@ -149,6 +149,7 @@ export async function bodyPhone(context, { health = true, at } = {}) {
     if (fuel === 'bodyLoad') loads.push(day);
     if (fuel === 'bodyWorkout') workouts.push(`${name} ${day}`);
     if (fuel === 'bodySleep') sleeps.push(day);
+    if (fuel.startsWith('bodyAge') || fuel === 'bodyBirth') ages.push(fuel);
     if (fuel === 'set') files.set(key, value);
     if (fuel === 'remove') files.delete(key);
     const reply = fuel === 'get' ? { ok: true, value: files.get(key) } : fuel === 'waiting' ? { ok: true, entries: [] } : { ok: true };
@@ -164,7 +165,9 @@ export async function bodyPhone(context, { health = true, at } = {}) {
   const answerLoad = reply => page.evaluate(text => window.fuelBodyLoad(text), JSON.stringify(reply));
   const answerWorkout = reply => page.evaluate(text => window.fuelBodyWorkout(text), JSON.stringify(reply));
   const answerSleep = reply => page.evaluate(text => window.fuelBodySleep(text), JSON.stringify(reply));
-  return { page, asked, spans, readings, moves, loads, workouts, sleeps, answer, answerWeek, answerReading, answerMoved, answerLoad, answerWorkout, answerSleep };
+  const answerAge = reply => page.evaluate(text => window.fuelBodyAge(text), JSON.stringify(reply));
+  const answerLevel = reply => page.evaluate(text => window.fuelBodyAgeLevel(text), JSON.stringify(reply));
+  return { page, asked, spans, readings, moves, loads, workouts, sleeps, ages, answer, answerWeek, answerReading, answerMoved, answerLoad, answerWorkout, answerSleep, answerAge, answerLevel };
 }
 
 // What is wrong with the screen as it is now, inside `root`. `sizes`: also hold its text to the reading rules of the

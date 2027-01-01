@@ -5,7 +5,7 @@ const CACHE = 'fuel-local';
 const PRINTS = {};
 const SHELL = ['./', 'index.html',
   'page/style.css', 'page/train.css', 'page/today.css', 'page/style-last.css',
-  'page/data.js', 'page/foods.js', 'page/tor-moves.js', 'page/train.js', 'page/today.js', 'page/readings.js', 'page/progress.js', 'page/settings.js', 'page/app.js',
+  'page/data.js', 'page/foods.js', 'page/tor-moves.js', 'page/train.js', 'page/today.js', 'page/readings.js', 'page/age.js', 'page/progress.js', 'page/settings.js', 'page/app.js',
   'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   'fonts/bricolage-grotesque-latin-800.woff2', 'fonts/dm-sans-latin-400.woff2', 'fonts/dm-sans-latin-500.woff2',
   'fonts/dm-sans-latin-700.woff2',

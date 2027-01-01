@@ -1384,7 +1384,7 @@ function packNow(){
     program:packProgram(),
     ...(caffeine===undefined?{}:{caffeineLast:caffeine}),
     colours:{load:colourPick('loadColour',S.settings.loadColour),card:colourPick('cardColour',S.settings.cardColour)},
-    chosen:bodyRows(), // the readings shown on Today (Edit), in his order. The app adds their numbers
+    chosen:bodyRows().filter(id=>id!=='age'), // the readings shown on Today (Edit), in his order. The app adds their numbers. Body age is not of today, so the watch has none
     added:Object.keys(S.synced||{}),dropBefore:S.dropBefore||0,
     // the watch sends again what it still holds and `added` lacks, but nothing dropped or erased on purpose. In every pack:
     // the data may be older than the watch's, such as after the iPhone was restored from its backup, which the page cannot see
