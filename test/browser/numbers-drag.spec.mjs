@@ -23,14 +23,17 @@ const groups = page => page.evaluate(() => {
   return [ids(all.slice(0, line)), ids(all.slice(line))];
 });
 const middle = async at => { const b = await at.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
-// One finger. It stays on the element it went down on, as a real one does. Says whether the page kept the move for itself.
-const finger = (page, type, at) => page.evaluate(([type, { x, y }]) => {
+// One finger, for steps that follow each other with no time between them: a slow machine could else take longer than a
+// hold. It stays on the element it went down on, as a real one does. Says of each step whether the page kept the move for
+// itself, and whether a row is lifted after it.
+const touch = (page, steps) => page.evaluate(steps => steps.map(([type, { x, y }]) => {
   if (type === 'touchstart') window.under = document.elementFromPoint(x, y);
   const t = { identifier: 7, clientX: x, clientY: y, target: window.under }, ev = new Event(type, { bubbles: true, cancelable: true });
   Object.defineProperties(ev, { touches: { value: /end|cancel/.test(type) ? [] : [t] }, changedTouches: { value: [t] } });
   window.under.dispatchEvent(ev);
-  return ev.defaultPrevented;
-}, [type, at]);
+  return { kept: ev.defaultPrevented, lifted: !!document.querySelector('#numlist .lifted') };
+}), steps);
+const finger = async (page, type, at) => (await touch(page, [[type, at]]))[0].kept;
 // How far the row sticks out of what the sheet shows, once it is at rest. 0: all of it is seen.
 const cutOff = (page, id) => page.evaluate(async id => {
   await Promise.all(document.getAnimations().map(a => a.finished.catch(() => {})));
@@ -41,8 +44,7 @@ const lifted = page => page.locator('#numlist .lifted');
 
 test('a held row lifts, the others make room, and the drop is saved at once', async ({ context }) => {
   const page = await open(context), from = await middle(row(page, 'steps')), to = await middle(row(page, 'resting'));
-  await finger(page, 'touchstart', from);
-  await expect(lifted(page)).toHaveCount(0);
+  expect(await touch(page, [['touchstart', from]]), 'not lifted by a touch alone').toEqual([{ kept: false, lifted: false }]);
   await expect(lifted(page)).toHaveAttribute('data-id', 'steps');
   const before = await row(page, 'resting').boundingBox();
   expect(await finger(page, 'touchmove', { ...from, y: to.y }), 'the sheet does not scroll').toBe(true);
@@ -77,8 +79,8 @@ test('a row dragged over the line is hidden, and one dragged back is shown where
 
 test('a swipe over the rows scrolls the sheet, a rest without a move changes nothing, and a stopped touch puts the row back', async ({ context }) => {
   const page = await open(context), from = await middle(row(page, 'steps')), up = { ...from, y: from.y - 120 };
-  await finger(page, 'touchstart', from);
-  expect(await finger(page, 'touchmove', up), 'the swipe is left to the sheet').toBe(false);
+  const [, swipe] = await touch(page, [['touchstart', from], ['touchmove', up]]);
+  expect(swipe.kept, 'the swipe is left to the sheet').toBe(false);
   await page.waitForTimeout(500);
   await expect(lifted(page)).toHaveCount(0);
   await finger(page, 'touchend', up);
@@ -102,8 +104,7 @@ test('the grip lifts at once, and the list scrolls near the edges of the sheet',
   const most = await box.evaluate(el => el.scrollHeight - el.clientHeight);
   expect(most, 'the list is longer than the sheet').toBeGreaterThan(40);
   const from = await middle(row(page, 'hrv').locator('.grip')), b = await box.boundingBox();
-  await finger(page, 'touchstart', from);
-  expect(await lifted(page).count()).toBe(1);
+  expect((await touch(page, [['touchstart', from]]))[0].lifted, 'lifted at once').toBe(true);
   await finger(page, 'touchmove', { ...from, y: b.y + b.height - 5 });
   await expect.poll(scrolled).toBeGreaterThan(most - 2);
   await finger(page, 'touchmove', { ...from, y: b.y + 5 });
@@ -186,13 +187,15 @@ test('a reading held on Today and dropped in any place is in view in the sheet, 
     const at = page.locator(`#app .hread[data-id="${id}"]`);
     await at.evaluate(el => el.scrollIntoView({ block: 'center' })); // not under the tab bar
     const from = await middle(at), to = { ...from, y: from.y + by };
+    // the cover that takes a double tap lies over Today for a moment after a sheet closes
+    await expect.poll(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.hread')?.dataset.id, from)).toBe(id);
     await finger(page, 'touchstart', from);
     await expect(lifted(page)).toHaveCount(1);
     if (by) await finger(page, 'touchmove', to);
     await finger(page, 'touchend', to);
     expect(await cutOff(page, id), `${id} moved by ${by}`).toBe(0);
   };
-  const close = async () => { await page.evaluate(() => closeSheet()); await page.waitForTimeout(450); };
+  const close = () => page.evaluate(() => closeSheet());
   await hold('hrv', 0);
   expect(await box.evaluate(el => el.scrollHeight - el.clientHeight), 'the list is longer than the sheet').toBeGreaterThan(40);
   await close();
