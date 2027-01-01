@@ -108,15 +108,13 @@ public struct ReadingFace: Equatable, Sendable {
                 nil
             }
         return Item(
-            id: id, short: short, number: row.number, small: small(kind, row.number, sent: sent, pack, weight),
+            id: id, short: short, number: row.number, small: small(kind, row.number, sent: sent),
             up: up, amount: amount, tone: tone, dim: dim, time: time,
             spoken: [kind.name, value, against, note].compactMap { $0 }.joined(separator: ", "))
     }
 
     /// The round part's number: "6.2k" for steps and burn from 1,000 up, and whole from 100 up for a weight.
-    private static func small(
-        _ kind: ReadingList.Kind, _ number: String, sent: BodyScreen.Number?, _ pack: Pack, _ weight: Pack.Weight?
-    ) -> String {
+    private static func small(_ kind: ReadingList.Kind, _ number: String, sent: BodyScreen.Number?) -> String {
         switch kind {
         case .steps, .burn:
             guard let value = sent?.value?.rounded(), value >= 1000 else { return number }

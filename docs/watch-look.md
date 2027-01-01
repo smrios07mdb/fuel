@@ -112,9 +112,9 @@ The wide part with two readings and the round part for each one (`docs/body.md`,
 | Round part, ground | A circle: #1B1638 on a dark face, white with an ink line of 1.5 on a light one, and 16% white in one colour. |
 | Drawing | 15 across in a part of 40, before the arrow. It takes the tint on a face of one colour. |
 | Arrow | A filled triangle, 8 by 7. Lime, sun or white on a dark face, ink on a light one. |
-| Number | Bricolage 800, 17 in a part of 40, and 14 from four characters. |
+| Number | Bricolage 800, 17 in a part of 40, and 14 from four characters. On a light face it keeps 6 clear of each side, and is drawn smaller where it must be, so that it stays inside the ink ring. |
 | Wide part | Two lines: the name in DM Sans 700 14, muted; the number in Bricolage 17; how far from usual in DM Sans 700 14, in the arrow's colour. |
-| Not of now | The number in #8C84B8, or half white in one colour, with no arrow. The time of an old count is in the same colour. |
+| Not of now | The number in #8C84B8 on a dark face, muted #4A4563 on a light one, and half white in one colour, with no arrow. The time of an old count is in the same colour. |
 
 ## Screen size
 

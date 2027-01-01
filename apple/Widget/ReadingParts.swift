@@ -21,8 +21,14 @@ enum FaceGround {
         case .tint: .white.opacity(0.7)
         }
     }
-    /// A number that is not of now.
-    var old: Color { self == .tint ? .white.opacity(0.5) : .dim }
+    /// A number that is not of now. On a light face dim is too faint to read, so it is Look's old colour for Light.
+    var old: Color {
+        switch self {
+        case .dark: Look.black.old
+        case .light: Look.light.old
+        case .tint: .white.opacity(0.5)
+        }
+    }
 
     /// Lime and sun cannot be read on a light face, so its arrows are ink.
     func arrow(_ tone: ReadingList.Chip.Tone) -> Color {
@@ -154,7 +160,8 @@ struct RoundReading: View {
                         .foregroundStyle(item.dim ? ground.old : ground.text)
                         .lineLimit(1).minimumScaleFactor(0.7)
                         .frame(height: 18 * unit)
-                        .padding(.horizontal, 3 * unit)
+                        // A light face has an ink ring, and the circle is narrow at the foot of the number.
+                        .padding(.horizontal, (ground == .light ? 6 : 3) * unit)
                 }
             }
             .frame(width: side, height: side)

@@ -322,7 +322,8 @@ final class WatchModel: NSObject {
                 endedByPack += 1
             }
             if store?.pack?.body?.off == true { outbox.clear() }
-            // Today's readings change at every read of Apple Health, and no face part shows them.
+            // Today's readings change at every read of Apple Health, and the ATP, Load and heart rate variability
+            // parts do not show them. The parts of Today's readings are redrawn from `refresh`.
             if store?.pack?.body?.withoutReadings != before?.withoutReadings {
                 ready = LiveReader.kept(store?.pack?.body)
                 slept = LiveReader.slept(store?.pack?.body)

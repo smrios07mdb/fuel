@@ -157,7 +157,8 @@ public struct PackBody: Codable, Equatable, Sendable {
         return body
     }
 
-    /// The same without Today's readings, which change at every read of Apple Health. No face part shows them.
+    /// The same without Today's readings, which change at every read of Apple Health. The ATP, Load and heart rate
+    /// variability parts do not show them. The parts of Today's readings do, and `WatchModel.refresh` redraws those.
     public var withoutReadings: PackBody {
         var body = self
         (body.numbers, body.counted) = (nil, nil)

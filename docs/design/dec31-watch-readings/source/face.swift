@@ -132,14 +132,14 @@ func heading(_ words: String) -> some View { Text(words).display(20).padding(.to
         ("On a face of one colour", "Apple takes the colours", five, .tint),
     ]
     /// The wide part at 2.5 times, as it is on a face and as the card in the Smart Stack.
-    func big(_ title: String, _ content: ReadingFace.Wide) -> some View {
+    func big(_ title: String, _ content: ReadingFace.Wide, _ ground: FaceGround = .dark) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             caption(title, width: 400)
-            WideReadings(wide: content, ground: .dark)
+            WideReadings(wide: content, ground: ground)
                 .frame(width: 160, height: 46)
                 .scaleEffect(2.5)
                 .frame(width: 420, height: 140)
-                .background(Color.black, in: RoundedRectangle(cornerRadius: 24))
+                .background(ground == .light ? Color(hex: 0xFBF7FF) : .black, in: RoundedRectangle(cornerRadius: 24))
         }
     }
     let late = now.addingTimeInterval(-2.4 * 3600)
@@ -171,6 +171,10 @@ func heading(_ words: String) -> some View { Text(words).display(20).padding(.to
             big("None ticked in Edit", wide(pack(chosen: [])))
             big("Apple Health not connected", wide(pack(off: true)))
             big("Nothing from the iPhone yet", ReadingFace.wide(nil, weight: nil, at: now))
+        }
+        HStack(spacing: 16) {
+            big("Counted over an hour ago, light face", wide(pack(chosen: ["steps", "burn"], counted: late)), .light)
+            big("Nothing new today, light face", wide(pack(chosen: ["hrv", "resting"], day: yesterday)), .light)
         }
     }
 }
@@ -222,6 +226,13 @@ func heading(_ words: String) -> some View { Text(words).display(20).padding(.to
             large("Counted over an hour ago", item("steps", late), words: "dim, no arrow")
             large("VO2 max, days old", item("vo2max", old), words: "full, with its arrow")
             large("No usual yet", item("resting", first), words: "no arrow")
+        }
+        HStack(alignment: .top, spacing: 12) {
+            large("No number", item("weight", weight: nil), .light)
+            large("Nothing new today", item("hrv", old), .light)
+            large("Counted over an hour ago", item("steps", late), .light)
+            large("VO2 max, days old", item("vo2max", old), .light)
+            large("No usual yet", item("resting", first), .light)
         }
     }
 }
