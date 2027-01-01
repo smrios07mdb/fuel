@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import Testing
 
 @testable import FuelCore
@@ -46,6 +47,18 @@ import Testing
             }
         }
         #expect(missed.count <= 1, "\(missed)")
+    }
+
+    /// As on a phone or a Mac where Vision cannot use its first choice.
+    @Test func theProcessorAloneReadsTheSame() async throws {
+        for score in [1, 3, 7, 10] {
+            var page = MadeUpPage()
+            page.readiness = ("\(score)", "")
+            let source = CGImageSourceCreateWithData(page.png() as CFData, nil)!
+            let image = CGImageSourceCreateImageAtIndex(source, 0, nil)!
+            let read = try await PictureText.readiness(in: image, onProcessor: true)
+            #expect(read?.score == score && read?.sleepScore == 68 && read?.answers.word(.vitals) == "typical")
+        }
     }
 
     @Test func partsUnderBothHeadingsAndCutOff() async throws {
