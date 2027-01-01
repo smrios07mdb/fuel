@@ -310,6 +310,11 @@ async function twists() {
     await sheet(`${14 + t.n}-twist-${t.n}.png`, `Twist ${t.n}: ${t.name[0].toLowerCase() + t.name.slice(1)}`, `${t.lead} The top of the page on an iPhone, 390 points wide, with the first six rows of the list. The pace card, which stands between them, is left out. Made-up numbers.`, three);
   }
   await sheet('14-three-twists.png', 'Three twists for the top of the page', 'Each with its own colour for "adds years", in the twist and in the chips of the rows. The same made-up man of 40 whose body age is 37.1.', first);
+  // twist 1 where it is tightest, and after the level is set: the words go under the twist when they do not fit beside it
+  const t1 = TWISTS[0], few = { until: '.arow:nth-child(3)' };
+  await sheet('19-twist-1-narrow.png', 'Twist 1 on the narrowest iPhone, at the largest text, and after the level', 'When the words do not fit beside the twist, they go under it. The level he set from his band counts in the key, so its two sums give the years beside the age. Made-up numbers.', [
+    cap(await shot('twist-1-320', topOf(YOUNGER, t1), { width: 320, height: 568, ...few }), '320 wide, usual text'), cap(await shot('twist-1-320-large', topOf(YOUNGER, t1), { width: 320, height: 568, grow: 1.2, ...few }), '320 wide, largest text'),
+    cap(await shot('twist-1-390-large', topOf(YOUNGER, t1), { grow: 1.2, ...few }), '390 wide, largest text'), cap(await shot('twist-1-level', topOf(LEVELLED, t1), few), 'After the level is set', 'takes 4.0, adds 1.4: 2.6 years younger')]);
   const rows = [], big = [];
   for (const [name, art, words] of [['before', OLD_AGE, 'Round 2'], ['now', slim(), 'Now: one strand over the other']]) {
     ART.age = art; big.push(`<div>${tile('age', 96)}${tile('age', 36)}</div>`);

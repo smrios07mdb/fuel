@@ -3,9 +3,10 @@
 // behind each other, with an ink line and flat fills.
 const INK = 'var(--ink)', f = n => (Math.round(n * 10) / 10).toString();
 
-/** What a person's rows take and add, in years, and the share of it all that is taken. */
+/** What a person's rows take and add, in years, and the share of it all that is taken. The level he set from his
+ *  band is a row too, so the two sums always give the years beside the age. */
 export const sums = p => {
-  const years = p.rows.map(r => r.years || 0), takes = -years.filter(y => y < 0).reduce((s, y) => s + y, 0), adds = years.filter(y => y > 0).reduce((s, y) => s + y, 0);
+  const years = [...p.rows, ...(p.band ? [p.band] : [])].map(r => r.years || 0), takes = -years.filter(y => y < 0).reduce((s, y) => s + y, 0), adds = years.filter(y => y > 0).reduce((s, y) => s + y, 0);
   return { takes, adds, share: takes + adds ? takes / (takes + adds) : .5 };
 };
 
@@ -25,7 +26,8 @@ export function helix({ L, A, P, phi0 = Math.PI / 2, w = [14, 14], fill, rungs =
     const cut = u => Math.max(0, Math.min(L, u)); // the two ends of the twist are cut straight across
     const e1 = pts.map(([u, y]) => `${f(cut(u - h))} ${f(y)}`), e2 = pts.map(([u, y]) => `${f(cut(u + h))} ${f(y)}`), c = fill[i];
     if (tube) { // an even tube for the small twist: its line, then its colour, with a round end where the twist ends
-      const d = `M${Array.from({ length: n + 1 }, (_, j) => { const u = s.a + (s.b - s.a) * j / n; return `${f(u)} ${f(v(s.k, u))}`; }).join('L')}`, ends = [s.first && [s.a, v(s.k, s.a)], s.last && [s.b, v(s.k, s.b)]].filter(Boolean);
+      const lap = .7, from = s.first ? s.a : s.a - lap, to = s.last ? s.b : s.b + lap; // pieces overlap where they meet, so no sliver shows
+      const d = `M${Array.from({ length: n + 1 }, (_, j) => { const u = from + (to - from) * j / n; return `${f(u)} ${f(v(s.k, u))}`; }).join('L')}`, ends = [s.first && [s.a, v(s.k, s.a)], s.last && [s.b, v(s.k, s.b)]].filter(Boolean);
       const paint = (wide, col) => `<path d="${d}" fill="none" style="stroke:${col}" stroke-width="${wide}"/>${ends.map(([x, y]) => `<circle cx="${f(x)}" cy="${f(y)}" r="${wide / 2}" style="fill:${col}"/>`).join('')}`;
       return paint(w[i] + 2 * line, INK) + paint(w[i], s.front ? c.front : c.back);
     }
@@ -86,16 +88,17 @@ export const TWISTS = [
 
 /** The key under a twist: what his rows take and add, each with its mark. `each`: the rungs stand for single inputs. */
 const key = (fill, mark) => `<svg viewBox="0 0 26 16"><rect x="1.5" y="1.5" width="23" height="13" rx="3" style="fill:var(--${fill});stroke:${INK}" stroke-width="2"/>${mark === 'seam' ? `<path d="M13 1.500v13" style="stroke:${INK}" stroke-width="2"/>` : mark === 'beads' ? [7, 13, 19].map(x => `<circle cx="${x}" cy="8" r="1.700" style="fill:${INK}"/>`).join('') : ''}</svg>`;
-export const legend = (p, t) => { const s = sums(p); return `<div class="tleg" aria-hidden="true"><span>${key('lime')}${t.each ? 'a rung that takes years' : `takes ${s.takes.toFixed(1)} years`}</span><span>${key(t.adds, t.mark)}${t.each ? 'one that adds' : `adds ${s.adds.toFixed(1)}`}</span></div>`; };
+export const legend = (p, t) => { const s = sums(p); return `<div class="tleg" aria-hidden="true"><span>${key('lime')}${t.each ? 'a rung that takes years' : `takes ${s.takes.toFixed(1)} years`}</span><span>${key(t.adds, t.mark)}${t.each ? 'one that adds' : `adds ${s.adds.toFixed(1)}`}</span>${t.each && p.rows.some(r => r.years === 0) ? `<span>${key('white')}one that does neither</span>` : ''}</div>`; };
 export const TWIST_CSS = `.agehero.tw{padding:16px}.agehero.tw svg.twist{display:block;width:100%;max-width:440px;height:auto;margin:0 auto 8px}
-.agehero.tw1 .side{display:flex;align-items:center;gap:16px}.agehero.tw1 svg.twist{flex:none;width:108px;margin:0}.agehero.tw1 .side>div{flex:1;min-width:0}
+.agehero.tw1 .side{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 16px}.agehero.tw1 svg.twist{flex:none;width:108px;margin:0}.agehero.tw1 .side>div{flex:1 1 calc(176px * var(--grow));min-width:0}
 .tleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px}.tleg span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.tleg svg{flex:none;width:26px;height:16px}
 .tw1 .chip.sun{background:var(--pink)}.tw2 .chip.sun{background:var(--lilac)}.tw3 .chip.sun{background:var(--aqua)}`;
 
-/** The slim twist for the row on Today, in the 32 by 32 box of an icon: upright, one strand over the other, four
- *  rungs. It has no lime: the chip beside the age says the result. A slanted and a lying one were drawn and left
- *  out, as at 26 points they read as a knot and as two crosses. */
+/** The slim twist for the row on Today, in the 32 by 32 box of an icon: upright, a white strand and a lilac one that
+ *  pass over each other, four rungs. Each strand is one colour from end to end, so nothing breaks where it turns. It
+ *  has no lime: the chip beside the age says the result. A slanted and a lying one were drawn and left out, as at
+ *  26 points they read as a knot and as two crosses. */
 export function slim() {
-  const t = { ...straight(2, 26, 0), us: [2.2, 10.7, 15.3, 23.8] }, pale = { front: 'var(--white)', back: 'var(--lilac)' };
-  return `<g transform="translate(16 29) rotate(-90)">${helix({ ...t, A: 8.4, w: [2.3, 2.3], fill: [pale, pale], rungs: t.us.map(u => ({ u, fill: INK })), line: 1.4, rungLine: 0, T: 1.9, tube: true })}</g>`;
+  const t = { ...straight(2, 26, 0), us: [2.2, 10.7, 15.3, 23.8] }, one = c => ({ front: `var(--${c})`, back: `var(--${c})` });
+  return `<g transform="translate(16 29) rotate(-90)">${helix({ ...t, A: 8.4, w: [2.3, 2.3], fill: [one('white'), one('lilac')], rungs: t.us.map(u => ({ u, fill: INK })), line: 1.4, rungLine: 0, T: 1.9, tube: true })}</g>`;
 }
