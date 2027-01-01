@@ -118,6 +118,14 @@ private func plain(_ text: String) -> String { text.replacingOccurrences(of: "\u
         #expect(try reads(row(untimed, "burn")) == "1,480 | kcal | ▼60")
     }
 
+    @Test func theHourRunsFromTheCountNotFromWhenItWasSent() throws {
+        var sent = try pack(counted: time(20, 9, 0))
+        sent.at = Int64(time(20, 12, 0).timeIntervalSince1970 * 1000)
+        let list = try read(sent, at: time(20, 12, 5))
+        #expect(try plain(reads(row(list, "steps"))) == "6,240 | ▲410 | by 9:00 AM")
+        #expect(try plain(reads(row(list, "burn"))) == "1,480 | kcal | ▼60 | by 9:00 AM")
+    }
+
     @Test func numbersFromAnEarlierDayAreOldWithNoColourAndSayTheirDay() throws {
         let yesterday = try read(pack(day: "2030-06-19", counted: time(19, 21, 40)), at: time(20, 0, 5))
         #expect(yesterday.title == "Yesterday, against usual")

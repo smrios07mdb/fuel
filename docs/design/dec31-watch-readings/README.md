@@ -85,8 +85,8 @@ The pictures of the drawing, [1-main-screen.png](1-main-screen.png), show the ol
 | No number today, such as weight not logged | Two dashes. No unit and no chip. Never a zero |
 | Weight logged on the watch | The number at once, before the iPhone has it. The chip comes with the next sync |
 | Not taken daily, VO2 max | The last one, with its day under it: "on Dec 12" |
-| Steps and burn, sent in the last hour | "so far" |
-| Steps and burn, sent over an hour ago | The time in place of "so far": "by 2:10 PM" |
+| Steps and burn, counted in the last hour | "so far" |
+| Steps and burn, counted over an hour ago | The time in place of "so far": "by 2:10 PM" |
 | Resting heart rate with none from sleep | The number and its chip, with "Apple’s value for the day" under them |
 | Nothing new from the iPhone today | Yesterday's numbers in the old colour, chips with no colour, and the heading "Yesterday, against usual". Steps and burn say the time they were counted to. Older still: the day's name, "Monday, against usual" |
 | Weight logged on the watch today, nothing else new | In that list, the weight row alone is at full strength, with "today" under it and no chip. Yesterday's weight and its chip are not shown |
@@ -110,10 +110,10 @@ His face is drawn as in `docs/body/ready-face/1-on-your-face.png`: six round pla
 - **The Smart Stack.** The wide part is also a card there, one turn of the crown from the face.
 - **Colours.** On a dark face the arrow is lime, sun or white. On a light face it is ink, because lime and sun cannot be read there.
 - **Missing and old.** No number is two dashes. No usual yet is the number with no arrow.
-- **Nothing new today.** A number taken daily that is from an earlier day is dim with no arrow. That is eight of the ten: all but VO2 max and weight.
+- **Nothing new today.** A number taken daily that is from an earlier day is dim with no arrow. That is eight of the ten: all but VO2 max and weight. Steps and burn from an earlier day show no time in the wide part either. This wins over the hour-old rule below.
 - **VO2 max.** It is not taken daily, so its last one counts as current. It shows at full strength with its arrow, whatever day it was measured on. The face has no room for the day: the screen's row and VoiceOver say it.
 - **Weight.** Two dashes until it is logged today, as on the screen.
-- **Steps and burn, counted over an hour ago.** The round part is dim with no arrow. In the wide part the number is dim and the time stands where the arrow was: "2:10 PM". So an old count never looks current. A part can change to this by itself when the hour is up, with no word from the iPhone.
+- **Steps and burn, counted today but over an hour ago.** The round part is dim with no arrow. In the wide part the number is dim and the time stands where the arrow was: "2:10 PM". So an old count never looks current. A part can change to this by itself when the hour is up, with no word from the iPhone.
 - **Apple’s value for the day.** The face parts show resting heart rate the same either way. VoiceOver adds the words.
 
 Short names on the face: HRV, Resting HR, Breathing, On time, Steps, Burn, Sleep, Weight, Wrist temp, VO2 max.
@@ -180,7 +180,7 @@ Sergio has not been asked these.
 6. A row is not tapped, and a tap on a face part opens Body. A page for one number on the watch is not in the build tasks.
 7. The wide face part shows the first two numbers of his order, with no units.
 8. A round face part has the number's icon in place of a name.
-9. On the face, steps and burn over an hour old are dim with no arrow, and the wide part says their time.
+9. On the face, steps and burn over an hour old are dim with no arrow, and the wide part says their time. A count from an earlier day has no time.
 10. On the face, VO2 max keeps its arrow whatever day it was measured on.
 
 ## Build tasks, in order

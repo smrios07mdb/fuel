@@ -194,7 +194,7 @@ function states() {
     ${fig('No number today', 'Weight was not logged: two dashes, no unit, no arrow', screen(look, { cut: 32, under: list('Against usual', [row('asleep'), row('weight'), row('wrist')]) + ASK }))}
     ${fig('Weight, once logged', 'On the watch or the iPhone', screen(look, { cut: 32, under: list('Against usual', [row('asleep'), row('weight', { n: '181.4', diff: [-1, '0.6'] }), row('wrist')]) + ASK }))}
     ${fig('An old number', 'VO2 max is not taken daily: it says its day', screen(look, { cut: 32, under: list('Against usual', [row('wrist'), row('vo2max', { on: 'on Dec 12' })]) + ASK }))}
-    ${fig('Steps and burn, not fresh', 'Sent over an hour ago: the time, not "so far"', screen(look, { cut: 32, under: list('Against usual', [row('steps', { u: '', on: 'by 2:10 PM' }), row('burn', { u: 'kcal', on: 'by 2:10 PM' })]) }))}
+    ${fig('Steps and burn, not fresh', 'Counted over an hour ago: the time, not "so far"', screen(look, { cut: 32, under: list('Against usual', [row('steps', { u: '', on: 'by 2:10 PM' }), row('burn', { u: 'kcal', on: 'by 2:10 PM' })]) }))}
     ${fig('Resting heart rate, none from sleep', 'Apple\'s value for the day, said as on the iPhone', screen(look, { cut: 32, under: list('Against usual', [row('hrv'), row('resting', { n: '54', diff: [1, '1'], tone: 'sun', on: 'Apple’s value for the day' }), row('breathing')]) }))}
     ${fig('Nothing new today', 'Yesterday\'s numbers, dim, no colour, with their time', screen(look, { pic: 'old-whole', cut: 204, under: six(oldAll, 'Yesterday, against usual') }))}
     ${fig('The same, turned', 'Steps and burn keep the time they were counted to', screen(look, { cut: 32, under: list('Yesterday, against usual', ['steps', 'burn'].map(id => row(id, oldAll[id]))) }))}
