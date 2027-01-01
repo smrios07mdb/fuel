@@ -440,6 +440,14 @@ test('time awake can come first, an early bedtime has its own words, and the oth
   assert.match(costSaid((await openMorning('early', { costs: [{ id: 'early', points: 1 }] })).said), /before your usual\. 1 point$/);
 });
 
+// docs/design/jan01-health-icons, build task 3: a bedtime row takes the drawing of sleep on time, whatever it is
+test('the late and early bedtime rows of "What cost you most" show the drawing of sleep on time', async () => {
+  for (const [night, name] of [['bad', 'Late'], ['early', 'Early']]) {
+    const { app } = await openMorning(night);
+    assert.ok(app.screen().includes(`<div class="brow mrow">${app.run('bicon("ontime")')}<div class="nm">${name}<small>`), name);
+  }
+});
+
 test('a cost the page has no words for has no row, and a part not counted yet has a line', async () => {
   // a newer app names a cause this page does not know: the known one keeps its row and the title
   const mixed = await openMorning('bad', { costs: [{ id: 'wakeups', points: 40 }, { id: 'hours', points: 34 }] });

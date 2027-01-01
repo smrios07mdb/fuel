@@ -152,6 +152,7 @@ These are for set A with no icons on the watch. If Sergio picks otherwise, task 
 2. **Today's rows.** `healthRow` puts the icon before the name: a 36 point square, pale pink, with a 2 point ink edge and a 26 point drawing. It is hidden from VoiceOver and does not grow with the text size.
    - At any text size above the usual one, the square is 30 points and the drawing 22. A name then takes two lines at most, at 390 wide and at 1.2 times.
 3. **Each number's page.** The square at the top of a number's page shows the same drawing, so the row and its page match. The rows of "What moved it" follow.
+   - So do the late bedtime and early bedtime rows of "What cost you most", on the Sleep page. They take the eye on purpose, in place of the clock, so a bedtime has one drawing on both cards. These rows need no code of their own: they already use the name `ontime`.
 4. **A date stays whole.** "on Dec 28" under a name never breaks between the month and the day.
 5. **The Edit list.** Each row gets the icon in a 24 point square before its name, paler in a hidden row. Dragging, the keyboard and VoiceOver work as now.
 6. **The look's rule.** Add "Health drawings" to `docs/look.md`: one part of the body for each number, one ground, no lime and no yellow.
