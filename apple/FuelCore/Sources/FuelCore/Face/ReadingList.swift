@@ -77,18 +77,22 @@ public struct ReadingList: Equatable, Sendable {
             var said = kind.spokenUnit
             if kind == .weight {
                 (unit, said) = (pack.unit, pack.unit == "lb" ? "pounds" : "kilograms")
-                let logged = weight?.day ?? ""
-                if let weight, logged >= today {
-                    faded = false
-                    if old { under = "today" }
-                    // Logged since the iPhone worked its list out: its distance from usual comes with the next sync.
+                if let weight, weight.day >= day {
                     let mine = BodyWeight.tenths(kg: weight.kg, unit: pack.unit)
-                    if old || number?.value.map({ BodyWeight.tenths(kg: $0, unit: pack.unit) }) != mine {
+                    let listed = number?.value.map { BodyWeight.tenths(kg: $0, unit: pack.unit) }
+                    let todays = weight.day >= today
+                    if todays {
+                        faded = false
+                        if old { under = "today" }
+                    }
+                    // Logged since the iPhone worked its list out, today or on the list's own day, which may be over by
+                    // now: its distance from usual comes with the next sync.
+                    if todays ? old || listed != mine : weight.day == day && listed != mine {
                         return Row(
                             kind, number: BodyWeight.text(tenths: mine), unit: unit, said: said, chip: nil,
-                            under: under, old: false)
+                            under: under, old: faded)
                     }
-                } else if logged < day {
+                } else {
                     // With none here for that day, the one in the list was taken back.
                     number = nil
                 }

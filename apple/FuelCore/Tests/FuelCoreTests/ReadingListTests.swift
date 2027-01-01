@@ -161,6 +161,20 @@ private func plain(_ text: String) -> String { text.replacingOccurrences(of: "\u
         #expect(try row(yesterdays, "weight").old)
     }
 
+    @Test func aWeightOfTheListsOwnDayStaysOnceThatDayIsOver() throws {
+        var weight = number("weight", 82, diff: -0.6)
+        weight.usual = 82.3
+        let logged = Pack.Weight(day: "2030-06-19", kg: 82.3)
+        // Logged here after the last sync, with the list's weight still the one it replaced, or still missing.
+        for listed in [weight, number("weight", nil)] {
+            let list = try read(pack([listed], day: "2030-06-19", unit: "kg"), weight: logged)
+            #expect(list.title == "Yesterday, against usual")
+            #expect(try reads(row(list, "weight")) == "82.3 | kg")
+            #expect(try row(list, "weight").old)
+            #expect(try row(list, "weight").spoken == "Weight, 82.3 kilograms")
+        }
+    }
+
     @Test func noneTickedSaysWhereToChoose() throws {
         let list = try read(pack(chosen: []))
         #expect(list.rows.isEmpty && list.title == nil)

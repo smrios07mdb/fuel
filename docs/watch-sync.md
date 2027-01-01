@@ -162,7 +162,7 @@ Today's list "Health today, against usual" goes to the watch (`docs/design/dec31
   - `measured` is the day of a VO2 max that is from another day than `body.day`. `daily` is true when resting heart rate is Apple's value for the day. `nights` is the count behind sleep on time.
 - `body.counted`: the time that steps and burn were counted up to, milliseconds since 1970. It is the last read of Apple Health, never later than the end of `body.day`. No field means nothing was read that day.
 - While Apple Health is not connected, `numbers` and `counted` are left out, as the scores are.
-- Two things the watch settles itself, as they change with no new pack. Steps and burn say "so far" for an hour after `counted`, then the time, "by 2:10 PM". A weight logged on the watch today (its day, or later) shows at once, without a difference from usual until a pack brings a list with that weight. A weight taken back on the watch leaves two dashes.
+- Two things the watch settles itself, as they change with no new pack. Steps and burn say "so far" for an hour after `counted`, then the time, "by 2:10 PM". A weight logged on the watch today (its day, or later) shows at once, without a difference from usual until a pack brings a list with that weight. One of the list's own day stays so, in the old colour, once that day is over. A weight taken back on the watch leaves two dashes.
 - These usuals are Today's, over 30 days. The ones in `live` cover 49, so the two are never mixed.
 - These fields change at every read of Apple Health. So the watch app does not have its face parts drawn again for a pack in which only they changed.
 - An older watch app passes over all three, and a new watch app with an older iPhone app gets none. So the pack's version stays 1.

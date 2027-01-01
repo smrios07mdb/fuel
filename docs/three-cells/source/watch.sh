@@ -16,6 +16,6 @@ swiftc -swift-version 6 -parse-as-library -emit-library -static -emit-module -en
 # The Body screen as it is, but for the watch's own framework, which a Mac does not have: watch.swift stands in for it.
 sed '/^import WatchKit$/d' apple/Watch/Body/BodyPage.swift >"$work/BodyPage.swift"
 swiftc -swift-version 6 -parse-as-library -I "$work" -L "$work" -lFuelCore -o "$work/watch" \
-  docs/three-cells/source/watch.swift "$work/BodyPage.swift" apple/Widget/{TorPart,CellParts}.swift \
+  docs/three-cells/source/watch.swift "$work/BodyPage.swift" apple/Watch/Body/ReadingRows.swift apple/Widget/{TorPart,CellParts}.swift \
   apple/Watch/Look/{Look,Type,Parts}.swift
 "$work/watch" "$out"

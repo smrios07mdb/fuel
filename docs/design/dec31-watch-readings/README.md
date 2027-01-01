@@ -216,4 +216,5 @@ node docs/design/dec31-watch-readings/source/sheets.cjs <watch>
 | File in `source/` | Does |
 | --- | --- |
 | `watch.sh`, `watch.swift` | Draw the Body page with its two tiles, with the app's own views, on a Mac and with no simulator: it is what the sheets start from |
+| `built.sh`, `built.swift` | Draw the two pictures in `built/`, of the list as built: `bash docs/design/dec31-watch-readings/source/built.sh` |
 | `sheets.cjs` | Lays the list under those pictures and draws the three sheets. It stops if a row is wider than the screen or any text of a screen is under 14 |
