@@ -38,9 +38,16 @@ public struct LiveNumber: Codable, Equatable, Sendable {
     static func counts(
         mine: ReadyRecord?, watch: ReadyRecord?, day: String, morning: Double?, settings: ScoreSettings
     ) -> LiveNumber? {
+        counting(mine: mine, watch: watch, day: day, morning: morning).map { LiveNumber($0.record, $0.from, settings) }
+    }
+
+    /// The same, as the record it is made from.
+    static func counting(
+        mine: ReadyRecord?, watch: ReadyRecord?, day: String, morning: Double?
+    ) -> (record: ReadyRecord, from: From)? {
         let mine = mine.flatMap { $0.day == day ? $0 : nil }, watch = watch.flatMap { $0.day == day ? $0 : nil }
-        guard let mine else { return watch.map { LiveNumber($0, .watch, settings) } }
-        guard let watch else { return LiveNumber(mine, .iphone, settings) }
+        guard let mine else { return watch.map { ($0, .watch) } }
+        guard let watch else { return (mine, .iphone) }
         func first() -> Bool {
             // One that rests on another morning ATP than today's has older scores behind it.
             let right = [mine, watch].map { $0.morning == morning?.rounded() }
@@ -48,7 +55,7 @@ public struct LiveNumber: Codable, Equatable, Sendable {
             let (a, b) = (readings(mine), readings(watch))
             return abs(a - b) > near ? a > b : mine.worked >= watch.worked
         }
-        return first() ? LiveNumber(mine, .iphone, settings) : LiveNumber(watch, .watch, settings)
+        return first() ? (mine, .iphone) : (watch, .watch)
     }
 }
 

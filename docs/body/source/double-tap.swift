@@ -1,0 +1,31 @@
+import FuelCore
+import ImageIO
+import SwiftUI
+
+/// The three notices beside each other: saved, not read and undone. Run by double-tap.sh.
+@main struct Draw {
+    @MainActor static func main() {
+        var answers = AppleAnswers()
+        for (part, word) in [(ApplePart.fitness, "reduced"), (.vitals, "typical"), (.sleep, "aboveUsual")] {
+            answers.tap(.raising, of: part)
+            answers.pick(word, of: part)
+        }
+        var ours = AppleOurs()
+        (ours.value, ours.morning) = (80, 72)
+        let entry = Entry.apple(7, marks: answers.marks, words: answers.words, sleepScore: 68, ours: ours, id: "a")
+        let notices = [AppleNotice(.saved(entry), shown: 82), .unread, .undone]
+        let sheet = HStack(alignment: .top, spacing: 16) {
+            ForEach(notices, id: \.title) { notice in
+                ReadinessNotice(notice: notice).font(.system(size: 17))
+                    .frame(width: 340).background(.white, in: RoundedRectangle(cornerRadius: 24))
+            }
+        }
+        .padding(20).background(Color(white: 0.9)).environment(\.colorScheme, .light)
+        let renderer = ImageRenderer(content: sheet)
+        renderer.scale = 2
+        let url = URL(filePath: "docs/body/double-tap.png") as CFURL
+        let file = CGImageDestinationCreateWithURL(url, "public.png" as CFString, 1, nil)!
+        CGImageDestinationAddImage(file, renderer.cgImage!, nil)
+        guard CGImageDestinationFinalize(file) else { fatalError("the picture was not written") }
+    }
+}

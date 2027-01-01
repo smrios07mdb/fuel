@@ -39,6 +39,22 @@ import UIKit
     /// mTOR comes back to the front.
     @objc private func shown() { live.run(.now) }
 
+    /// Works the live ATP out now, and waits for it no longer than this: a log of Apple's score goes on without it.
+    func freshLive(within time: Duration) async {
+        await withCheckedContinuation { waiting in
+            var waiting: CheckedContinuation<Void, Never>? = waiting
+            let end = {
+                waiting?.resume()
+                waiting = nil
+            }
+            live.run(.now, done: end)
+            Task {
+                try? await Task.sleep(for: time)
+                end()
+            }
+        }
+    }
+
     func page(since: String) async -> HealthDays.Reply { await runs.page(since: since) }
 
     /// The workouts alone, to name the ones the page saved before a workout had its kind.

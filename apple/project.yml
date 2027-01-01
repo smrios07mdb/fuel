@@ -44,6 +44,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: FuelCore
+        products: [FuelCore, PictureWords]
       - target: FuelWatch
       - target: FuelPhoneWidget
     settings:

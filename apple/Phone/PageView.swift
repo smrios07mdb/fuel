@@ -57,6 +57,8 @@ struct PageView: UIViewRepresentable {
             app["until"] = life.until
             app["warnFrom"] = life.warnFrom
         }
+        // The Shortcuts action with its notice (LogReadiness.swift), for its steps in Settings.
+        if #available(iOS 26.0, *) { app["doubleTap"] = "yes" }
         guard let data = try? JSONEncoder().encode(app) else { return "" }
         return "window.fuelApp=\(String(decoding: data, as: UTF8.self))"
     }
@@ -446,7 +448,8 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
     ) {
         guard let url = action.request.url else { return decisionHandler(.cancel) }
         if url.scheme == PageFiles.scheme { return decisionHandler(.allow) }
-        if url.scheme == "https" || url.scheme == "http" { UIApplication.shared.open(url) }
+        // Settings has a link that starts a new shortcut.
+        if ["https", "http", "shortcuts"].contains(url.scheme) { UIApplication.shared.open(url) }
         decisionHandler(.cancel)
     }
 
