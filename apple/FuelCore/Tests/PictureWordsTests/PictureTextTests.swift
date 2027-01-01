@@ -1,0 +1,168 @@
+import Foundation
+import ImageIO
+import Testing
+
+@testable import FuelCore
+@testable import PictureWords
+
+// From a made-up picture of Apple's page to what is saved. Vision cannot start on GitHub's virtual Macs (it ends with
+// "e5rt_e5_compiler_compile call failed"), so words.json holds what it found on these pictures, and GitHub tests the
+// rest with that. On a Mac of your own Vision runs too. After a change to a picture, or to where the reader looks,
+// record again: RECORD=1 swift test --package-path apple/FuelCore --filter PictureText
+
+private let onGitHub = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] != nil
+
+/// A picture, and what it must be read as.
+@MainActor private struct Case {
+    var name: String
+    var page = MadeUpPage()
+    var score: Int?
+    var sleep: Int? = 68
+    var answers = AppleAnswers()
+    /// A number can be missed, which saves nothing. It is never read as another.
+    var canMiss = false
+
+    static let all = Self.answers([
+        (.fitness, .raising, "reduced"), (.vitals, .raising, "typical"), (.sleep, .raising, "aboveUsual"),
+    ])
+
+    static func answers(_ parts: [(ApplePart, AppleMarks.Mark, String)]) -> AppleAnswers {
+        var answers = AppleAnswers()
+        for (part, mark, word) in parts {
+            answers.tap(mark, of: part)
+            answers.pick(word, of: part)
+        }
+        return answers
+    }
+
+    static func scores(_ size: Double) -> [Case] {
+        [false, true].flatMap { stacked in
+            (0...10).map { score in
+                var one = Case(name: "\(score) \(stacked ? "stacked" : "beside") \(size)", score: score, answers: all)
+                let word = score < 2 ? "Recover" : score < 5 ? "Pace Yourself" : score < 8 ? "Ready" : "Go for It"
+                (one.page.stacked, one.page.size, one.sleep, one.canMiss) = (stacked, size, 40 + score * 6, true)
+                (one.page.sleep, one.page.readiness) = (("\(40 + score * 6)", "OK"), ("\(score)", word))
+                return one
+            }
+        }
+    }
+
+    static let others: [Case] = {
+        var dark = Case(name: "dark", score: 7, answers: all)
+        dark.page.dark = true
+        var large = Case(name: "dark, stacked and large", score: 7, answers: all)
+        (large.page.dark, large.page.stacked, large.page.size) = (true, true, 1.2)
+        var both = Case(name: "both headings", score: 7)
+        both.page.raising = [.init(title: "Vitals", line: "Overnight vitals were favorable.")]
+        both.page.lowering = [
+            .init(title: "Fitness", line: "Your activity has been higher than usual over the past week."),
+            .init(title: "Sleep Score", line: "You slept on the moon."),
+        ]
+        both.answers = answers([
+            (.vitals, .raising, "favorable"), (.fitness, .lowering, "increased"), (.sleep, .lowering, "other"),
+        ])
+        // Only the first part is on the picture.
+        var cut = Case(name: "cut off", score: 7, answers: answers([(.fitness, .raising, "reduced")]))
+        cut.page.height = 385
+        var none = Case(name: "no score", score: nil)
+        none.page.readiness = nil
+        // The large number is not there, and a small one is.
+        var small = Case(name: "only a small number", score: nil)
+        (small.page.readiness, small.page.notes) = (("", "Ready"), ("Jan 6", "last 6 days"))
+        var asleep = Case(name: "only a small sleep number", score: 7, sleep: nil, answers: all)
+        (asleep.page.sleep, asleep.page.notes) = (("", "OK"), ("Jan 6", "last 6 days"))
+        // Each line of the list stops before its word is whole.
+        var short = Case(name: "cut lines", score: 7)
+        short.page.raising = []
+        short.page.lowering = [.init(title: "Sleep Score", line: "Recent sleep score average has been lower than")]
+        short.answers.tap(.lowering, of: .sleep)
+        return [dark, large, both, cut, none, small, asleep, short]
+    }()
+
+    /// Gives back whether the score was missed.
+    func check(_ read: AppleReading?) -> Bool {
+        if read == nil, canMiss { return true }
+        #expect(read?.score == score, "\(name)")
+        if score != nil { #expect(read?.sleepScore == sleep && read?.answers == answers, "\(name)") }
+        return false
+    }
+}
+
+/// What Vision found: for each picture, for each look at it, the lines.
+private typealias Recorded = [String: [String: [[PictureWord]]]]
+
+extension PictureWord: Codable {
+    public init(from decoder: any Decoder) throws {
+        var list = try decoder.unkeyedContainer()
+        try self.init(
+            list.decode(String.self), x: list.decode(Double.self), y: list.decode(Double.self),
+            width: list.decode(Double.self), height: list.decode(Double.self), sure: list.decode(Double.self))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var list = encoder.unkeyedContainer()
+        try list.encode(text)
+        for number in [x, y, width, height, sure] { try list.encode((number * 10_000).rounded() / 10_000) }
+    }
+}
+
+private func look(_ box: AppleReading.Box?, _ scale: Double) -> String {
+    guard let box else { return "all" }
+    // Recorded words are rounded, so a place can differ in the last digits.
+    return ([box.left, box.right, box.top, box.foot].map { String(format: "%.2f", $0) } + ["\(scale)"]).joined(separator: " ")
+}
+
+@MainActor struct PictureTextTests {
+    private struct NotRecorded: Error { var look: String }
+
+    @Test func theRecordedWordsAreRead() async throws {
+        let url = try #require(Bundle.module.url(forResource: "words", withExtension: "json"))
+        let recorded = try JSONDecoder().decode(Recorded.self, from: Data(contentsOf: url))
+        var missed = 0
+        for one in Case.scores(1) + Case.others {
+            let words = try #require(recorded[one.name], "record again: \(one.name)")
+            let read = try await PictureText.readiness { box, scale in
+                guard let lines = words[look(box, scale)] else { throw NotRecorded(look: one.name + ": " + look(box, scale)) }
+                return lines
+            }
+            if one.check(read) { missed += 1 }
+        }
+        #expect(missed <= 1)
+    }
+
+    @Test(.disabled(if: onGitHub, "Vision cannot start on a virtual Mac"), arguments: [0.9, 1, 1.3])
+    func visionReadsEveryScore(size: Double) async throws {
+        var missed = 0
+        for one in Case.scores(size) where one.check(try await PictureText.readiness(in: one.page.png())) { missed += 1 }
+        #expect(missed <= 1)
+    }
+
+    @Test(.disabled(if: onGitHub, "Vision cannot start on a virtual Mac"))
+    func visionReadsTheOtherPages() async throws {
+        for one in Case.others { _ = one.check(try await PictureText.readiness(in: one.page.png())) }
+    }
+
+    @Test func whatIsNoPictureGivesNothing() async throws {
+        #expect(try await PictureText.readiness(in: Data("not a picture".utf8)) == nil)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["RECORD"] != nil))
+    func record() async throws {
+        var recorded: Recorded = [:]
+        for one in Case.scores(1) + Case.others {
+            let source = try #require(CGImageSourceCreateWithData(one.page.png() as CFData, nil))
+            let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+            var words: [String: [[PictureWord]]] = [:]
+            _ = try await PictureText.readiness { box, scale in
+                let lines = try await PictureText.lines(in: image, box, scale: scale)
+                words[look(box, scale)] = lines
+                return lines
+            }
+            recorded[one.name] = words
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let file = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "words.json")
+        try encoder.encode(recorded).write(to: file)
+    }
+}

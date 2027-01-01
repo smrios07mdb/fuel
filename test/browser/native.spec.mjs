@@ -477,6 +477,21 @@ test('Settings, Apple Health says how far ours is from Apple’s and shares the 
   await expect(share).toBeEnabled();
 });
 
+test('Settings, Apple Health has the steps for the double tap', async ({ context }) => {
+  const phone = newPhone();
+  await context.addInitScript(() => { localStorage.setItem('fuel.health', '1'); window.fuelApp = { version: '1.0', build: '72', doubleTap: 'yes' }; });
+  const page = await openApp(context, phone);
+  await openHealth(page);
+  const steps = page.locator('#doubletap');
+  await expect(steps.locator('ol')).toBeHidden();
+  await steps.locator('summary').click();
+  await expect(steps.locator('li')).toHaveCount(3);
+  const start = steps.getByRole('link', { name: 'Start a new shortcut' });
+  await expect(start).toHaveAttribute('href', 'shortcuts://create-shortcut');
+  expect((await start.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await fits(page, 'apple-double-tap');
+});
+
 // 30 made-up days, newest first: a day with everything, one still learning, and one with no readings.
 function madeScores() {
   const at = (k, time) => new Date(`${k}T${time}:00`).getTime();

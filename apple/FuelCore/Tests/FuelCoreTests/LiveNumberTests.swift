@@ -291,6 +291,18 @@ private func record(
         #expect(ReadyLog.both(in: folder).mine == nil && ReadyLog.both(in: folder).watch != nil)
     }
 
+    @Test func aScoreReadFromAPictureKeepsTheLiveNumberOfThatMoment() throws {
+        let folder = temporary(), log = ReadyLog(folder: folder), utc = TimeZone(identifier: "UTC")!
+        try log.keep(live(9), connected: true, now: at(9))
+        let now = AppleOurs.now(in: folder, body, now: at(9.1), timeZone: utc)
+        // The same as the watch keeps beside one typed there.
+        #expect(now?.ours == AppleOurs(live(9), body, day: today) && now?.ours.value != nil)
+        #expect(now?.shown == live(9).shown)
+        // One worked out over an hour ago is not of this moment.
+        let old = AppleOurs.now(in: folder, body, now: at(10.1), timeZone: utc)
+        #expect(old?.ours.value == nil && old?.ours.morning == 70 && old?.shown == nil)
+    }
+
     @Test func eraseAndHealthOffClearItAndOffKeepsItOut() throws {
         let folder = temporary(), log = ReadyLog(folder: folder)
         #expect(try !log.keep(live(9), connected: false, now: at(9)))

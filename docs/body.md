@@ -645,7 +645,7 @@ The title of a week or a month is the first that fits: no Load in it; no usual y
 
 ## Apple's score beside ours
 
-Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies it from Apple's app now and then, in a few seconds on the watch, and the numbers of the live ATP are later fitted to it. He asked for this on Dec 24, 2026: no screenshots. mTOR never reminds him.
+Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies it from Apple's app now and then, in a few seconds on the watch, and the numbers of the live ATP are later fitted to it. He asked for this on Dec 24, 2026. On Jan 1, 2027 he also chose a double tap on the iPhone's back, which reads Apple's page from a screenshot ("A double tap on the iPhone" below). mTOR never reminds him.
 
 - **On the watch.** The last row of the Body screen, under the readings and "This morning 72", says "What does Apple say?". It opens one screen. The crown sets 0 to 10, in whole numbers as Apple shows them, and Save keeps it. Nothing is filled in until the crown turns, so our own number cannot lead his and a stray tap saves nothing.
 - **The three parts** are under the number and above Save: Fitness, Vitals and Sleep, all optional. Fitness is Apple's name for the part its support article calls Activity, and the data keeps `activity`. Sergio asked for Apple's own words on Dec 25, 2026. Save stays at the foot of the screen, so a quick log is still the crown and Save, and the three are on the screen with it. What comes after them, the sleep score and Undo, a finger scrolls to. The sleep score or Undo is always there, so the foot of the list always fades. The three rows are 40 high, as Sergio chose on Dec 27, 2026, and all three show whole above Save. For that the number's box is 42 high and the gaps are 2. ([Picture](body/apple-words.png) of the screen and two lists, drawn on a Mac from the app's own view by `body/source/apple-words.sh`. It is not yet seen on a watch or a simulator.)
@@ -665,6 +665,21 @@ Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies i
 - **Where they are.** On the phone they are in `Apple/scores.json`, beside `fuel.json` and not in it: `fuel.json` is copied to iCloud Drive each day, and these hold numbers made from health readings. The folder is left out of the phone's backup too. So they leave the phone by that button only, and a new iPhone starts without them. "Erase all data" and a restore leave them alone, as they do the readings.
 - Scores saved before the words keep their marks and read as no word. A score saved before Jan 1, 2027 can have Very High, High, OK, Low or Very Low for Sleep (`veryHigh`, `high`, `ok`, `low`, `veryLow`). Those say a level, not how the recent nights compare with usual, so read them as what he picked then and never turn one into a new word. Fitness's `reduced` and `increased` mean what they meant, under new names.
 - `AppleScores.swift` in FuelCore holds the word lists, keeps the scores and works out the average, and `AppleShare.swift` makes the file, which carries each part's word and mark. How they travel is in `docs/watch-sync.md`, "Apple's score".
+
+**A double tap on the iPhone**
+
+Sergio, Jan 1, 2027: "Can't you look at the info and log it automatically a couple of times through the day?" Apps cannot read Apple's Readiness, so he does one thing: with Readiness open in the Health app, he double taps the back of the iPhone. That runs a shortcut of two actions, Take Screenshot and mTOR's "Log Apple's Readiness". The log on the watch stays as it is.
+
+- **The handover.** The second action takes the picture of the one before it by itself. iOS starts mTOR for it, also when it is closed. It needs iOS 26 or later, the first with a button in such a notice. Settings shows the steps only there.
+- **What is read.** The score, last night's sleep score, and for each part its heading and its line, turned into the words of "Apple's words" below. `PictureText.swift` finds the words on the picture with Vision, on the phone, and `AppleReading.swift` in FuelCore says what they mean.
+- **A number is never guessed.** It must be on the card named Readiness, whole, from 0 to 10, at least 1.3 times as high as every other line there, and in the range of Apple's own word beside it. With none of Apple's four words on the card, or with two, it does not count. Else nothing is saved. Vision often passes over a digit that stands alone, so the card is then looked at again in a few framings. All that find a score must find the same. The sleep score goes by the same height, so a date is never taken for it. One that cannot be read is left out.
+- **A part that is not on the picture is unanswered**, never Not shown. So is one under both headings. A line cut off before its word is whole gives its heading and no word. A line that is not known is Other.
+- **What is kept** is what the watch keeps, with the time of the double tap. Our live number is worked out again for it, for up to 8 seconds. It is the one that counts on the iPhone (`docs/watch-sync.md`, "Which live number counts"). One over an hour old is left out, and the morning ATP stays.
+- **Two logs within two minutes count once**: the first one the iPhone read. One typed on the watch counts over one that was read. Two typed on the watch both count, as before.
+- **The sleep score** is on the day's first log only.
+- **The notice** says what was read, mTOR's own number, and Undo. After Undo it says so. With no score it says that nothing was saved and what to do. ([Picture](body/double-tap.png), drawn on a Mac from the app's own view by `body/source/double-tap.sh`, without the frame iOS puts round it.)
+- **The picture** is in memory only. mTOR never writes or sends it.
+- **Checked by** `PictureWordsTests`, on drawn pictures in two arrangements. Vision cannot start on GitHub's virtual Macs, so GitHub tests with the words it found on them here (`words.json`), and Vision itself is tested on a Mac of your own. By hand, it is checked with `node test/apple/double-tap.mjs`, which hands such a picture to the app in a simulator. The simulator does not draw the notices of Shortcuts. The pictures say what Apple's page says, and are not its layout. Only a real iPhone has Back Tap and Apple's page.
 
 **Fitting to it**
 
@@ -688,7 +703,7 @@ Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies i
 
 **Apple's words**
 
-Apple publishes no list of what its Readiness screen says. The words below are the ones in the lines Sergio saw on his iPhone on Jan 1, 2027, all three under "Raising Your Score", and on his watch before that (watchOS 27.3), with what Apple's pages and others say, found by web search on Dec 26, 2026. Only the search excerpts were read, not the pages, so check a quote there before building on it. **Assumed** means nobody has been seen to read the word on the Readiness screen. Other takes whatever is missing, and a list changes on the watch alone.
+Apple publishes no list of what its Readiness screen says. The words below are the ones in the lines Sergio saw on his iPhone on Jan 1, 2027, all three under "Raising Your Score", and on his watch before that (watchOS 27.3), with what Apple's pages and others say, found by web search on Dec 26, 2026. Only the search excerpts were read, not the pages, so check a quote there before building on it. **Assumed** means nobody has been seen to read the word on the Readiness screen. Other takes whatever is missing. A change to a list goes in `ApplePart` for the watch and in `AppleReading` for the double tap.
 
 | Part | Seen on the screen | Assumed |
 | --- | --- | --- |

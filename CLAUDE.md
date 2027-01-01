@@ -55,8 +55,9 @@ Read `docs/ARCHITECTURE.md` first: the parts, where data lives, publishing and f
 - Before that upload, `apple.yml` opens both Release apps on a made-up year of data, over the last version sent (`test/apple/open.mjs`). The Xcode version is only in `.github/actions/xcode/action.yml`.
 - On a pull request, `apple.yml` runs only the parts its changes can break. `.github/workflows/apple-parts.mjs` has the list with the reasons: add a line there for a new kind of file. Before TestFlight and nightly, everything runs.
 - Why the live ATP is high or low: `node apple/why-atp.mjs` reads it from the paired iPhone, also a locked one. It prints real health data: never put that in a log, a pull request or the repo.
-- Shared logic goes in `apple/FuelCore`, which imports Foundation only. Test: `swift test --package-path apple/FuelCore`.
+- Shared logic goes in `apple/FuelCore`, which imports Foundation only. `PictureWords` beside it reads the text on a picture with Vision, for the iPhone app only. Test: `swift test --package-path apple/FuelCore`.
 - Install script test: `bash apple/install_test.sh`.
+- The double tap on the iPhone's back: `node test/apple/double-tap.mjs` hands a made-up picture to the app in a simulator.
 - Build: `xcodegen generate --spec apple/project.yml`, then build scheme `Fuel` or `FuelWatch` in `apple/Fuel.xcodeproj` with `CODE_SIGNING_ALLOWED=NO`. `.github/workflows/apple.yml` has the full commands.
 - A worker does not boot an iPhone or watch simulator unless its task message says the Mac is free for it. Build without running, and use `swift test` on FuelCore, the node tests and the browser tests. List anything that still needs a simulator in the pull request as not tested. Once the Daedalus task "Put heavy jobs on the Mac in one line, at low priority" is live, simulator runs go through that line instead.
 - `apple/project.yml` is the project. Never commit the `.xcodeproj`. New files in `Phone`, `PhoneWidget`, `Watch` and `Widget` are picked up by themselves.

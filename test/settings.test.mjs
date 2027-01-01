@@ -1532,6 +1532,22 @@ test('Settings says how many of Apple’s scores are saved and how far ours is, 
   assert.match(app.screen(), /Your saved scores could not be read/);
 });
 
+test('Settings has the steps for the double tap, only on an iPhone that can do it', async () => {
+  const phone = writePhone();
+  phone.apple = () => ({ count: 0, days: 0, goal: 28, twoLowering: 0, compared: 0 });
+  const app = await connected(phone);
+  const open = async () => { await app.tap('tab', { t: 'settings' }); await app.tap('sp', { p: 'health' }); };
+  await open();
+  assert.doesNotMatch(app.screen(), /double tap/);
+  app.context.window.fuelApp = { version: '1.0', build: '72', doubleTap: 'yes' };
+  await open();
+  assert.match(app.screen(), /href="shortcuts:\/\/create-shortcut"[\s\S]*Take Screenshot[\s\S]*Log Apple’s Readiness[\s\S]*Back Tap/);
+  // The watch's way stays.
+  assert.match(app.screen(), /None saved yet\. On your watch, open Body/);
+  // The name in the steps is the action's own.
+  assert.match(readFileSync(new URL('../apple/Phone/LogReadiness.swift', import.meta.url), 'utf8'), /title: LocalizedStringResource = "Log Apple’s Readiness"/);
+});
+
 test('the gear counts what needs a look, and Settings lists it', async () => {
   const { app, k } = await openBody();
   app.run('S.meta.lastBackup=Date.now();S.targets.p=180;render()'); // his own targets: no line for starting numbers

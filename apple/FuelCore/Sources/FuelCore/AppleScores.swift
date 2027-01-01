@@ -138,6 +138,34 @@ public struct AppleOurs: Codable, Equatable, Sendable {
         }
     }
 
+    /// A live number this old is not the one of now.
+    static let fresh: Int64 = 60 * 60_000
+
+    /// The same on the iPhone, from the files in `folder`, the one `fuel.json` is in: the live number that counts there
+    /// (`LiveNumber`), as the whole score, and as the screens show it.
+    public static func now(
+        in folder: URL, _ body: PackBody?, now: Date = .now, timeZone: TimeZone = .current
+    ) -> (ours: AppleOurs, shown: Double?)? {
+        guard let body, body.off != true else { return nil }
+        let (watch, mine) = ReadyLog.both(in: folder), day = body.day(at: now, timeZone: timeZone)
+        let morning = body.ready.flatMap { $0.day == day ? $0.value.rounded() : nil }
+        var ours = AppleOurs()
+        if let live = LiveNumber.counting(mine: mine, watch: watch, day: day, morning: morning)?.record,
+            live.worked >= now.milliseconds - fresh
+        {
+            // Nothing known is left out, as on the watch.
+            func known(_ part: ReadyRecord.Part) -> Double? {
+                part.mark == nil ? nil : (part.number * 100).rounded() / 100
+            }
+            (ours.value, ours.morning) = (live.value, live.morning)
+            (ours.activity, ours.vitals, ours.sleep) = (known(live.activity), known(live.vitals), known(live.sleep))
+            return (ours, live.shown ?? live.value)
+        }
+        guard let morning else { return nil }
+        ours.morning = morning
+        return (ours, nil)
+    }
+
     /// The live number as the watch shows it at that moment, which can sit between two whole scores: 88, where `value`
     /// is 90. It is for the line after Save only, and is never kept or sent.
     public static func shown(_ live: LiveReady?, day: String) -> Double? {
@@ -198,7 +226,12 @@ public final class AppleScores: @unchecked Sendable {
         /// When it last arrived.
         var came: Int64
         var score: Entry?
+        /// True for one that the iPhone read from a picture. The watch never sent it, so no pack names it.
+        var read: Bool?
     }
+
+    /// Two logs no further apart than this, in milliseconds, count once.
+    static let once: Int64 = 2 * 60_000
 
     /// About this many days of scores settle the rule (`docs/body.md`).
     static let goalDays = 28
@@ -256,15 +289,64 @@ public final class AppleScores: @unchecked Sendable {
         return true
     }
 
+    /// What became of a score that the iPhone read from a picture.
+    public enum Added: Equatable, Sendable {
+        case saved(Entry)
+        /// Nothing was saved: this one was, within two minutes of it.
+        case already(Entry)
+    }
+
+    /// Keeps a score that the iPhone read from a picture (`docs/watch-sync.md`, "Apple's score"). Take in first what waits
+    /// in the inbox.
+    public func add(_ entry: Entry) throws -> Added {
+        lock.lock()
+        defer { lock.unlock() }
+        var kept = try Files.list(Kept.self, at: url)
+        let standing = Self.standing(kept)
+        if let near = standing.last(where: { abs($0.at - entry.at) <= Self.once }) { return .already(near) }
+        var entry = entry
+        if standing.contains(where: { $0.day == entry.day }) { entry.sleepScore = nil }
+        kept.append(Kept(id: entry.id, came: entry.at, score: entry, read: true))
+        try write(kept)
+        return .saved(entry)
+    }
+
+    /// Undo of one of them.
+    public func takeBack(_ id: String) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        var kept = try Files.list(Kept.self, at: url)
+        guard let index = kept.firstIndex(where: { $0.id == id && $0.score != nil }) else { return }
+        kept[index].score = nil
+        try write(kept)
+    }
+
     /// The ids for the pack: the watch stops sending these.
     public func added(now: Date = .now) throws -> [String] {
-        try list().filter { $0.came >= now.milliseconds - Self.keepID }.map(\.id)
+        try list().filter { $0.read != true && $0.came >= now.milliseconds - Self.keepID }.map(\.id)
     }
 
     /// The scores that stand, oldest first.
     public func scores() throws -> [Entry] {
-        try list().compactMap(\.score).sorted { $0.at < $1.at }
+        Self.standing(try list())
     }
+
+    /// One typed on the watch can arrive after one the iPhone read within two minutes of it: then the typed one counts.
+    /// The watch does not know what the iPhone read, and may ask for the sleep score again: then the day's first counts.
+    private static func standing(_ kept: [Kept]) -> [Entry] {
+        let typed = kept.filter { $0.read != true }.compactMap(\.score)
+        let read = kept.filter { $0.read == true }.compactMap(\.score)
+            .filter { one in !typed.contains { abs($0.at - one.at) <= once } }
+        var asked: Set<String> = []
+        return (typed + read).sorted { $0.at < $1.at }.map { one in
+            var one = one
+            if one.sleepScore != nil, !asked.insert(one.day).inserted { one.sleepScore = nil }
+            return one
+        }
+    }
+
+    /// The one with this id, if it still stands.
+    public func score(_ id: String) throws -> Entry? { try scores().first { $0.id == id } }
 
     public func summary() throws -> Summary { Self.summary(try scores()) }
 

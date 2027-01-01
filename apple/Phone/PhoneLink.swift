@@ -184,6 +184,18 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         }
     }
 
+    /// Keeps a score read from a picture of Apple's page, with the live ATP of now. `shown` is that number as the screens
+    /// show it, for the notice.
+    func save(_ read: AppleReading, at time: Date) throws -> (added: AppleScores.Added, shown: Double?) {
+        takeApple()
+        let now = AppleOurs.now(in: Self.folder, body)
+        let added = try apple.add(
+            .apple(
+                read.score, marks: read.answers.marks, words: read.answers.words, sleepScore: read.sleepScore,
+                ours: now?.ours, at: time))
+        return (added, now?.shown)
+    }
+
     /// Keeps why the live ATP is what it is, and when the watch last checked it.
     private func note(_ records: [ReadyRecord], _ check: ReadyCheck?) {
         change { try $0.take(records, check: check, connected: $1) }

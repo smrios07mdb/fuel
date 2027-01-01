@@ -25,9 +25,11 @@ const RULES = [
   // Text, and tools that no part here runs.
   [/\.md$/, []],
   [/^apple\/why-atp\.mjs$/, []], // test.yml tests it
-  [/^test\/apple\/phone-off\.(mjs|sh)$/, []], // run by hand, on a Mac
+  [/^test\/apple\/(phone-off|double-tap)\.(mjs|sh)$/, []], // run by hand, on a Mac
   // The script only starts a build, and its test has a stand-in for that.
   [/^apple\/install(_test)?\.sh$/, ['install']],
+  // FuelCore's tests draw this picture, and the iPhone steps that the opening builds have it too (test/apple/project.yml).
+  [/^apple\/FuelCore\/Tests\/PictureWordsTests\/MadeUpPage\.swift$/, ['tests', 'phone']],
   // Never in an app. `fuel-made-up` is not here: both openings run it.
   [/^apple\/FuelCore\/(Tests|Sources\/fuel-compare)\//, ['tests']],
   // The page and its fonts are copied into the apps as they are. `partsFor` says what a change to the page needs.
