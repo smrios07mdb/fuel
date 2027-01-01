@@ -1,7 +1,7 @@
 // Body age: its row on Today and its page (page/age.js, docs/body.md "Body age"). Every number is made up.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { flush, importFile, memoryStorage, openApp, words } from './helpers.mjs';
+import { fillUp, flush, importFile, memoryStorage, openApp, words } from './helpers.mjs';
 import { bodyAgeReply, bodyDay, fewDays, noAge } from './browser/made-up-body.mjs';
 
 const WEEK = '2030-01-13', LEVEL = { vo2max: 44, day: WEEK, whoopAge: 37.4, read: 37.1 };
@@ -229,3 +229,60 @@ test('the fold says what the level did, and Undo takes the newest one away', asy
   await flush();
   assert.equal(app.asked.at(-1), 'age', 'and the app is asked again');
 });
+
+const levels = asked => asked.filter(Array.isArray);
+
+test('a second tap while the app works sends nothing, and the button says it is working', async () => {
+  const app = await open();
+  app.run("$('#bandage').value='38.2'");
+  await app.tap('ageSet');
+  assert.match(app.screen(), /data-a="ageSet" disabled>Working it out…</);
+  await app.tap('ageSet');
+  app.fire('input', { id: 'bandage', value: '38.4', dataset: {} }); // typing on does not open the button again
+  await app.tap('ageSet');
+  assert.equal(levels(app.asked).length, 1);
+  app.level({ vo2max: 41, day: WEEK, whoopAge: 38.2 });
+  assert.match(app.screen(), /data-a="ageSet">Set the level</);
+});
+
+test('the same answer twice adds no step, and Undo walks back through three levels', async () => {
+  const app = await open();
+  const set = () => app.run('S.settings.ageLevel?.whoopAge ?? null');
+  app.level({ vo2max: 41, day: WEEK, whoopAge: 38.2 });
+  app.level({ vo2max: 40, day: WEEK, whoopAge: 39 });
+  app.level({ vo2max: 40, day: WEEK, whoopAge: 39 });
+  assert.equal(set(), 39);
+  for (const before of [38.2, 37.4, null]) {
+    await app.tap('ageUndo');
+    assert.equal(set(), before);
+  }
+  assert.doesNotMatch(app.screen(), /data-a="ageUndo"/);
+});
+
+test('the headline speaks of habits and readings when the level is larger than each of them', async () => {
+  const app = await open(bodyAgeReply(WEEK, { levelYears: -1.3 }));
+  assert.match(words(app.screen()), /Of your habits and readings, lifting takes off the most: 1\.2 years\./);
+  app.answer(bodyAgeReply(WEEK, { levelYears: 1.2 }));
+  assert.match(words(app.screen()), /[a-z.] Lifting takes off the most: 1\.2 years\./);
+});
+
+test('“Level set” is said only when the level was saved', () => {
+  const storage = memoryStorage(), app = phone(storage), said = () => words(app.run("$('#toast').innerHTML"));
+  const restore = fillUp(storage);
+  app.level();
+  assert.doesNotMatch(said(), /Level set/);
+  restore();
+  app.level({ vo2max: 41, day: WEEK, whoopAge: 38.2 });
+  assert.match(said(), /Level set/);
+});
+
+test('one change on the open page asks the app for body age once', async () => {
+  const app = await open();
+  const ages = async act => { app.asked.length = 0; await act(); return app.asked.filter(a => a === 'age').length; };
+  assert.equal(await ages(() => app.run('askBody()')), 1, 'a refresh');
+  assert.equal(await ages(() => app.level({ vo2max: 41, day: WEEK, whoopAge: 38.2 })), 1, 'a new level');
+  assert.equal(await ages(() => app.tap('ageUndo')), 1, 'Undo');
+  await app.tap('cardClose');
+  assert.equal(await ages(() => app.run('askBody()')), 1, 'Today, for the row');
+});
+

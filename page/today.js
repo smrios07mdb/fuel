@@ -20,7 +20,7 @@ function askBody(){
   // a week runs up to today, whichever day it was opened from, so over an earlier one today is asked too
   for(const d of ui.span&&ui.bodyDay?[k,today()]:[k])try{window.fuelHealth.body(d)}catch(e){bodyArrived(JSON.stringify({ok:false,k:d}))}
   askReading();askWorkout(); // and what the open page draws of it
-  if(bodyRows().includes('age'))askAge(); // its row. It is of the week, not of the day
+  if(bodyRows().includes('age')&&!(ui.card&&ui.card.id==='age'))askAge(); // its row. Its open page has asked already
 }
 /* what is open on Today. A week is drawn from its own answer, but the day is asked with it: the morning note hangs on it */
 function askBodyTab(){

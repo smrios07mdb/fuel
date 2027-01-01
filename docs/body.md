@@ -938,7 +938,7 @@ It is twist 1 of `docs/design/jan01-body-age`: the age as an estimate, the pace,
 - **With no level there is no age.** The page then asks for the band's age with its one filled button.
 - **The pace's words are from the two ages.** "Better", "worse" or "matched" is `monthAge` against `age`, never a reading of the pace. So the page holds none of the pace's numbers.
 - **No input comes in slowly.** An input either has its 15 days or it has not. With too little data the page lists each one's days.
-- **The level is kept with more than the calculation needs:** the day it was typed, `read`, and the level before it, which Undo brings back.
+- **The level is kept with more than the calculation needs:** the day it was typed, `read`, and the levels before it, which Undo brings back one at a time. The same age of the same week again adds none.
 
 ## Not in the first build
 

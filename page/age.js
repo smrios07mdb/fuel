@@ -179,16 +179,19 @@ function ageHrv(a){
 }
 const lowerName=name=>name[1]===name[1].toLowerCase()?name[0].toLowerCase()+name.slice(1):name; // VO2 max keeps its capitals
 const bySize=list=>[...list].sort((a,b)=>(isNum(b.years)?Math.abs(b.years):-1)-(isNum(a.years)?Math.abs(a.years):-1));
-function ageLead(rows){
+/* level: what the level from his band adds. Its row is in the list but is no habit, so the line says what it speaks of
+   when the level is the larger */
+function ageLead(rows,level){
   const [a,b]=rows.filter(n=>isNum(n.years)),name=n=>AGE_ROWS[n.id].name;
-  if(!a||!a.years)return 'Every one is on its target.';
-  if(a.years<0&&b&&b.years<0&&a.years-b.years>-.5)return `${name(a)} and ${lowerName(name(b))} take off the most.`;
-  return `${name(a)} ${a.years<0?'takes off':'adds'} the most: ${Math.abs(a.years).toFixed(1)} years.`;
+  if(!a||!a.years)return level?'Every habit and reading is on its target.':'Every one is on its target.';
+  const line=a.years<0&&b&&b.years<0&&a.years-b.years>-.5?`${name(a)} and ${lowerName(name(b))} take off the most.`
+    :`${name(a)} ${a.years<0?'takes off':'adds'} the most: ${Math.abs(a.years).toFixed(1)} years.`;
+  return Math.abs(level||0)>Math.abs(a.years)?'Of your habits and readings, '+lowerName(line):line;
 }
 function ageMoves(a){
   const rows=bySize(a.inputs),counted=rows.filter(n=>isNum(n.years)),rest=rows.filter(n=>!isNum(n.years));
   const level=isNum(a.levelYears);
-  return `<div class="card bcard moves"><div class="micro">Years each one adds or takes, biggest first</div><h2>${ageLead(rows)}</h2>
+  return `<div class="card bcard moves"><div class="micro">Years each one adds or takes, biggest first</div><h2>${ageLead(rows,a.levelYears)}</h2>
     <div class="arows">${counted.map(ageInput).join('')}${level?ageLevelRow(a):''}${rest.map(ageInput).join('')}${ageHrv(a)}</div>
     <p class="note">The years come from your 6 months. ${level?'The level from your band counts as a row of its own. ':''}Heart rate variability is shown, not counted.</p></div>`;
 }
@@ -215,11 +218,12 @@ function ageHelp(a){
 
 /* ---------- the level from his band ---------- */
 const AGE_BAD='Type an age between 18 and 100, such as 37.4.';
-/* ui.band: {typed, said}, what is in the field and what is wrong with it */
+/* ui.band: {typed, said, asked}, what is in the field, what is wrong with it, and whether the app still owes an answer */
+const ageAsked=()=>!!(ui.band&&ui.band.asked);
 function ageField(pri){
   const {typed='',said=''}=ui.band||{};
   return `<label class="field"><span class="micro">Age in your band’s app, in years</span><input id="bandage" class="${said?'agebad':''}" inputmode="decimal" autocomplete="off" value="${esc(typed)}" placeholder="37.4"${
-    said?' aria-invalid="true" aria-describedby="bandsaid"':''}></label>${said?`<p class="ageerr" id="bandsaid" role="alert">${said}</p>`:''}<button class="btn full${pri?' pri':''}" data-a="ageSet">Set the level</button>`;
+    said?' aria-invalid="true" aria-describedby="bandsaid"':''}></label>${said?`<p class="ageerr" id="bandsaid" role="alert">${said}</p>`:''}<button class="btn full${pri?' pri':''}" data-a="ageSet"${ageAsked()?' disabled':''}>${ageAsked()?'Working it out…':'Set the level'}</button>`;
 }
 function ageBand(a){
   const l=S.settings.ageLevel,y=a.levelYears;
@@ -237,16 +241,17 @@ const AGE_REFUSED={outOfRange:'That age does not fit your readings. Check the nu
   missingInputs:'There are too few readings for that yet. Wear your watch, and try again next week.',
   noBirthDate:'mTOR needs your birth date first.',birthDateNotRead:'mTOR needs your birth date first.'};
 function ageRefused(r){
-  if(!ui.band||!ui.band.asked)return;
+  if(!ageAsked())return;
   ui.band={typed:ui.band.typed,said:r&&r.ok&&AGE_REFUSED[r.why]||'That did not work. Unlock the phone, then try again.'};
   if(ui.tab==='today')render();
 }
 function ageLevelSet(){
-  ui.band=null;askAge();
+  ui.band=null;
+  if(!(ui.tab==='today'&&ui.card))askAge(); // with a page open, the save has asked
   if(ui.tab==='today')render();
-  toast('Level set');
+  if(save.ok)toast('Level set'); // if not, the bar of the failed save says it
 }
-document.addEventListener('input',e=>{if(e.target.id==='bandage')ui.band={typed:e.target.value,said:''}});
+document.addEventListener('input',e=>{if(e.target.id==='bandage')ui.band={typed:e.target.value,said:'',asked:ageAsked()}});
 
 /* ---------- with no age ---------- */
 const ageHead=(title,words,more='')=>`<div class="heroblock agehero ageless">${ageTwist(null)}<p class="agenone">${title}</p><p class="agenote">${words}</p>${more}</div>`;
@@ -270,26 +275,29 @@ function ageNone(a){
     `<div class="card bcard tight">${linkRow('','Type your birth date instead','data-a="ageType"','In Settings, under You')}</div>${ageWhat()}`);
 }
 function ageWhat(level){
-  return foldRow('what-age','What body age is',`<p>An estimate of the age your sleep, movement and fitness give your body. It comes from published studies of large groups. It is not a medical test.</p>
+  return foldRow('what-age','What body age is',`<p>An estimate of the age your band’s app shows, made from your sleep, movement and fitness. It is not a medical test.</p>
+    <p>Its rule starts from published studies. It is fitted to public examples and to one band’s weekly averages. It is not proven for other people.</p>
     <p>When every row just meets its target for good health, your body age equals your real age. A row that beats its target takes years, and one that falls short adds years. They can cancel out.${
       level?' The level you set from your band stands for your VO2 max. So a new VO2 max from your watch does not move the age.':''}</p>
-    <p>The age uses your last 6 months and changes on Sundays. The pace sets your last 30 days against them. Other apps use other studies, so their age can differ from this one by years.</p>`);
+    <p>The age uses your last 6 months and changes on Sundays. The pace sets your last 30 days against them. Other apps can show an age that differs from this one by years.</p>`);
 }
 
 /* ---------- actions ---------- */
 Object.assign(A,{
   ageAsk(){bodyAge=null;render();askAge()},
   ageSet(){
+    if(ageAsked())return; // one answer is awaited already
     const typed=($('#bandage').value||'').trim(),age=num(typed);
     if(!/^\d+([.,]\d+)?$/.test(typed)||age<18||age>100){ui.band={typed,said:AGE_BAD};return render()}
-    ui.band={typed,said:'',asked:true};
+    ui.band={typed,said:'',asked:true};render();
     try{window.fuelHealth.bodyAgeLevel(age,today())}catch(e){ageRefused(null)}
   },
-  // the newest level goes, and the one before it is back. With none before, there is no age again
+  // the newest level goes, and the one before it is back. With none before, there is no age again. The save asks for it
   ageUndo(){
     const l=S.settings.ageLevel;if(!l)return;
     if(okAgeLevel(l.before))S.settings.ageLevel=l.before;else delete S.settings.ageLevel;
-    ui.band=null;save();render();askAge();
+    if(!ageAsked())ui.band=null;
+    save();render();
   },
   ageBirth(){
     ui.birthAsked=true;

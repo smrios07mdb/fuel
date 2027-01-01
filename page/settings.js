@@ -144,13 +144,15 @@ const okMorning=m=>isObj(m)&&isNum(m.at)&&opt(m.rested,x=>[1,2,3,4,5].includes(x
    its Sunday. It is a setting, so the backup file, the copy in iCloud Drive and every snapshot hold it. It is never in the code */
 const okAgeLevel=l=>isObj(l)&&isNum(l.vo2max)&&l.vo2max>0&&isNum(l.whoopAge)&&isDay(l.day)&&opt(l.read,isNum)&&opt(l.set,isDay);
 /* the app's answer to fuelHealth.bodyAgeLevel. Only a level is saved: with `why` in its place the one from before stays.
-   With it go the day it was typed, the age the watch's own VO2 max gave, and the level before it, for Undo */
+   With it go the day it was typed, the age the watch's own VO2 max gave, and the levels before it, for Undo */
 function ageLevelArrived(reply){
   let r=null;try{r=JSON.parse(reply)}catch(e){}
   if(unopened)return;
   if(!r||!r.ok||!okAgeLevel(r.level))return ageRefused(r);
-  const {vo2max,day,whoopAge,read}=r.level,{before,...had}=S.settings.ageLevel||{};
-  S.settings.ageLevel={vo2max,day,whoopAge,...(isNum(read)?{read}:{}),set:today(),...(had.vo2max?{before:had}:{})};
+  const {vo2max,day,whoopAge,read}=r.level,had=S.settings.ageLevel;
+  // the same age of the same week again is the level already here: it gives Undo nothing new to go back to
+  const before=had&&had.whoopAge===whoopAge&&had.day===day?had.before:had;
+  S.settings.ageLevel={vo2max,day,whoopAge,...(isNum(read)?{read}:{}),set:today(),...(before?{before}:{})};
   save();ageLevelSet();
 }
 function okData(j){
