@@ -46,6 +46,18 @@ public enum Wire {
         return try? JSONDecoder().decode([ReadyRecord].self, from: data)
     }
 
+    public static let workoutFormat = "fuel-workout"
+
+    /// When the mTOR workout under way on the watch began, milliseconds since 1970, or nil for none. It goes from the watch
+    /// with `updateApplicationContext`, which keeps the newest only. A phone app that does not know it passes over it.
+    public static func workout(began: Int64?) -> [String: Any] {
+        ["format": workoutFormat, "version": 1].merging(began.map { ["began": $0] } ?? [:]) { $1 }
+    }
+
+    public static func began(in context: [String: Any]) -> Int64? {
+        context["format"] as? String == workoutFormat ? context["began"] as? Int64 : nil
+    }
+
     /// The message for `updateApplicationContext`. Two cycles of workouts are a lot of repeated text,
     /// and the system limits the size, so the pack travels compressed.
     public static func pack(_ json: Data) throws -> [String: Any] {

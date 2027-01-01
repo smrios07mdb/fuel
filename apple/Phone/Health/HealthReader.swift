@@ -45,8 +45,22 @@ final class HealthReader: HealthRead.Health {
         _ woken: @escaping @MainActor @Sendable (@escaping () -> Void) -> Void,
         failed: @escaping @MainActor @Sendable () -> Void
     ) {
+        follow([HKQuantityType(.stepCount), HKCategoryType(.sleepAnalysis)], woken, failed: failed)
+    }
+
+    /// The same for what moves the live ATP: heart rate, which comes all the time, or workouts.
+    func follow(
+        heart: Bool, _ woken: @escaping @MainActor @Sendable (@escaping () -> Void) -> Void,
+        failed: @escaping @MainActor @Sendable () -> Void
+    ) {
+        follow([heart ? HKQuantityType(.heartRate) : .workoutType()], woken, failed: failed)
+    }
+
+    private func follow(
+        _ types: [HKSampleType], _ woken: @escaping @MainActor @Sendable (@escaping () -> Void) -> Void,
+        failed: @escaping @MainActor @Sendable () -> Void
+    ) {
         guard isAvailable else { return }
-        let types: [HKSampleType] = [HKQuantityType(.stepCount), HKCategoryType(.sleepAnalysis)]
         let query = HKObserverQuery(
             queryDescriptors: types.map { HKQueryDescriptor(sampleType: $0, predicate: nil) }
         ) { [store, log] query, _, done, error in
@@ -151,6 +165,16 @@ final class HealthReader: HealthRead.Health {
         return try await query.result(for: store).statistics().compactMap { one in
             (one.sumQuantity() ?? one.averageQuantity()).map { (one.startDate, $0.doubleValue(for: unit)) }
         }
+    }
+
+    func burned(from start: Date, to end: Date?) async throws -> Double? {
+        try await HKStatisticsQueryDescriptor(
+            predicate: .quantitySample(
+                type: HKQuantityType(.activeEnergyBurned),
+                predicate: HKQuery.predicateForSamples(
+                    withStart: start, end: end, options: end == nil ? [] : .strictEndDate)),
+            options: .cumulativeSum
+        ).result(for: store)?.sumQuantity()?.doubleValue(for: .kilocalorie())
     }
 
     private static func type(_ measure: HealthRead.Measure) -> (HKQuantityType, HKUnit) {

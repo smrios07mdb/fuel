@@ -1,6 +1,6 @@
 import Foundation
 
-/// ATP through the day, as the watch works it out (`docs/body.md`, "ATP through the day"). Activity, Vitals and Sleep each
+/// ATP through the day, as the watch and the iPhone each work it out (`docs/body.md`, "ATP through the day"). Activity, Vitals and Sleep each
 /// run from -1 to 1 against his usual, and the weakest part leads. It is mTOR's own estimate, not Apple's. Every number of
 /// the rule is in `scores.json`, under `live`, so that fitting it changes no code.
 public struct LiveReady: Equatable, Sendable {
@@ -55,6 +55,8 @@ public struct LiveReady: Equatable, Sendable {
     public let late: Double
     /// What the line under Tor goes by (`LiveWhy`).
     public let seen: Seen
+    /// The minute of the newest heart rate in it, milliseconds since 1970. Nil with none since the day began.
+    public let newest: Double?
 
     /// What has happened today that the line under Tor can name (`docs/body.md`, "Why the live number changed").
     public struct Seen: Equatable, Sendable {
@@ -150,6 +152,7 @@ public struct LiveReady: Equatable, Sendable {
                 BodyDays.Workout(start: one.start, end: one.end, name: "Strength training", fuel: true))
         }
 
+        newest = kept?.day.heart?.minute.last.map { midnight.timeIntervalSince1970 * 1000 + Double($0) * 60_000 }
         self.day = today
         morning = start.ready.rounded()
         activity = Self.activity(day, body, usual, midnight, until: underWay, settings)
@@ -678,9 +681,14 @@ public struct LiveDay: Codable, Equatable, Sendable {
     /// What was kept of the day that `body` has going on, or an empty one: what was kept of another day, or by another time
     /// zone's midnight, is of no use.
     public static func kept(in folder: URL?, _ body: PackBody? = nil, now: Date = .now, calendar: Calendar) -> LiveDay {
-        let new = LiveDay(body, now: now, calendar)
         let kept = (try? folder.flatMap { try Files.read($0.appending(path: file)) })
             .flatMap { try? JSONDecoder().decode(LiveDay.self, from: $0) }
+        return going(on: kept, body, now: now, calendar: calendar)
+    }
+
+    /// `kept`, if it is of the day that `body` has going on. The iPhone keeps it in memory only.
+    static func going(on kept: LiveDay?, _ body: PackBody?, now: Date, calendar: Calendar) -> LiveDay {
+        let new = LiveDay(body, now: now, calendar)
         guard let kept else { return new }
         if let start = LiveReady.start(body, now: now, calendar) {
             return kept.isOf(start.day, start.midnight, start.beforeWaking) ? kept : new

@@ -109,6 +109,9 @@ public enum BodyScreen {
         /// Only for today, and nil when the watch has sent none that is still kept. It is not kept with the rest: it is
         /// read again each time.
         public var live: Live?
+        /// Only for today: the live number that counts, this iPhone's own or the watch's. It is read again each time too.
+        /// No screen shows it yet.
+        public var liveNow: LiveNumber?
         /// True while the readings are read again after an update. The scores are then the last ones: from when, in
         /// milliseconds, and their day when it is not `k`. With nothing to show `readings` is false.
         public var updating: Bool?
@@ -138,7 +141,7 @@ public enum BodyScreen {
             if let last = BodyScreen.kept(in: folder), last.ready != nil, last.k <= k {
                 reply = last
                 if last.k != k { (reply.k, reply.of, reply.tonight) = (k, last.k, nil) }
-                reply.live = live
+                (reply.live, reply.liveNow) = (live, liveNow)
             }
             (reply.updating, reply.waits) = (true, waits)
             return reply
@@ -172,7 +175,10 @@ public enum BodyScreen {
         var reply = try scored(folder, day: day, date: date, now: now, calendar: calendar)
         if reply.ok, calendar.isDate(date, inSameDayAs: now) {
             let settings = try ScoreSettings.bundled()
-            reply.live = ReadyLog.newest(in: folder).map { Live($0, settings) }
+            let (watch, mine) = ReadyLog.both(in: folder)
+            reply.live = watch.map { Live($0, settings) }
+            reply.liveNow = LiveNumber.counts(
+                mine: mine, watch: watch, day: reply.k, morning: reply.ready, settings: settings)
         }
         return reply
     }

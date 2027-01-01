@@ -191,6 +191,8 @@ Tor shows the morning number, as on Today, so Tor is on the screen once.
 
 **The live number can be late.** The watch makes a record only when its number changes, and sends it only while its app is awake (`docs/watch-sync.md`, "Why ATP is what it is"). So a change can reach the iPhone up to an hour late, or later. The card says what it knows:
 
+The app now also hands the page `liveNow`: the live number that counts, worked out on the iPhone itself or by the watch (`docs/watch-sync.md`, "Live ATP on the iPhone"). No screen shows it yet, and the card goes by the watch's record.
+
 | The newest record | The card |
 | --- | --- |
 | Under an hour old, or checked by the watch under an hour ago | "Right now", the number, its time, and that it can be late |

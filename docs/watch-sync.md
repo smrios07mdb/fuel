@@ -28,10 +28,11 @@ Changing any of these strands data that is already on the phone or watch. This i
 
 The name on screen is mTOR. These keep the old name on purpose.
 
-## Four kinds of message
+## Five kinds of message
 - **Pack** (phone to watch): everything the watch needs to work alone. Only the newest matters, so send it with `updateApplicationContext`.
 - **Ask** (watch to phone): "send me the pack", from a watch that has none. The only message sent with `sendMessage`, and its reply is the pack ("When the watch has no pack" below).
 - **Entry** (watch to phone): one thing Sergio did on the watch. Each must arrive, in order, so send it with `transferUserInfo`, which the system queues and keeps across restarts. Never `sendMessage`: it needs both apps awake, and an entry it could not deliver is gone. An ask may use it: nothing is lost when one fails.
+- **Workout under way** (watch to phone): when the mTOR workout on the watch began, or that there is none. Only the newest matters, so send it with `updateApplicationContext`, and only when it changed. Nothing confirms it ("Live ATP on the iPhone" below).
 - **ATP record** (watch to phone): why the live ATP is what it is. Losing one costs nothing, so nothing confirms it. Its rules are in "Why ATP is what it is" below, and the next lines are not about it.
 
 The pack and the entry carry `format` and `version`, like backups do, inside the JSON and beside it in the message, so a side can tell a newer message without opening it. An entry travels as `{format, version, entry: <JSON bytes>, id}`, a pack as `{format, version, pack: <zlib bytes>}`. The pack is compressed because two cycles of workouts are mostly repeated text, and the system limits the size of an application context. A side that sees a higher version keeps the message, changes nothing, and shows "Update mTOR on your iPhone" or "on your watch". The watch app can be a version behind the phone after an install, so this will happen.
@@ -412,23 +413,62 @@ The watch moves ATP through the day by itself, because the iPhone may be away. T
 - Heart rate and calories change all the time, so for those the app reads at most every 5 minutes. For the other three it reads at once.
 - The app also reads at once when an mTOR workout ends, and when it comes to the front. It has the face drawn again only if the number it shows changed, which can be inside one whole score.
 
+## Live ATP on the iPhone
+Sergio, Dec 31, 2026: "The iphone should show me the live ATP/readiness score, not just the watch". The iPhone works the number out by itself, with the same rule (`LiveReady.swift`), from its own Apple Health. It does not wait for the watch.
+
+**What reaches the iPhone.** Apple Health carries the watch's readings over by itself. Apple gives no time for that and no way to ask for it. Measured on Sergio's own data, as times only:
+
+| What the rule uses | On the iPhone |
+| --- | --- |
+| Heart rate | The newest was 5 minutes old in one export made on the iPhone. The watch itself saves half of them within seconds, 9 in 10 within 4 minutes and nearly all within 11 |
+| Active calories | 7 minutes old in the same export |
+| Heart rate variability | 20 minutes old. The watch saves half within 7 minutes, and nearly all within 26. By day it weighs nothing in the rule |
+| Sleep | After he is up, as on the watch |
+| A finished workout | Apple Health carries it. The watch's own entry often comes first, so that one counts too |
+| The workout under way in mTOR | Never by Apple Health. So the watch says when one began, and that it is over |
+| The morning ATP and the usuals | The iPhone makes them. The watch gets the same ones in the pack |
+
+That is one moment with the iPhone in use. With the watch out of reach, readings can come hours late. So the iPhone reads the whole day each time, and not only the last 2 hours as the watch does.
+
+**When it is worked out** (`LiveRuns.swift`). Nothing runs on a clock.
+- When mTOR is opened or comes to the front.
+- When Apple Health has a new heart rate: at most every 5 minutes while mTOR is open, and once an hour at most while it is closed, when iOS allows it. It is the small read alone, not the one of all body readings.
+- When a workout is over, in Apple Health or by the watch's entry, and when the scores it goes by have changed. New scores alone ask Apple Health only when the last read is 5 minutes old.
+- Apple Health is closed while the phone is locked. Then nothing is worked out, and it is made up for at the unlock, or when mTOR is opened. If one of the reads fails, the last number stays with its time: one from a part of the readings would be wrong.
+
+**What is kept.** `mine` in `ATP/live.json`: one record, the newest, made as the watch's are, with `watch` empty. `at` is when it was worked out, and `read` the time of its newest heart rate. It has the file's rules: no reading in it, out of every backup, cleared by "Erase all data" and while Apple Health is not connected, gone after 7 days. What was read of the day is in memory only.
+
+**Which live number counts** (`LiveNumber.swift`). The page is given one, as `liveNow`, with where it is from, when it was worked out and the time of its newest heart rate. In this order:
+
+1. Only a number of the day on the screen counts, which past midnight is the day he woke up on. With one such number, that one counts.
+2. With one made from another morning ATP than today's, the other counts: it has older scores behind it.
+3. With newest heart rates more than 10 minutes apart, the newer one counts.
+4. Else the one worked out last counts.
+
+- **The same readings give the same number on both**, as both run the same code on the same scores at the same minute. A test holds them together over a made-up day.
+- So the two screens differ only for a reason: one side has readings, a saved workout or a morning ATP that the other does not have yet, runs another version of mTOR, or worked its number out at another time. The watch always shows its own.
+- 10 minutes, because the watch takes a heart rate about every 5 minutes at rest and hands them over in groups. A few more minutes must not win over what came since, such as the hours up.
+- An older watch app does not say how new its readings are. Then the time it looked stands for it.
+- The workout under way counts on neither side until it is saved. One with an older watch app, or begun while the watch could not reach the iPhone, lowers the iPhone's number as its calories come in, until the watch's word is there.
+- No screen shows `liveNow` yet. ATP opened goes on showing the watch's newest record.
+
 ## Why ATP is what it is
-The live ATP is worked out on the watch only, and the Mac often cannot reach the watch. So the watch tells the iPhone what the number is made of, and the Mac reads that from the iPhone. ATP opened on the iPhone shows the newest record (`docs/today-pages.md`, "ATP: this morning and right now"). `ReadyRecord.swift` has both ends.
+The Mac often cannot reach the watch. So the watch tells the iPhone what the number is made of, and the Mac reads that from the iPhone. ATP opened on the iPhone shows the newest record (`docs/today-pages.md`, "ATP: this morning and right now"). `ReadyRecord.swift` has both ends.
 
 **On the watch**
 - A record is made when the whole score changes: the live ATP times 10, the morning ATP, the day, or the watch app's build. Past midnight the day is still the one he woke up on, while it goes on. The parts move all day and are no change by themselves, and neither is the finer number the watch shows, which can move by several points inside one whole score with no new record. So the newest record explains the whole score on the watch as it was when it last changed.
-- A record is `{at, day, value, morning, band, activity, vitals, sleep, late, watch}`. `late` is what hours up past his usual took off, out of 100. It is left out when nothing did, and from an older watch app. An older iPhone app drops it. Each part is `{number, mark, readings}`, and `readings` holds what each reading gave, from -1 to 1, by its name in `LiveReady.swift`. A reading that is not known is left out. `watch` is the watch app's version and build. **No heart rate, sleep or other reading from Apple Health is in it.**
+- A record is `{at, day, value, morning, band, activity, vitals, sleep, late, watch}`. `late` is what hours up past his usual took off, out of 100. It is left out when nothing did, and from an older watch app. An older iPhone app drops it. Each part is `{number, mark, readings}`, and `readings` holds what each reading gave, from -1 to 1, by its name in `LiveReady.swift`. A reading that is not known is left out. `watch` is the watch app's version and build. `shown` is the number before rounding, as the watch shows it, and `read` the time of the newest heart rate behind it. An older watch app sends neither. **No heart rate, sleep or other reading from Apple Health is in it**, only that time.
 - `value` is the whole score times 10, also when the watch shows the number before rounding (`docs/body.md`, "The four ranges of the live number").
 - `band` is the word of the live number's range, as the watch app that made the record names it. A watch app from before the four ranges (`docs/body.md`, "The four ranges of the live number") puts the morning ATP's word there. So nothing reads it: the iPhone app and the Mac script work the word out from `value` by their own `scores.json`. The name stays, as older apps on either side expect it.
 - The face part works the number out by itself while the app sleeps, and cannot send. It leaves its records in `atp-face.json`, beside `entries.json`, and only it writes that file. The app takes them from there the next time it runs, and keeps what waits in `atp-app.json`. At most 50 wait in each, the newest ones. Both are left out of backups.
 - It is sent with `transferUserInfo`, as `{format: "fuel-atp", version: 1, records: <JSON bytes>}`. All that waits goes as one message, at most one every 10 minutes, and none while the system still holds the last. The app does not wake for it: it sends when it is awake anyway. So a change can reach the iPhone up to an hour late, or later with the iPhone away.
 - When a pack says `off`, both files are deleted.
-- **When it last checked.** A number that stays the same makes no record, so the watch also says when it last worked the number out. That is `check`, an optional field beside `format` in a message: JSON bytes of `{at, checked}`. `at` is the time of the record that the number still matches, and `checked` is when the watch app last worked it out and got the same, both in milliseconds since 1970.
+- **When it last checked.** A number that stays the same makes no record, so the watch also says when it last worked the number out. That is `check`, an optional field beside `format` in a message: JSON bytes of `{at, checked}`. `at` is the time of the record that the number still matches, and `checked` is when the watch app last worked it out and got the same, both in milliseconds since 1970. It also has `shown` and `read` as they were at `checked`, and the phone puts them on the record with it.
 - `check` goes only in messages the watch sends anyway: with the records, and with each entry. It never causes a message, a wake, a read of Apple Health or a write to a file. So while nothing changes and nothing is logged, no new time arrives. The watch app keeps it in memory only. After a restart there is none until the number has been worked out once.
 - The time is of the watch app's own check. The face part's checks are not in it: noting one would cost a write each time. The app checks when it comes to the front, so an entry logged there carries a fresh one. A check may rest on readings up to 5 minutes old ("Live ATP on the watch" above).
 
 **On the iPhone**
-- The app adds its own version and build as `phone`, and keeps the records of the last 7 days in `ATP/live.json`: `{format: "mtor-atp", version: 1, off, cleared, records}`. A record that is there already, by its `at`, changes nothing.
+- The app adds its own version and build as `phone`, and keeps the records of the last 7 days in `ATP/live.json`: `{format: "mtor-atp", version: 1, off, cleared, records, mine}`. `mine` is the number the iPhone worked out itself ("Live ATP on the iPhone" above). A record that is there already, by its `at`, changes nothing.
 - A `check` puts its time on the record with the same `at`, as that record's optional `checked`, unless a later one is there. With no such record it is dropped: the watch may have a newer number that is still on its way, and a check must never make an older one look current. A `checked` later than the phone's clock counts as now.
 - The page never reads the file. The app hands it the newest record with its answer for today (`live` in `BodyScreen.swift`): `at`, `checked` when there is one, `day`, `value`, `band` and each part's mark, and nothing else. `band` there is the word the iPhone worked out. A past day gets none. After records arrive the app tells an open page to ask again.
 - They are outside `fuel.json`, so they are in no backup file and not in iCloud Drive. The folder is left out of the iPhone's own backup.

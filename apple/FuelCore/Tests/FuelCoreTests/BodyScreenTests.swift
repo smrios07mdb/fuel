@@ -349,6 +349,15 @@ private func number(_ reply: BodyScreen.Reply, _ id: String) -> BodyScreen.Numbe
         try Data(#"{"format":"mtor-atp","version":1,"off":false,"records":[\#(checked)]}"#.utf8)
             .write(to: folder.appending(path: ReadyLog.file))
         #expect(try read(0).live?.checked == Int64(ms(0, 11.5)) && read(0).live?.at == live.at)
+        // The number this iPhone worked out counts when its readings are newer. The card goes on with the watch's.
+        #expect(try read(0).liveNow?.from == .watch && read(0).liveNow?.at == Int64(ms(0, 11.5)))
+        let mine = record(11.75, 60, #","shown":63,"read":\#(Int(ms(0, 11.7)))"#)
+        try Data(#"{"format":"mtor-atp","version":1,"off":false,"records":[\#(checked)],"mine":\#(mine)}"#.utf8)
+            .write(to: folder.appending(path: ReadyLog.file))
+        let now = try read(0).liveNow
+        #expect(now?.from == .iphone && now?.shown == 63 && now?.read == Int64(ms(0, 11.7)))
+        #expect(try read(0).live?.at == live.at && read(-1).liveNow == nil)
+        #expect(BodyScreen.kept(in: folder)?.liveNow == nil)
         // A day that is over has none, and the copy kept for after an update holds none.
         #expect(try read(-1).live == nil)
         #expect(BodyScreen.kept(in: folder)?.live == nil && BodyScreen.kept(in: folder)?.week != nil)

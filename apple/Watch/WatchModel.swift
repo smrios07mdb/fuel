@@ -134,6 +134,19 @@ final class WatchModel: NSObject {
         }
         let next = workouts?.nextWords.map { "Next: " + [$0.name, $0.amount].filter { !$0.isEmpty }.joined(separator: ", ") }
         alarm.set(session?.saving == nil ? session?.rest?.end : nil, next: next ?? "", session: live.state == .running)
+        tellWorkout()
+    }
+
+    /// The iPhone works the live ATP out too, and leaves a workout under way out as the watch does. Only a change goes.
+    private func tellWorkout() {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+        let began = workouts?.session.flatMap { $0.saving == nil ? $0.start : nil }
+        guard began != Wire.began(in: WCSession.default.applicationContext) else { return }
+        do {
+            try WCSession.default.updateApplicationContext(Wire.workout(began: began))
+        } catch {
+            log.error("the iPhone was not told of the workout: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     /// Kept on the watch, and played at once: he can only judge it on the wrist.
@@ -310,6 +323,7 @@ final class WatchModel: NSObject {
         }
         // Also as the link comes up, which may be after the number was worked out.
         outbox.flush()
+        tellWorkout()
         refresh()
     }
 }

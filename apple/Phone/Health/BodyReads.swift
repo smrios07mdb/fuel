@@ -6,7 +6,7 @@ import UIKit
 /// Every read of Apple Health on the phone goes through here. What is asked of iOS is here; when a read runs, waits,
 /// stops or is owed is in `FuelCore/BodyRuns.swift`, where it is tested. The rules are in `docs/body.md`, under "When
 /// it reads".
-@MainActor final class BodyReads: BodyRuns.Phone {
+@MainActor final class BodyReads: BodyRuns.Phone, LiveRuns.Phone {
     static let shared = BodyReads()
     /// Posted when the body records have been read, and as a read after an update begins to find them.
     static let read = Notification.Name("fuel.bodyRead")
@@ -14,6 +14,12 @@ import UIKit
     private let folder = URL.applicationSupportDirectory.appending(path: "Fuel")
     private let health = HealthReader()
     private lazy var runs = BodyRuns(phone: self)
+    /// When the live ATP is worked out.
+    private(set) lazy var live = LiveRuns(phone: self)
+    /// What the last live ATP was worked out from, in memory only.
+    private var liveDay: LiveDay?
+    /// Whether Health says when there is a new heart rate, and a new workout.
+    private var (followsHeart, followsWorkouts) = (false, false)
     private let log = Logger(subsystem: "io.github.smrios07mdb.fuel", category: "health")
 
     /// Says that Health is connected. Its being there is all that counts, which can be seen on a locked phone too.
@@ -24,8 +30,14 @@ import UIKit
         NotificationCenter.default.addObserver(
             self, selector: #selector(unlocked), name: UIApplication.protectedDataDidBecomeAvailableNotification,
             object: nil)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(shown), name: UIApplication.willEnterForegroundNotification, object: nil)
+        // Health then calls once for each kind it follows, which also works the live ATP out at each launch.
         runs.start()
     }
+
+    /// mTOR comes back to the front.
+    @objc private func shown() { live.run(.now) }
 
     func page(since: String) async -> HealthDays.Reply { await runs.page(since: since) }
 
@@ -49,7 +61,10 @@ import UIKit
         try? BodyStore(folder: folder).progress(calendar: HealthDays.calendar())
     }
 
-    @objc private func unlocked() { runs.unlocked() }
+    @objc private func unlocked() {
+        runs.unlocked()
+        live.unlocked()
+    }
 
     // MARK: What `BodyRuns` asks for
 
@@ -67,6 +82,30 @@ import UIKit
         failed: @escaping @MainActor @Sendable () -> Void
     ) {
         health.follow(woken, failed: failed)
+        if !followsHeart {
+            followsHeart = true
+            health.follow(heart: true) { [live] in live.run(.ifOld, done: $0) } failed: { [weak self] in
+                self?.followsHeart = false
+            }
+        }
+        if !followsWorkouts {
+            followsWorkouts = true
+            health.follow(heart: false) { [live] in live.run(.now, done: $0) } failed: { [weak self] in
+                self?.followsWorkouts = false
+            }
+        }
+    }
+
+    /// The live ATP from Apple Health on this iPhone, by the watch's rule.
+    func workOut(atOnce: Bool) async throws {
+        let link = PhoneLink.shared
+        // With none there is nothing to go by, and what is kept stays.
+        guard let body = link.body else { return }
+        let found = try await HealthReads(health, calendar: HealthDays.calendar()).live(
+            body, after: liveDay, in: folder, waiting: (try? link.inbox.waiting()) ?? [], underWay: link.underWay,
+            atOnce: atOnce)
+        liveDay = found.day
+        link.keep(found.live)
     }
 
     func readPage(since: String) async -> HealthDays.Reply {
@@ -88,7 +127,17 @@ import UIKit
         }
     }
 
-    func refreshScores() { PhoneLink.shared.refreshScores() }
+    /// New scores have the live ATP worked out again (`PhoneLink`), so the app is held until they are there.
+    func refreshScores() {
+        // iOS stops an app that does not give the time back when asked.
+        var giveBack: (@MainActor () -> Void)?
+        let end: @MainActor @Sendable () -> Void = {
+            giveBack?()
+            giveBack = nil
+        }
+        giveBack = takeTime(outOfTime: end)
+        PhoneLink.shared.refreshScores { DispatchQueue.main.async { MainActor.assumeIsolated { end() } } }
+    }
 
     func tellPage() { NotificationCenter.default.post(name: Self.read, object: nil) }
 
