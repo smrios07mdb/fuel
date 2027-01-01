@@ -10,13 +10,39 @@ Every number in the pictures is made up.
 
 | | Drawing | Colour |
 | --- | --- | --- |
-| Sleep | a bean asleep, in its nightcap | blue on a good night, orange on a medium one, red on a bad one |
-| ATP | Tor, with his arms | lime on Go, orange on Ease off, red on Rest |
+| Sleep | a bean asleep, in its nightcap | blue on a good night, half full of blue on a medium one, red on a bad one |
+| ATP | Tor, with his arms | lime on Go, half full of lime on Ease off, red and melted on Rest |
 | Load | a cell like Tor, with barbell C across its chest | its chosen colour inside its aim, red over it. Under it, a pale tint that fills with the colour from the foot. Lilac with no aim |
 
 All three have the same height, line, eyes and number size, but for Load's longer number (below). The finish is plain: one flat colour inside the line. Every value is in "The finish and the colours". Colour follows the number, and the face says it too, so nothing is said by colour alone.
 
-**Medium is orange and bad is red, on every cell.** So Tor on Ease off is orange and Tor on Rest is red, where he had sun and coral before. That holds on every screen: Today, ATP opened, the charts, the widgets and the watch.
+**Medium is half full and bad is red, on every cell.** So Sleep on a medium night and Tor on Ease off are pale above and have their good colour from the middle down, and Tor on Rest is a red puddle. That holds on every screen: Today, ATP opened, the charts, the widgets and the watch. Sergio chose half full on Jan 1, 2027 ("i like the half full look"), in place of orange, with the faces in "A medium cell" and "A bad Tor" below (`docs/design/jan01-half-full-faces`).
+
+**A medium cell and a good one share their colour.** So the app tells medium by Sleep's range or Tor's band, never by the colour.
+
+## A medium cell
+
+| Value | Sleep | Tor |
+| --- | --- | --- |
+| Above the middle | `#C9D9FF` | `#ECFBB9` |
+| From the middle down | Sleep blue | lime |
+| Where the colour starts, in the box of 56 | 23 from the top, between the eyes and the number | the same |
+| Eyes | the lower half of a white circle 6.2 wide with a 1.2 ink line, a pupil 2.7 wide that the lid cuts, and a lid line 8 long and 1.7 thick | an ink half circle 6.2 wide, a white glint 1.6 wide, and a lid line 8 long and 2 thick |
+
+Tor's fists keep his colour. The line round the cell, the number and Sleep's cap are as on a good day.
+
+## A bad Tor
+
+He has melted. Only a score of today on Rest, or the live number's Empty, does this: an old score and no score keep the round body and shut eyes.
+
+| Value, in the box of 56 | Round | Melted |
+| --- | --- | --- |
+| His body | 52 high and 52 wide | 78% as high and 108% as wide, on the same foot: about 40.6 high and 56.6 wide |
+| His eyes | at 14.5 from the top | white rings 6.4 wide with a 1.3 ink line, a pupil 3 wide set 1.2 low, and a line under each 5.4 wide. Their middle is 21.1 from the top |
+| His number | 22 high, on a line 40 from the top | 20 high, on a line 47 from the top. Three figures are 0.8 of that |
+| His arms | hang or flex beside him | leave his sides at 46 and lie out to fists at 50.9, 2.6 outside the box on each side |
+
+On the round watch face part, which is a circle, he is drawn at 0.9 of his size, body, eyes and number. A melted body at full size is wider than that circle, and its sides would be cut.
 
 **Two choices in Settings.** Load's colour is one of five, and a new install has Grape. The card is one of four, and a new install has Night blue. Settings offers all 20 pairs. A task of its own builds that.
 
@@ -28,15 +54,15 @@ All three have the same height, line, eyes and number size, but for Load's longe
 | --- | --- | --- |
 | Good, 75 and up | blue | asleep, with two sparks |
 | Good, 67 to 74 | blue | asleep |
-| Medium, 34 to 66 | orange | eyes half open |
+| Medium, 34 to 66 | half full of blue | eyes half covered by a heavy lid |
 | Bad, 33 and under | red | wide awake, with bags |
 
 - **Good is 67 and up, medium 34 to 66, bad 33 and under.** Sergio chose these on Dec 29, 2026, in place of the first choice of 45 and 15: "why from 45? And 15 to 44? Whoops treats red below 33, orange to 66, and green up from 67". He confirmed it on Dec 30, 2026, asked "Which steps should Sleep's colours use?": "67 and 34", over 45 and 15. This replaces point 3 of the task, which had 75, 45 and 15. 75 is only a step in the drawing, inside good: from there the sleeper has two sparks. Tor's live ATP keeps its own ranges (`docs/body.md`, "The four ranges of the live number"). Sleep's steps are in `scores.json`, under `sleep.steps`.
 - This sets the colours only. How the Sleep score is worked out does not change here. Sergio finds it runs high, and a task of its own looks at that.
-- **The sleeper is never Tor Empty, old or dim.** The cap and the bean say Sleep at every score. A sleeper with shut eyes is never red: a red sleeper is wide awake, where Tor on Rest has his eyes shut. Only Tor has the z.
+- **The sleeper is never Tor Empty, old or dim.** The cap and the bean say Sleep at every score. A sleeper with shut eyes is never red. A bad Sleep and a bad Tor both have open eyes with a line under each: the cap, the bean and the melted body tell them apart. Only Tor has the z.
 - An old score: Tor's dim body, and the number stays. No score: a dashed line and two dashes. The cap stays in both.
 - **The number, the eyes and the sparks are ink on every colour.** The nightcap is white with an ink line. On Night blue the bean's line is light and the cap keeps its ink line.
-- **The bar under Sleep takes the cell's colour**: blue, orange or red, in place of pink. It is on Today and on the large and medium widgets. The small widget has no Sleep.
+- **The bar under Sleep takes the cell's colour**: blue, also on a medium night, or red, in place of pink. It is on Today and on the large and medium widgets. The small widget has no Sleep.
 - The cap's ink line stays inside the box of 56 at every size, by 0.4 at 57 wide. The drawing script stops under 0.1.
 
 ## Load
@@ -99,9 +125,9 @@ A tap on a cell of Today opens its page: Sleep, ATP or Load. Sergio, Dec 30, 202
 Each page on a good, a medium and a bad day, before and after: [Sleep](three-cells/built/8-sleep-page.png), [Load](three-cells/built/9-load-page.png), [ATP](three-cells/built/10-atp-page.png). [The charts](three-cells/built/11-charts.png). [Each page on the four cards](three-cells/built/12-pages-on-each-card.png), and [at 320 wide with the largest text](three-cells/built/13-pages-320-largest-text.png).
 
 - **The card at the top of each page is the chosen card**, as on Today: its ground, its text, its edge and the line of the cell.
-- **The drawing on it is the cell of Today**, shape for shape and colour for colour: Sleep in its nightcap, Tor with his arms in the pose of his colour, Load with its barbell in Load's chosen colour. Nothing was drawn anew.
+- **The drawing on it is the cell of Today**, shape for shape and colour for colour: Sleep in its nightcap, Tor with his arms in the pose of his level, Load with its barbell in Load's chosen colour. Nothing was drawn anew.
 - **It is larger there:** 112 wide, where Today has 96, and 96 on a phone under 374 wide. Its line is 2.5 px, where Today has 2.
-- **Tor in a chart** is 26 wide: on the last 7 days of ATP opened, and on a week of the week view. He is lime, orange or red there, with the eyes of his colour and no arms. On a month and on 6 months each day is a dot in the same three colours, and the key under the chart has them too.
+- **Tor in a chart** is 26 wide: on the last 7 days of ATP opened, and on a week of the week view. He is lime, half full or melted there, with the eyes of his level and no arms. On a month and on 6 months each day is a dot: full lime, half a dot with white above and lime below, or red, in an ink ring. The key under the chart has the same three. A dot cannot be pale above, as pale lime on a white card looks empty.
 - The number, the words beside it, the chip on the Load page, the rest of each page and what VoiceOver says did not change.
 
 Other places Today opens were looked at, and draw no old cell: the page of a health reading, the page of a workout, and the week view but for its Tors and dots above. The small Sleep and Load icons beside a reading's name stay as they are ("Left as it is").
@@ -127,9 +153,9 @@ Sergio, Dec 31, 2026, asked about the charts still in pink under a cell of anoth
 | --- | --- |
 | Sleep page, "How it has moved": the bars of the nights | Sleep blue, on a good, a medium and a bad night |
 | Sleep page, "How 62 adds up": the bar of the points for hours | Sleep blue, at every score |
-| The Sleep cell, and the bar under it on Today | as before: blue, orange on a medium night, red on a bad one |
+| The Sleep cell, and the bar under it on Today | as before: blue, half full on a medium night, red on a bad one. The bar is blue or red |
 
-So on a medium night an orange cell stands over blue charts. That is meant. The cell tells last night's score. The bars are hours asleep of seven nights, and the page does not get the score of each of those nights.
+So on a bad night a red cell stands over blue charts. That is meant. The cell tells last night's score. The bars are hours asleep of seven nights, and the page does not get the score of each of those nights.
 
 **Unchanged.** "Today's aim" stays lime, as it is the aim and not the Load. The stages of last night keep violet, pink and aqua: they are parts of one night, not the score. The pages of the health readings stay pink, the colour of a body reading. "What made 12.6" on the Load page stays lime and pink, which tells the workouts apart. Every bar keeps its ink border and its number, so no value is told by colour alone.
 
@@ -137,16 +163,16 @@ So on a medium night an orange cell stands over blue charts. That is meant. The 
 
 [The three poses](three-cells/settled/0-the-three.png), on sheet 0. Sergio, Dec 30, 2026: "I like #3 and the arms on tor".
 
-Tor has arms wherever there is room, and their pose follows his colour:
+Tor has arms wherever there is room, and their pose follows his level:
 
 | Tor | Pose |
 | --- | --- |
 | Good: Go, lime | both arms up, flexing, a fist beside each shoulder |
-| Medium: Ease off, orange | hands on his hips, elbows out |
-| Bad: Rest, red | both arms hanging down, limp |
+| Medium: Ease off, half full | hands on his hips, elbows out |
+| Bad: Rest, red and melted | both arms lying on the ground beside him |
 
 - The arms are an ink line as thick as his outline, behind the body, with a round fist in his colour. `POSES` in `barbell.py` has each curve.
-- His eyes keep their rule: happy once Load is inside its aim and he is not on Rest. The arms no longer wait for that. **This replaces "Tor flexes once Load is inside its aim"**: on Go he flexes all day.
+- His eyes keep their rule: happy once Load is inside its aim and he is not on Rest. With a live number only Charged and Steady get happy eyes. The arms no longer wait for that. **This replaces "Tor flexes once Load is inside its aim"**: on Go he flexes all day.
 - An old score and no score have no arms.
 - Sergio said yes to this rule on Dec 30, 2026, on the picture of the three poses: "Pose follows colour", over arms only when Load is on aim. And in the project chat that day: "Yea to all".
 
@@ -178,7 +204,7 @@ The rules:
 
 - **Settings offers all 20 pairs.** No pair is hidden or greyed out. Each choice is a row of swatches under an example of the three cells on the chosen card, and a tap is saved at once.
 - **Every pair stays readable.** A cell always has its line: ink on Soft light, Sunshine and Violet, light `#F1ECFF` on Night blue. On Violet a cell near the card gets a thin light edge as well ("The card" table below). Sunny on Sunshine is the one pair where Load's colour is near its card (24 apart in CIE Lab, where 30 is the floor for two colours with two meanings). There the ink line alone holds Load apart from the card, so it is never left off. The same holds for the pale part of Load under its aim, on every light card.
-- **Red still reads as over the aim.** Red is at least 30 from each of Load's five colours and from each card, and so are the blue, the lime and the orange. Over the aim the bent bar, the added plate and the shut eyes say it too.
+- **Red still reads as over the aim.** Red is at least 30 from each of Load's five colours and from each card, and so are the blue and the lime. Over the aim the bent bar, the added plate and the shut eyes say it too.
 - **Load's choice changes** the Load cell inside and under its aim, and the aim on Load's bar. It changes nothing else: not red, not lilac, not Sleep, not Tor.
 - **The card's choice changes** the ground of Today's scores card, of the card at the top of the Sleep, ATP and Load pages, and of the large, medium, small and wide iPhone widgets, with their text, their lines and their bars. Sergio, Dec 30, 2026, asked "Should the iPhone widgets take the chosen card background too?": "Follow the card". So the widgets are violet only when he chooses Violet. The four health cells in the lower half of the large widget keep their look.
 - **The watch draws the chosen Load colour** and has no card: it keeps Light and Black. The iPhone sends the choice in the pack (`docs/watch-sync.md`, "The two colours in the pack").
@@ -201,9 +227,10 @@ The build takes every colour of the cells and the cards from these three tables 
 
 | Name | Colour | Number on it | Used for | From |
 | --- | --- | --- | --- | --- |
-| Sleep blue | `#8FB1FF` | ink, 8.7 to 1 | Sleep from 67 | commit edf6d55, on main in 1d1b707 |
-| Lime | `#C6F432` | ink, 14.4 to 1 | Tor on Go | the app's lime, commit 50bf050 |
-| Orange | `#FF8A1F` | ink, 7.8 to 1 | medium: Sleep from 34 to 66, Tor on Ease off | commit bf52521, flat here |
+| Sleep blue | `#8FB1FF` | ink, 8.7 to 1 | Sleep from 67, and the lower half from 34 | commit edf6d55, on main in 1d1b707 |
+| Lime | `#C6F432` | ink, 14.4 to 1 | Tor on Go, and the lower half on Ease off | the app's lime, commit 50bf050 |
+| Sleep blue pale | `#C9D9FF` | ink, 13.0 to 1 | the upper half of a medium Sleep | `docs/design/jan01-half-full-faces`, "P2" |
+| Lime pale | `#ECFBB9` | ink, 16.7 to 1 | the upper half of Tor on Ease off | `docs/design/jan01-medium-color` |
 | Red | `#FF3B52` | ink, 5.3 to 1 | bad: Sleep at 33 and under, Tor on Rest, Load over its aim | commit bf52521, flat here |
 | Lilac | `#B5A1FF` | ink, 8.3 to 1 | Load with no aim | commit edf6d55 |
 
@@ -240,7 +267,7 @@ The build takes every colour of the cells and the cards from these three tables 
 | Width | 1 px, at every size. It is not scaled with the cell |
 | Where | outside the cell's ink line, all the way round the body. Not round the nightcap, the arms or the barbell |
 | Which cells | the blue Sleep (88 from the card), Grape (34) and lilac, Load with no aim (73) |
-| Which not | lime, orange, red, Jade, Spring green, Sunny and Turquoise: each is 130 or more from the card |
+| Which not | lime, red, Jade, Spring green, Sunny and Turquoise: each is 130 or more from the card |
 | Other cards | none has it |
 
 The ink line is 2.9 to 1 on Violet, as it is in the app today, so the light edge is what holds a near cell apart: it is 5.5 to 1 on the card. The pale part of Grape under its aim is inside the same edge.
@@ -262,7 +289,7 @@ Sergio asked for the originals. Each was taken from the code and the docs as the
 | --- | --- | --- |
 | Lime `#C6F432` | commit 50bf050 (pull request 9): the app's lime, `--lime` in `page/style.css` | Tor has it in the app today. Candy had turned it into `#D2FA3C` running to `#B2EC1C` |
 | Sleep blue `#8FB1FF` | commit edf6d55, round two. On main since 1d1b707 (pull request 281) | the only blue that was ever on main, and the one he took in round three. Two more flat blues were on one sheet of pull request 290 only, commit d7c1a64: `#7FA6FF` and `#57A2FF`. Neither was picked |
-| Orange `#FF8A1F` and red `#FF3B52` | commit bf52521 (pull request 290), there with Candy | before pull request 286, medium and bad were the app's sun `#FFC736` and coral `#FF6B5E` (commit 50bf050). Shown both pairs on Dec 30, 2026, he chose: "Orange and red, flat" |
+| Red `#FF3B52` | commit bf52521 (pull request 290), there with Candy | before pull request 286, medium and bad were the app's sun `#FFC736` and coral `#FF6B5E` (commit 50bf050). Shown both pairs on Dec 30, 2026, he chose: "Orange and red, flat". Orange `#FF8A1F` was medium until Jan 1, 2027, when half full took its place |
 | Lilac `#B5A1FF` | commit edf6d55 | as it was |
 
 ### Violet is a choice, not the start
@@ -273,28 +300,30 @@ Today's scores card and the widgets were violet `#5B2EFF`. The blue Sleep is not
 
 iOS and watchOS draw a tinted or clear Home Screen widget, the Lock Screen and a tinted watch face in one colour:
 
-- The body is that one colour at 36%, flat. What is not filled of Load under its aim is at 16%.
+- The body is that one colour at 36%, flat. What is not filled of Load under its aim, and the upper half of a medium Sleep or Tor, is at 16%.
 - The eyes, the number, the lines, the bar and the plates are white, as drawn in the one-colour rows of the sheets.
-- Colour cannot say the range there, so the face, the sparks, the plates and the bent bar say it.
+- Colour cannot say the range there, so the face, the half fill, the melted body, the sparks, the plates and the bent bar say it.
 - Neither choice shows there.
 
 ### New to the look
 
 [Every colour, each with its number on it](three-cells/settled/5-the-colours.png).
 
-Lime and the Violet card are the look's own. Sleep blue, orange, red, lilac, Load's five colours and the other three cards are new to the look. The look's sun `#FFC736`, coral `#FF6B5E` and pink `#FF9BDD` are not used for the cells. The look's aqua `#3DDBCB` is not one of Load's colours.
+Lime and the Violet card are the look's own. Sleep blue, the two pales, red, lilac, Load's five colours and the other three cards are new to the look. The look's sun `#FFC736`, coral `#FF6B5E` and pink `#FF9BDD` are not used for the cells. The look's aqua `#3DDBCB` is not one of Load's colours.
 
 `docs/look.md` has them in its main colour table, with their tokens and text pairs, since build task 6. A browser test holds that table to the page's tokens, and a test in `test/today.test.mjs` holds the tokens to `barbell.py`.
 
 ## Left as it is
 
-- Tor's shape, his eyes and his sparks, the scores, the aim rule and what VoiceOver says.
+- The shape of a good and a medium Tor, a good Sleep and a bad one, Tor's sparks, the scores, the aim rule and what VoiceOver says.
 - The small Sleep and Load icons beside a reading's name.
 - The watch keeps Tor without arms, and its Light and Black.
 
 ## Build tasks
 
 Each is one pull request. All of it is picked, so they can start once this file is on main.
+
+Tasks 1 to 8 are told as they were done, with orange for medium and Tor's arms hanging on Rest. **Task 9 replaced both.**
 
 1. **Rules first.** Done with this file: `docs/today-health.md`, `docs/look.md`, `docs/body.md` and `docs/widgets.md` name the three cells, their colours, the two choices, Tor's arms and Sleep's cut-offs.
 2. **Shapes in FuelCore.** The plain finish. Every colour of the three tables in one file, with Load's five colours and the four cards as named values, so that a choice or a new pick changes only those values. Sleep in `Face/Mito.swift`, Load in `Face/LoadFace.swift`: the outline, the eyes and the colour for each range, the cap, the barbell with its four plate states, the fill, the four lines, and the size under which the sweat drop goes. All of it inside the box of 56, the cap's line too. Tor orange on Ease off and red on Rest, and his three arm poses. Sleep's cut-offs go in `scores.json`. Tests for every state, with Load without an aim and an aim that starts at 0 among them, and one that every one of the 20 pairs has a line on its card, with the light edge on Violet.
@@ -311,6 +340,9 @@ Each is one pull request. All of it is picked, so they can start once this file 
 7. **Pictures of the built screens**, drawn from the app's own code, beside these sheets. Then one look on the watch itself.
 8. **The pages Today opens.** The Sleep, ATP and Load pages start on the chosen card with the cell of Today, and Tor in the charts is lime, orange or red.
    **Done.** "The pages behind the cells" above has the rules and the pictures. `sleepHero` and `loadHero` in `page/readings.js` and the top of `vReady` in `page/today.js` draw `sleepShapes`, `loadShapes` and `scoreTor`, the ones Today draws. The old `beanShapes` and `heartShapes` are gone from the page. `test/browser/cell-pages.spec.mjs` holds each page's drawing to Today's on the four cards, from 320 to 430 wide and at the largest text, and draws the pictures with `PICTURES=<folder>`.
+
+9. **Half full, the new faces and the melted Tor** (`docs/design/jan01-half-full-faces`, Jan 1, 2027).
+   **Done.** "A medium cell" and "A bad Tor" above have the rules. `Face/CellLook.swift` has the two pales, `Face/Tor.swift` the melted body and the two new eyes, `apple/Widget` draws them, and `page/today.js` draws the same, held to `barbell.py` by the same test.
 
 ## Earlier rounds
 

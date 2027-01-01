@@ -39,32 +39,39 @@ private func near(_ a: Double, _ b: Double, _ by: Double = 0.01) -> Bool { abs(a
         #expect(cell(74.5).sparks && !cell(74.4).sparks)
     }
 
-    /// Colour follows the number, and the face says it too: asleep, eyes half open, wide awake.
+    /// Colour follows the number, and the face says it too: asleep, eyes half covered, wide awake. A medium night is
+    /// half full of the blue.
     @Test func eachRangeHasItsColourAndItsEyes() {
         let (good, medium, bad) = (cell(84), cell(48), cell(20))
         #expect(good.colour == CellLook.sleepBlue && good.eyes == .shut)
-        #expect(medium.colour == CellLook.orange && medium.eyes == .half)
+        #expect(medium.colour == CellLook.sleepBlue && medium.eyes == .half)
+        #expect(medium.fillFrom == 23 && good.fillFrom == nil && bad.fillFrom == nil)
         #expect(bad.colour == CellLook.red && bad.eyes == .awake)
         // A sleeper with shut eyes is never red.
         for score in stride(from: 0.0, through: 100, by: 1) {
             let bean = cell(score)
-            #expect((bean.eyes == .shut) == (bean.colour == CellLook.sleepBlue))
+            #expect((bean.eyes == .shut) == (bean.state == .today(.good)))
+            #expect((bean.eyes == .half) == (bean.fillFrom != nil))
         }
         for ground in [CellGround.card(.night), .card(.violet), .light, .black] {
             #expect(good.paint(on: ground).body == CellLook.sleepBlue)
-            #expect(medium.paint(on: ground).body == CellLook.orange && bad.paint(on: ground).body == CellLook.red)
+            #expect(medium.paint(on: ground).body == CellLook.sleepBlue && bad.paint(on: ground).body == CellLook.red)
+            #expect(medium.paint(on: ground).pale == CellLook.sleepBluePale)
             // The number, the eyes and the sparks are ink on every colour, and the cap is white.
             #expect(good.paint(on: ground).ink == CellLook.ink && good.paint(on: ground).cap == .white)
         }
         #expect(good.paint(on: .card(.violet)).edge == CellLook.lightLine)
-        #expect(medium.paint(on: .card(.violet)).edge == nil)
+        // Blue is near the Violet card, half full or full.
+        #expect(medium.paint(on: .card(.violet)).edge == CellLook.lightLine && bad.paint(on: .card(.violet)).edge == nil)
+        // In one colour the upper half is dimmer.
+        #expect(medium.paint(on: .tint).body.opacity == 0.36 && medium.paint(on: .tint).pale.opacity == 0.16)
     }
 
     /// An old score: the dim body, and the number stays. The cap stays too, and there are no sparks.
     @Test func anOldScoreIsDimAndKeepsItsNumber() {
         let old = cell(84, day: "2029-12-31")
         #expect(old.state == .old && old.number == "84" && !old.sparks)
-        #expect(old.eyes == .shut && old.colour == nil)
+        #expect(old.eyes == .shut && old.colour == nil && old.fillFrom == nil)
         #expect(old.paint(on: .card(.soft)) == .old(on: .card(.soft)))
         #expect(old.paint(on: .light).cap == CellLook.dimBody)
     }

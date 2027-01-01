@@ -51,19 +51,30 @@ private func body(_ outline: [Point], _ paint: CellPaint, line: Double, fillFrom
     return out + path(d, nil, stroke(paint.line, line, dash: paint.dashed))
 }
 
-private func number(_ text: String, _ size: Double, _ paint: CellPaint) -> String {
-    "<text x=\"28\" y=\"\(n(CellBox.baseline))\" text-anchor=\"middle\" style=\"font-family:'Bricolage Grotesque';"
+private func number(_ text: String, _ size: Double, _ paint: CellPaint, baseline: Double = CellBox.baseline) -> String {
+    "<text x=\"28\" y=\"\(n(baseline))\" text-anchor=\"middle\" style=\"font-family:'Bricolage Grotesque';"
         + "font-weight:800;font-size:\(n(size))px\" fill=\"\(css(paint.ink))\">\(text)</text>"
 }
 
-/// Tor's four eyes, as apple/Widget/TorPart.swift draws them.
-private func eye(_ kind: Tor.Eyes, _ x: Double, _ paint: CellPaint, tint: Bool) -> String {
-    let y = CellBox.eyeHeight
+/// The lower half of a circle, and the lid across the top of it.
+private func underLid(_ x: Double, _ y: Double, _ r: Double) -> String { "M\(n(x - r)) \(n(y))A\(r) \(r) 0 0 0 \(n(x + r)) \(n(y))Z" }
+private func lid(_ x: Double, _ y: Double, _ width: Double, _ paint: CellPaint) -> String {
+    path("M\(n(x - LidEye.lidReach)) \(n(y))h\(n(2 * LidEye.lidReach))", nil, stroke(paint.ink, width, scaled: true))
+}
+
+/// Tor's eyes, as apple/Widget/TorPart.swift draws them.
+private func eye(_ kind: Tor.Eyes, _ x: Double, _ paint: CellPaint, tint: Bool, y: Double = CellBox.eyeHeight) -> String {
     switch kind {
     case .open:
         return circle(x, y, 2.5, paint.ink) + (tint ? "" : circle(x + 0.9, y - 0.9, 0.8, .white))
     case .half:
-        return path("M\(n(x - 2.6)) \(n(y))a2.6 2.6 0 0 0 5.2 0z", paint.ink)
+        let sizes = LidEye.tor
+        return path(underLid(x, y, LidEye.radius), paint.ink) + circle(x + sizes.glintAt.x, y + sizes.glintAt.y, sizes.glint, .white)
+            + lid(x, y, sizes.lid, paint)
+    case .down:
+        return circle(x, y, DownEye.radius, tint ? nil : .white, stroke(paint.ink, DownEye.line, scaled: true))
+            + circle(x, y + DownEye.pupilDrop, DownEye.pupil, paint.ink)
+            + path(open(DownEye.bag(x: x, y: y)), nil, stroke(paint.ink, DownEye.bagWidth, scaled: true))
     case .shut:
         return path("M\(n(x - 2.6)) \(n(y - 0.4))Q\(n(x)) \(n(y + 2.4)) \(n(x + 2.6)) \(n(y - 0.4))", nil, stroke(paint.ink, 1.5, scaled: true))
     case .happy:
@@ -73,14 +84,17 @@ private func eye(_ kind: Tor.Eyes, _ x: Double, _ paint: CellPaint, tint: Bool) 
 
 private func sleep(_ cell: SleepCell, _ ground: CellGround, line: Double) -> String {
     let paint = cell.paint(on: ground)
-    var out = body(SleepCell.outline, paint, line: line)
+    var out = body(SleepCell.outline, paint, line: line, fillFrom: cell.fillFrom)
     let cap = stroke(paint.capLine, line)
     out += path(closed(SleepCell.capCloth), paint.cap, cap) + path(closed(SleepCell.capBand), paint.cap, cap)
     out += circle(SleepCell.capBobble.centre.x, SleepCell.capBobble.centre.y, SleepCell.capBobble.radius, paint.cap, cap)
     for x in CellBox.eyes {
         switch cell.eyes {
         case .shut: out += eye(.shut, x, paint, tint: ground == .tint)
-        case .half: out += eye(.half, x, paint, tint: ground == .tint)
+        case .half:
+            let (y, sizes) = (CellBox.eyeHeight, LidEye.sleep)
+            out += path(underLid(x, y, LidEye.radius), ground == .tint ? nil : .white, stroke(paint.ink, sizes.line, scaled: true))
+            out += path(underLid(x, y + sizes.pupilDrop, sizes.pupil), paint.ink) + lid(x, y, sizes.lid, paint)
         case .awake:
             let awake = SleepCell.awakeEye
             out += circle(x, CellBox.eyeHeight, awake.radius, ground == .tint ? nil : .white, stroke(paint.ink, awake.line, scaled: true))
@@ -130,7 +144,7 @@ private func load(_ cell: LoadCell, _ choice: LoadColour, _ ground: CellGround, 
 /// Tor's body as it is, in the cells' colours, with his arms where the place has room.
 private func tor(_ tor: Tor, _ place: Tor.Place, _ ground: CellGround, line: Double) -> String {
     guard case .today(let band?) = tor.state else { return "" }
-    let paint = CellPaint(CellLook.colour(band), on: ground)
+    let paint = CellPaint(CellLook.colour(band), pale: CellLook.pale(band), on: ground)
     var out = ""
     if let pose = tor.pose(at: place) {
         let pen = stroke(paint.line ?? paint.body, line)
@@ -139,9 +153,9 @@ private func tor(_ tor: Tor, _ place: Tor.Place, _ ground: CellGround, line: Dou
         }
         for arm in [pose.arm, pose.arm.mirrored] { out += circle(arm.fist.x, arm.fist.y, Tor.fist, paint.body, pen) }
     }
-    out += body(Tor.outline(), paint, line: line)
-    out += CellBox.eyes.map { eye(tor.eyes, $0, paint, tint: ground == .tint) }.joined()
-    return out + number(tor.number, tor.numberSize, paint)
+    out += body(tor.body, paint, line: line, fillFrom: tor.fillFrom)
+    out += CellBox.eyes.map { eye(tor.eyes, $0, paint, tint: ground == .tint, y: tor.eyeHeight) }.joined()
+    return out + number(tor.number, tor.numberSize, paint, baseline: tor.baseline)
 }
 
 private func ground(_ name: String) -> CellGround {
