@@ -936,6 +936,7 @@ It is twist 1 of `docs/design/jan01-body-age`: the age as an estimate, the pace,
 
 - **The level counts his VO2 max.** So the VO2 max row is what the watch read, and "Level from your band" is the difference. A new VO2 max from the watch moves those two rows and not the age. The page says so, and never asks him to raise it.
 - **With no level there is no age.** The page then asks for the band's age with its one filled button.
+- **The pace's words are from the two ages.** "Better", "worse" or "matched" is `monthAge` against `age`, never a reading of the pace. So the page holds none of the pace's numbers.
 - **No input comes in slowly.** An input either has its 15 days or it has not. With too little data the page lists each one's days.
 - **The level is kept with more than the calculation needs:** the day it was typed, `read`, and the level before it, which Undo brings back.
 

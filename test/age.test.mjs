@@ -97,7 +97,7 @@ test('the page has the age as an estimate, the pace, and a row for each input th
   assert.match(text, /Give or take 2 years, so watch the trend more than the number\. Not a medical test\./);
   assert.match(text, /0\.5x\. Your last 30 days were better than your 6 months\./);
   assert.match(text, /Last 6 months 37\.1 years Last 30 days alone 36\.7 years/);
-  assert.match(text, /Nothing has tested this number yet\./);
+  assert.match(text, /It is not proven: it is fitted to one band’s numbers\./);
   const rows = lines(app);
   assert.deepEqual(rows.map(r => r.said.split(/[.,]/)[0]), ['Lifting', 'Resting heart rate', 'Hours asleep', 'Easy cardio',
     'VO2 max', 'Sleep on time', 'Steps', 'Hard cardio', 'Lean mass', 'Level from your band', 'Heart rate variability']);
@@ -114,8 +114,11 @@ test('the page has the age as an estimate, the pace, and a row for each input th
 test('the pace is the number the app gives, with no factor of its own in the page', async () => {
   const app = await open(bodyAgeReply(WEEK, { pace: 2.4, monthAge: 37.2 }));
   assert.match(words(app.screen()), /2\.4x\. Your last 30 days were worse than your 6 months\./);
-  app.answer(bodyAgeReply(WEEK, { pace: 1, monthAge: 37.1 }));
-  assert.match(words(app.screen()), /1\.0x\. Your last 30 days matched your 6 months\./);
+  // the words are from the two ages: a month like the 6 months is matched, whatever pace that is
+  app.answer(bodyAgeReply(WEEK, { pace: .5, monthAge: 37.1 }));
+  assert.match(words(app.screen()), /0\.5x\. Your last 30 days matched your 6 months\./);
+  app.answer(bodyAgeReply(WEEK, { pace: 1, monthAge: 38.5 }));
+  assert.match(words(app.screen()), /1\.0x\. Your last 30 days were worse than your 6 months\./);
   app.answer(bodyAgeReply(WEEK, { pace: undefined, monthAge: undefined, monthMissing: ['steps'] }));
   assert.match(words(app.screen()), /No pace yet\./);
 });

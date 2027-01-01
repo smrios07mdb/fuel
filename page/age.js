@@ -127,12 +127,13 @@ function ageHero(a){
 function agePace(a){
   const kicker='Pace of ageing: your last 30 days against your 6 months',x=a.pace;
   if(!isNum(x))return rcard(kicker,'No pace yet.',rnote('It needs more readings in your last 30 days.'));
-  const word=x<.95?'were better than':x>1.05?'were worse than':'matched';
+  // from the two ages, not from the pace: which pace a month like the 6 months gives is the app's to say
+  const by=a.monthAge-a.age,word=Math.abs(by)<.05?'matched':by<0?'were better than':'were worse than';
   return rcard(kicker,`${x.toFixed(1)}x. Your last 30 days ${word} your 6 months.`,
     `<div class="rbar pacebar" role="img" aria-label="Pace ${x.toFixed(1)}x, on a line from minus 1x to 3x"><div class="rtrack"></div><i class="onex"></i><div class="mk" style="left:calc(${(x+1)/4*100}% - 6px)">${arrow(false)}</div></div>
     <div class="ends ends3" aria-hidden="true"><span>−1x, slower</span><span>1x</span><span>3x, faster</span></div>
     <div class="rsums">${rsum('Last 6 months',a.age.toFixed(1)+' years')}${rsum('Last 30 days alone',a.monthAge.toFixed(1)+' years')}</div>
-    <p class="note">At 1x your body ages a year in a year. Pace tells how the last month went, not what comes next. Nothing has tested this number yet.</p>`);
+    <p class="note">At 1x your body ages a year in a year. Pace tells how the last month went, not what comes next. It is not proven: it is fitted to one band’s numbers.</p>`);
 }
 /* each input: its name, the unit under it, how a value is written, its drawing and the page it opens */
 const whole=v=>commas(Math.round(v));
