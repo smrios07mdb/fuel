@@ -13,7 +13,8 @@ const HEART = 'M16 28C6.500 21.500 4 16 4 12.500a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0
 const WAVE = x => `<path d="M${x} 1.800q-2.200 1.700 0 3.400t0 3.400" ${L} ${thin(2)}/>`;
 
 /* Tor, as the workout drawings have him (`WORKOUT_ICONS` in page/today.js): a wobbly round cell with two eyes and a
-   smile, and ink arms and legs that end in a fist or a foot. Here he is lilac, never lime, and never holds a number.
+   smile. Where he has arms or legs, they are ink lines that end in a fist or a foot. Here he is lilac, or pale violet
+   asleep, never lime, and never holds a number.
    r: half his width. eyes: open, happy or shut. look: moves the face sideways. mouth: false for none */
 export const TOR = 'lilac';
 const body = (x, y, r, fill) => `<path d="M${Array.from({ length: 48 }, (_, i) => { const t = 2 * Math.PI * i / 48, q = r * (1 + (1.1 * Math.sin(3 * t + .6) + .6 * Math.sin(5 * t + 1.2)) / 26.2); return n(x + q * Math.cos(t)) + ' ' + n(y + q * Math.sin(t)); }).join('L')}Z" ${f(fill)}/>`;
@@ -28,14 +29,16 @@ const end = d => d.trim().split(/[ ,LQ]+/).slice(-2).map(Number);
 const arm = (d, fill = TOR) => { const [x, y] = end(d); return `<path d="${d}" ${L}/><circle cx="${x}" cy="${y}" r="2.200" ${f(fill, 1.8)}/>`; };
 const leg = (d, turn = 0, fill = TOR) => { const [x, y] = end(d); return `<path d="${d}" ${L}/><ellipse cx="${x}" cy="${n(y + .5)}" rx="2.900" ry="1.900" transform="rotate(${turn} ${x} ${y})" ${f(fill, 1.8)}/>`; };
 
+const ASLEEP = fill => `<rect x="1.800" y="19" width="28.400" height="10.500" rx="5" ${f('white')}/>${tor(14.500, 15, 9.4, { eyes: 'shut', fill, turn: -6 })}${ZED(24.500, 2.500)}`;
+
 // [id, name on the list, option a: [what it is, why it fits, drawing, where it comes from], option b: the same]
 // Option a is the one recommended.
 export const FINAL = [
   ['hrv', 'Heart rate variability',
     ['A nerve cell, as a star', 'The vagus nerve slows the heart between beats. More of its signal, more variability.',
       `<path d="M16.500 16.500q7 2.500 8 8" ${L}/><circle cx="25" cy="26" r="3.300" ${f('lilac')}/><path d="M12.500 2l2.700 5.400 5.800-2.200-2.200 5.800 5.200 3.200-5.800 2 .800 6.300-5.500-3.500-5 4.500.500-6.700-6-1.300 4.800-3.800-2.800-5.900 6 2.200z" ${f('lilac')}/><circle cx="12.800" cy="12.800" r="2.300" ${DOT}/>`, 'B, kept'],
-    ['A nerve cell and its wire', 'The same cell, with the beads of fat that speed its signal down the wire.',
-      `<path d="M9.500 9.500L3 3.500M9.500 9.500L2 12M9.500 9.500l2-7.500M9.500 9.500l-4 7.500M9.500 9.500l8-5" ${L}/><path d="M12 12l17 17" ${L}/><circle cx="9.500" cy="9.500" r="5.600" ${f('lilac')}/><circle cx="9.500" cy="9.500" r="2" ${DOT}/>${[17.2, 22.4, 27.6].map(c => `<rect x="${n(c - 2.9)}" y="${n(c - 2.5)}" width="5.800" height="5" rx="2.300" transform="rotate(45 ${c} ${c})" ${f('white', 2)}/>`).join('')}`, 'A, redrawn'],
+    ['A nerve cell and its wire', 'The same cell, with two of the beads of fat that speed its signal down the wire.',
+      `<path d="M9.500 9.500L3 3.500M9.500 9.500L2 12M9.500 9.500l2-7.500M9.500 9.500l-4 7.500M9.500 9.500l8-5" ${L}/><path d="M12 12l18 18" ${L}/><circle cx="9.500" cy="9.500" r="5.600" ${f('lilac')}/><circle cx="9.500" cy="9.500" r="2" ${DOT}/>${[18, 25.5].map(c => `<rect x="${n(c - 3.5)}" y="${n(c - 2.9)}" width="7" height="5.800" rx="2.900" transform="rotate(45 ${c} ${c})" ${f('white', 2)}/>`).join('')}`, 'A, redrawn'],
   ],
   ['resting', 'Resting heart rate',
     ['The heart', 'The muscle the number counts, with its two great vessels.',
@@ -69,7 +72,7 @@ export const FINAL = [
   ],
   ['asleep', 'Hours of sleep',
     ['Tor, asleep', 'He dozes pale, as he does elsewhere in the app.',
-      `<rect x="1.800" y="19" width="28.400" height="10.500" rx="5" ${f('white')}/>${tor(14.500, 15, 9.4, { eyes: 'shut', fill: 'violet-tint', turn: -6 })}${ZED(24.500, 2.500)}`, 'new, Tor'],
+      ASLEEP('violet-tint'), 'new, Tor'],
     ['The brain, asleep', 'Sleep is the brain at work: it is the brain that counts the hours.',
       `<path d="M19.500 21l5 7.500-4 2-4.500-8" ${f('white')}/><path d="M3 18c-2.200-3.700 0-8.500 4-9.500 1.500-3.200 6.500-4.200 9.500-2 3.500-1.500 8 .500 8.500 4.200 3 1.500 3.500 6.300 1 8.800-1 2.500-4 3.500-6.500 2.500-2 2.200-6 2.200-8 .700-3.500 1-7.500-1-8.500-4.700z" ${f('violet-tint')}/><path d="M9.500 13q3-1.500 5 1M17 10.500q0 3.500 3.500 4.500M8.500 18.500q3.500 1.500 6-1" ${L} ${thin(2)}/>${ZED(25, 1.800)}`, 'A, bolder'],
   ],
@@ -82,22 +85,22 @@ export const FINAL = [
   ['wrist', 'Wrist temperature',
     ['The wrist, with the watch on it', 'The watch reads the skin of the wrist. Blood carries the body’s heat there.',
       `${(() => {
-        const parts = [['M10.800 14V8.500', 2.7], ['M14.500 14V5.300', 2.7], ['M18.200 14V5.800', 2.7], ['M21.800 14.500V9', 2.7], ['M9.500 19L5.300 15', 2.9], ['M11 13.500h10.500v6H11z', 5], ['M16.300 21V34', 6.5]];
+        const parts = [['M10.800 14V8.500', 2.7], ['M14.500 14V5.300', 2.7], ['M18.200 14V5.800', 2.7], ['M21.800 14.500V9', 2.7], ['M9.500 19L5.300 15', 2.9], ['M11 13.500h10.500v6H11z', 5], ['M16.300 21V26.200', 6.5]];
         return parts.map(([d, w]) => `<path d="${d}" fill="none" class="k" style="stroke-width:${w + 5}"/>`).join('') + parts.map(([d, w]) => `<path d="${d}" style="fill:${d.endsWith('z') ? 'var(--pink)' : 'none'};stroke:var(--pink)" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
       })()}<rect x="10" y="23.800" width="12.600" height="4.400" rx="1.600" ${f('white', 2)}/><rect x="13.300" y="22.600" width="6" height="6.800" rx="1.800" ${f('lilac', 2)}/>`, 'new'],
-    ['Tor, warm', 'He stands by a thermometer and gives off heat. His cheeks are pink at any reading.',
-      `${WAVE(8)}${WAVE(14.500)}${tube('M26.800 4.500V20', 'white', 2.4)}<circle cx="26.800" cy="22" r="3.400" ${f('pink', 2)}/>${tor(12, 19.800, 9)}<circle cx="6.600" cy="21.600" r="1.800" style="fill:var(--pink)"/><circle cx="17.400" cy="21.600" r="1.800" style="fill:var(--pink)"/>`, 'new, Tor'],
+    ['Tor, warm', 'He gives off heat, as the skin of the wrist does.',
+      `${WAVE(9.500)}${WAVE(16)}${WAVE(22.500)}${arm('M7.500 21.500L3.800 25')}${arm('M24.500 21.500L28.200 25')}${tor(16, 20.500, 9.300)}`, 'new, Tor'],
   ],
   ['vo2max', 'VO2 max',
     ['A red blood cell', 'It carries the oxygen. VO2 max is how much your body can use.',
-      `<g transform="rotate(-18 14.500 18.500)"><ellipse cx="14.500" cy="18.500" rx="11.800" ry="9.200" ${f('pink')}/><ellipse cx="14.500" cy="18.500" rx="5.800" ry="3.700" ${f('pink-tint')}/></g><circle cx="26" cy="4.800" r="3" ${f('aqua', 2)}/><circle cx="29.500" cy="11.500" r="1.700" ${f('aqua', 2)}/>`, 'A, bolder'],
+      `<g transform="rotate(-18 14.500 18.500)"><ellipse cx="14.500" cy="18.500" rx="11.800" ry="9.200" ${f('pink')}/><ellipse cx="14.500" cy="18.500" rx="5.800" ry="3.700" ${f('pink-tint')}/></g><circle cx="26" cy="4.800" r="3" ${f('aqua', 2)}/><circle cx="28.800" cy="11.500" r="1.600" ${f('aqua', 2)}/>`, 'A, bolder'],
     ['Haemoglobin', 'The four-part protein in blood. Each part holds one oxygen.',
       `${[[10.3, 10.3], [21.7, 10.3], [10.3, 21.7], [21.7, 21.7]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7.200" ${f('pink')}/>`).join('')}${[[10.3, 10.3], [21.7, 10.3], [10.3, 21.7], [21.7, 21.7]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.600" ${f('aqua', 1.8)}/>`).join('')}`, 'B, kept'],
   ],
 ];
 
-/** Tor twice, for the note on his colour: lilac as drawn here, and lime as the ATP cell and the workout drawings have him. */
-export const TOR_SAMPLE = fill => `${leg('M13 20L12.500 25', 0, fill)}${leg('M19 20L19.500 25', 0, fill)}${arm('M7.800 14.500L4.800 18.500', fill)}${arm('M24.200 14.500L27.200 18.500', fill)}${tor(16, 13.500, 9, { fill })}`;
+/** Tor asleep in any colour, for the note on his colour: pale violet as drawn here, and lime as the ATP cell has him. */
+export const TOR_SAMPLE = ASLEEP;
 
 export const COLOURS = '--ink:#14102B;--white:#FFFFFF;--violet:#5B2EFF;--pink:#FF9BDD;--lilac:#B5A1FF;--aqua:#3DDBCB;--lime:#C6F432;--sun:#FFC83D;--violet-tint:#E4DAFF;--pink-tint:#FFE4F5;--muted:#4A4563';
 /** The square of set A: pale pink with an ink edge. size is its side; the drawing fills 0.78 of it, with a line of 2.5 in its box of 32. */

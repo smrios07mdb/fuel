@@ -31,7 +31,7 @@ const option = (ic, i, ab) => {
   return `<div class="opt"><div class="sizes"><span>${square(art, 96)}</span>${square(art, 36)}${square(art, 24)}</div>
 <p class="id"><b>${i + 1}${ab}</b>${ab === 'a' ? '<i>Recommended</i>' : ''}</p><p class="what"><b>${what}</b></p><p class="why">${why}</p><p class="from">${from}</p></div>`;
 };
-const chip = (tone, text) => `<span class="chip ${tone}">▲ ${text}</span>`;
+const chip = (tone, text, way = '▲') => `<span class="chip ${tone}">${way} ${text}</span>`;
 const SHEET = `<!doctype html><meta charset="utf-8"><style>${FONTS}
 :root{${COLOURS}}
 *{box-sizing:border-box;margin:0}
@@ -58,9 +58,9 @@ ${SQUARE_CSS}
 <p class="lead">All twenty sit in the same pale square. Each is shown large, at 36 points as on Today’s list, and at 24 as in the Edit list. The line is bolder and the shapes rounder than in the first square set. Answer with one for each number, such as “1a, 2b”.</p>
 <div class="grid">${FINAL.map((ic, i) => `<section class="num"><h2>${i + 1} ${ic[1]}</h2><div class="pair">${option(ic, i, 'a')}${option(ic, i, 'b')}</div></section>`).join('')}</div>
 <section class="tor"><h2>Tor is lilac here, not lime</h2>
-<p>Tor is in four drawings: walking, asleep, on the scale and warm. On this list lime is the chip that says good, and lime is also Tor’s colour when ATP says go. A lime Tor beside a yellow chip would say two things at once. In lilac he says nothing about the number. He has arms and legs, and never a number in him, so he is not the ATP cell.</p>
-<div class="rows"><figure><div class="mock">${square(TOR_SAMPLE('lime'), 36)}<span>Weight</span><span class="v">176.8</span>${chip('look', '0.9')}</div><figcaption>Not this: a lime Tor reads as good, and the chip says look again.</figcaption></figure>
-<figure><div class="mock">${square(TOR_SAMPLE('lilac'), 36)}<span>Weight</span><span class="v">176.8</span>${chip('look', '0.9')}</div><figcaption>This: lilac Tor, and only the chip speaks.</figcaption></figure></div></section>`;
+<p>Tor is in four drawings: walking, asleep, on the scale and warm. On this list lime is the chip that says good, and lime is also Tor’s colour when ATP says go. A lime Tor beside a yellow chip would say two things at once. Lilac, or pale violet asleep, says nothing about the number. He never holds a number and is never lime, orange or red, so he is not the ATP cell.</p>
+<div class="rows"><figure><div class="mock">${square(TOR_SAMPLE('lime'), 36)}<span>Hours of sleep</span><span class="v">6:40</span>${chip('look', '35 min', '▼')}</div><figcaption>Not this: a lime Tor reads as good, and the chip says look again.</figcaption></figure>
+<figure><div class="mock">${square(TOR_SAMPLE('violet-tint'), 36)}<span>Hours of sleep</span><span class="v">6:40</span>${chip('look', '35 min', '▼')}</div><figcaption>This: a pale Tor, and only the chip speaks.</figcaption></figure></div></section>`;
 
 /* ---------- the real page ---------- */
 const STYLE = `${SQUARE_CSS}nav{display:none}.numrow>.hi{margin-right:2px}.numrow.off>.hi{opacity:.55}`;

@@ -14,7 +14,7 @@ Sergio said on Jan 1, 2027, about the two sets below: "i like in the square, but
 
 | Number | a, recommended | b | Why a |
 | --- | --- | --- | --- |
-| 1 Heart rate variability | A nerve cell, as a star | A nerve cell and its wire | One bold shape. At 24 points the wire's beads turn into a chain |
+| 1 Heart rate variability | A nerve cell, as a star | A nerve cell and its wire | One bold shape. The wire makes b the busier of the two |
 | 2 Resting heart rate | The heart, with its two great vessels | The heart and its pacemaker | The vessels make it the organ, not a like button |
 | 3 Breathing rate | The lungs | Air sacs | Lungs say breathing at a glance. The sacs can read as a flower |
 | 4 Sleep on time | The eye, with the hour in it | A heavy eyelid under a moon | It says body and clock in one drawing. The eyelid says sleepy, which is closer to hours of sleep |
@@ -22,7 +22,7 @@ Sergio said on Jan 1, 2027, about the two sets below: "i like in the square, but
 | 6 Burn from your watch | A mitochondrion, as a bean | A mitochondrion at work, cut open | One line inside it, so it holds at 24 points |
 | 7 Hours of sleep | Tor, asleep | The brain, asleep | Sleep is read at once from a sleeping face |
 | 8 Weight | Tor on the scale | A flexed arm | A scale is the number and nothing more. The arm says strength, which the number does not measure |
-| 9 Wrist temperature | The wrist, with the watch on it | Tor, warm, by a thermometer | The hand stays clear at 24 points. Warm Tor is busy there, and may read as a fever |
+| 9 Wrist temperature | The wrist, with the watch on it | Tor, warm | The wrist is where the watch reads it. Warm Tor says heat, but not where |
 | 10 VO2 max | A red blood cell with oxygen | Haemoglobin | The cell has one clear outline. Haemoglobin's four parts can read as buttons |
 
 ### What changed from round 2
@@ -39,9 +39,9 @@ Sergio said on Jan 1, 2027, about the two sets below: "i like in the square, but
 
 Tor is in four of the twenty: 5a walking, 7a asleep, 8a on the scale and 9b warm. Three are in the recommended ten.
 
-- **He is lilac, not lime.** On this list lime is the chip that says good, and lime is also Tor's colour when ATP says go. A lime Tor beside a yellow chip would say two things at once. The last part of the picture above shows both.
+- **He is lilac, not lime.** On this list lime is the chip that says good, and lime is also Tor's colour when ATP says go. A lime Tor beside a yellow chip would say two things at once. The last part of the picture above shows both, on hours of sleep.
 - **Asleep he is pale violet,** as dozing Tor is in `docs/look-culture.md`.
-- **He is not the ATP cell.** He has arms and legs, never a number in him, and never lime, orange or red.
+- **He is not the ATP cell.** He never holds a number, and he is never lime, orange or red. Walking, on the scale and warm he also has arms. Asleep he has none, so there his pale colour and the missing number are what set him apart.
 - **Left out of heart rate variability, resting heart rate, breathing rate and VO2 max.** Those count a nerve, a heart, lungs and blood. Tor has none of them, and the real part is clearer.
 - **Left out of sleep on time.** A second sleeping Tor would be mistaken for hours of sleep.
 - **Left out of burn.** The mitochondrion is already the weight Tor lifts in the workout drawings.
@@ -51,8 +51,7 @@ Tor is in four of the twenty: 5a walking, 7a asleep, 8a on the scale and 9b warm
 
 - **5a, Tor walking.** The Walk workout drawing is also Tor walking. There he is lime on aqua and leads a small cell. If the two are too close, 5b is the answer.
 - **8a, Tor on the scale.** At 24 points his face is two dots. The outline still reads as someone on a scale.
-- **9b, warm Tor.** Busy at 24 points. A thermometer and pink cheeks can read as a fever when the number is usual.
-- **1b.** The beads on the wire read as a chain at 24 points.
+- **9b, warm Tor.** The heat above him is three thin lines. At 24 points they are fine, and he then reads as Tor alone.
 - **2b.** The ring round the pacemaker can read as an eye.
 - **7a.** The pillow can read as a cloud. Either says sleep.
 - **8b.** The fist is a plain ball.
@@ -213,7 +212,7 @@ VoiceOver skips every icon, on the list, in the Edit list and on the number's pa
 
 These are for the ten he picks, in the square, with no icons on the watch.
 
-1. **The drawings.** Put the ten he picks from `source/final.mjs` into `BODY_ICONS` in `page/today.js`, under the names `NUMS` gives each number. Weight, hours of sleep and sleep on time get names of their own: the scale, the sleeping face and the clock stay where other screens use them. So `BODY_ICONS` goes from 20 names to 23, and `NUMS` points sleep on time at its new name.
+1. **The drawings.** Put the ten he picks from `source/final.mjs` into `BODY_ICONS` in `page/today.js`, under the names `NUMS` gives each number. Weight, hours of sleep and sleep on time get names of their own: the scale, the sleeping face and the clock stay where other screens use them. So `BODY_ICONS` goes from 20 names to 23, and `NUMS` points all three numbers at their new names.
    - Write each drawing out as plain paths and shapes. `final.mjs` builds them with small helpers (`f`, `tube`, `tor`, `arm`, `leg`), which the page does not have.
    - A picked drawing with Tor uses his outline from the page (`TOR_BODY`), in lilac, or pale violet asleep. Never lime, orange or red, and never a number.
    - Put the same ten into `ICONS` in `docs/body/source/gen.py`, which draws the sheet of Body icons. The test "every Body icon is the drawing in docs/body/source/gen.py" in `test/today.test.mjs` checks every path and shape of `BODY_ICONS` against that script.
