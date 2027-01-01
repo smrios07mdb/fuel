@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { test, expect, setUpPhone, bodyPhone, tab, fill, progressScreen, savedFoods, setText } from './phone.mjs';
 import { openEx, openSet, dots, more, dayDots, shut, tickSet, fromDay, warmBox } from './train-page.mjs';
 import { bodyDay, bodyHalf, bodyLoad, bodyMonth, bodyMoved, bodyReading, bodySleep, bodyWeek, bodyWorkout,
-  emptyDay, learningDay, liveRecord, loadDay, sleepDay } from './made-up-body.mjs';
+  emptyDay, learningDay, liveNow, loadDay, sleepDay } from './made-up-body.mjs';
 
 const TODAY = '2030-01-15';
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
@@ -210,11 +210,15 @@ for (const [width, height] of [[390, 844], [375, 812], [320, 693]]) {
         await look(page, `ATP, ${name}`);
         await page.evaluate(() => A.readyClose());
       }
-      // the watch's live number beside the morning's
-      await answer(bodyDay(TODAY, { live: liveRecord(TODAY, new Date(TODAY + 'T11:40:00').getTime()) }));
-      await page.evaluate(() => A.readyOpen());
-      await look(page, 'ATP, with a live number');
-      await page.evaluate(() => A.readyClose());
+      // the live number beside the morning's: just worked out, in another colour than the morning's, and hours old
+      for (const [what, shown, time, more] of [['a live number', 64, '11:40', {}], ['another colour now', 39, '11:40', {}],
+        ['another colour after a Rest morning', 78, '11:40', { ready: 31, band: 'Rest', loadFrom: 0, loadTo: 10.5 }], ['an old number', 64, '08:40', {}]]) {
+        await answer(bodyDay(TODAY, { ...more, liveNow: liveNow(TODAY, new Date(`${TODAY}T${time}:00`).getTime(), shown) }));
+        await look(page, `Today, with ${what}`);
+        await page.evaluate(() => A.readyOpen());
+        await look(page, `ATP, with ${what}`);
+        await page.evaluate(() => A.readyClose());
+      }
       await page.evaluate(() => A.bodyWeekOpen());
       for (const [span, reply] of [['week', bodyWeek], ['month', bodyMonth], ['half', bodyHalf]]) {
         await page.evaluate(s => A.bodySpan({ s }), span);

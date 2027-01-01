@@ -2,7 +2,7 @@
 // Sleep, Load, a workout and ATP, at both iPad mini sizes and in the states with less to show. All data here is made up.
 import { readFileSync } from 'node:fs';
 import { test, expect, bodyPhone, audit } from './phone.mjs';
-import { atpDays, bodyDay, bodyLoad, bodyMoved, bodyReading, bodySleep, bodyWorkout, learningDay, liveRecord, loadDay, sleepDay } from './made-up-body.mjs';
+import { atpDays, bodyDay, bodyLoad, bodyMoved, bodyReading, bodySleep, bodyWorkout, learningDay, liveNow, loadDay, sleepDay } from './made-up-body.mjs';
 
 const TODAY = '2030-01-15', NOW = TODAY + 'T14:10:00';
 const PROGRAM = JSON.parse(readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8'));
@@ -11,7 +11,7 @@ const IPAD = { upright: [744, 1133], sideways: [1133, 744] };
 const READINGS = ['hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn', 'wrist', 'vo2max', 'weight'];
 const CAUSED = ['hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn'];
 const time = (h, m) => new Date(2030, 0, 15, h, m).getTime();
-const atpDay = bodyDay(TODAY, { ...loadDay(TODAY), live: liveRecord(TODAY, time(14, 5)), week: atpDays(TODAY) });
+const atpDay = bodyDay(TODAY, { ...loadDay(TODAY), liveNow: liveNow(TODAY, time(14, 5)), week: atpDays(TODAY) });
 
 // Every page: the day it opens from, what is tapped on Today, its answers, and the small words of the cards in each column.
 // A page's first card has none.
@@ -45,7 +45,7 @@ const PAGES = {
     day: loadDay(TODAY), tap: '#myday .row:has-text("Push day")', answer: p => p.answerWorkout(bodyWorkout(loadDay(TODAY), 'Strength training')),
   },
   atp: {
-    left: ['Right now', 'Today', 'Tonight', 'How ATP is worked out'], right: ['Last 7 days', 'What made this morning’s 72'],
+    left: ['What moves it', 'Today', 'Tonight', 'How ATP is worked out'], right: ['This morning', 'Last 7 days'],
     day: atpDay, tap: '.cell .ccol >> nth=1', answer: async () => {},
   },
 };
