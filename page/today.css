@@ -374,6 +374,6 @@ button.why:active{background:var(--press);box-shadow:-10px 0 0 var(--press),10px
 .agefield .field,.openrow .field{margin:0 0 12px}
 .openrow .field input.agebad,.agefield input.agebad{background:var(--coral-tint)}
 .ageerr{margin:0 0 12px;font-weight:700}
-.openrow .textbtn.undo{display:block;margin:0 0 6px;padding:0;text-align:left}
+.openrow .textbtn.undo{display:block;margin:0 0 6px;padding:0;background:none;text-align:left}
 .bcard.tight{padding-top:2px;padding-bottom:2px}
 .bcard.tight .row{margin:0;padding:10px 0;border-top:0}
