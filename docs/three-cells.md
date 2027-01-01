@@ -106,6 +106,33 @@ Each page on a good, a medium and a bad day, before and after: [Sleep](three-cel
 
 Other places Today opens were looked at, and draw no old cell: the page of a health reading, the page of a workout, and the week view but for its Tors and dots above. The small Sleep and Load icons beside a reading's name stay as they are ("Left as it is").
 
+## The charts of Sleep and Load
+
+Sergio, Dec 31, 2026, asked about the charts still in pink under a cell of another colour: "Match each score's color". So the charts of Load and Sleep take the colour of their score. The pictures are in `docs/design/dec31-after-the-week`, fix 2.
+
+**Load.** A part that shows one day's Load has the colour the Load cell has for it. A part that shows other days has Load's chosen colour, and red for a day over its aim.
+
+| Part | Inside or under the aim | Over the aim | No aim |
+| --- | --- | --- | --- |
+| The Load cell, for comparison | Load's colour | red | lilac |
+| Load page, "Today so far": the dot at the end of the line | Load's colour | red | lilac |
+| Load page, "Today so far": the area under the line | Load's pale colour | Load's pale colour: the day got there inside its aim | Load's pale colour |
+| ATP opened, "Aim for Load": the part done so far | Load's colour | red | lilac. The heading is then "Load 12.6" and the bar has no aim marks |
+| Load page, "How it has moved": the bar of a day | Load's colour | red, and so is "over that day's aim" in the key | Load's colour: the chart does not know which days had no aim |
+| The week view: the Load bars and "Load" in the key, in a week, a month and 6 months | Load's colour | Load's colour: this chart marks no day as over its aim | Load's colour |
+
+**Sleep.** Sleep's charts are blue at every score.
+
+| Part | Colour |
+| --- | --- |
+| Sleep page, "How it has moved": the bars of the nights | Sleep blue, on a good, a medium and a bad night |
+| Sleep page, "How 62 adds up": the bar of the points for hours | Sleep blue, at every score |
+| The Sleep cell, and the bar under it on Today | as before: blue, orange on a medium night, red on a bad one |
+
+So on a medium night an orange cell stands over blue charts. That is meant. The cell tells last night's score. The bars are hours asleep of seven nights, and the page does not get the score of each of those nights.
+
+**Unchanged.** "Today's aim" stays lime, as it is the aim and not the Load. The stages of last night keep violet, pink and aqua: they are parts of one night, not the score. The pages of the health readings stay pink, the colour of a body reading. "What made 12.6" on the Load page stays lime and pink, which tells the workouts apart. Every bar keeps its ink border and its number, so no value is told by colour alone.
+
 ## Tor's arms
 
 [The three poses](three-cells/settled/0-the-three.png), on sheet 0. Sergio, Dec 30, 2026: "I like #3 and the arms on tor".

@@ -270,7 +270,7 @@ Opens from the Load cell. From top to bottom:
 2. **Today so far.** Load through the day as a line, with the aim as a lime band and a usual day as a thin line.
 3. **What made 12.6.** Each workout's share of the day's effort, and the rest of the day. "How Load is worked out" says why Loads do not add up. The shares and the walk estimate come from Load's own rule, so they are not the Loads divided by each other.
 4. **Why the aim is 11.5 to 14.5.** The ATP word, the usual Load and the spread.
-5. How it has moved, with days over their aim in coral and the words "over that day's aim". Then what you can do.
+5. How it has moved, in Load's chosen colour, with days over their aim in red and the words "over that day's aim". Then what you can do. The colours of every chart of Load and Sleep are in `docs/three-cells.md`, "The charts of Sleep and Load".
 
 ### Task 6, as built
 
