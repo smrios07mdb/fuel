@@ -847,12 +847,22 @@ function scoresArrived(reply){
   scores=r&&r.ok&&Array.isArray(r.days)?r:{ok:false};
   if(onHealthPage())showAdded();
 }
-/* Apple's scores, typed on the watch (docs/body.md, "Apple's score beside ours"). The app keeps them and makes the file */
+/* Apple's scores, typed on the watch or read from a screenshot (docs/body.md, "Apple's score beside ours"). The app keeps
+   them and makes the file */
 let sharing=false;
+/* the one setup of the double tap (apple/Phone/LogReadiness.swift). An iOS that cannot do it gets no steps */
+const doubleTap=()=>window.fuelApp&&window.fuelApp.doubleTap?`<details id="doubletap"><summary>Log it with a double tap on your iPhone</summary>
+    <p class="note" style="margin:0 0 12px">Set this up once. It takes about 2 minutes.</p>
+    <a class="btn full" style="margin-bottom:14px;text-decoration:none" href="shortcuts://create-shortcut">Start a new shortcut</a><ol>
+    <li>In the new shortcut, tap Edit if there is no search field. Search for “Take Screenshot” and tap it.</li>
+    <li>Search for “Log Apple’s Readiness” and tap it. It is linked to the screenshot by itself, and the shortcut is saved.</li>
+    <li>In the iPhone’s Settings, open Accessibility, Touch, Back Tap, Double Tap. Under Shortcuts, pick “Log Apple’s Readiness”.</li></ol>
+    <p class="note" style="margin:0 0 12px">Then, a few times a day: open Readiness in the Health app and double tap the back of your iPhone. mTOR says what it read, with Undo.</p>
+    <p class="note" style="margin:0 0 14px">If iOS asks the first time, tap Always Allow. The picture is read on this phone, and never saved or sent.</p></details>`:'';
 function appleHTML(){
   if(!window.fuelHealth.apple)return '';
   let a=null;try{a=window.fuelHealth.apple()}catch(e){}
-  const box=x=>`<div style="margin-top:24px" id="apple">${sech('Apple’s score','from your watch')}<div class="stack">${x}</div></div>`;
+  const box=x=>`<div style="margin-top:24px" id="apple">${sech('Apple’s score',doubleTap()?'from your watch or iPhone':'from your watch')}<div class="stack">${x}${doubleTap()}</div></div>`;
   if(!a)return box(failBox('Your saved scores could not be read.',tryAgain('appleAsk')));
   if(!a.count)return box('<p class="note">None saved yet. On your watch, open Body and tap “What does Apple say?” at the foot.</p>');
   const days=a.first===a.last?`on ${shortDate(a.first)}`:`from ${shortDate(a.first)} to ${shortDate(a.last)}`;
