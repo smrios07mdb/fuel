@@ -2,7 +2,7 @@
 
 A design, Dec 31, 2026. Drawings and a spec. All numbers are made up.
 
-**Built:** the list of part 1 with every state of part 2 (build tasks 1 and 2). The watch face parts are not.
+**Built:** the list of part 1 with every state of part 2 (build tasks 1 and 2), and the watch face parts of part 3 (build tasks 3 and 4). Task 5 is not.
 
 Sergio asked on Dec 31, 2026, about the iPhone's "Health today, against usual" list: "Let's add all these stats to the watch in the main face." This reads it as the first screen of the watch app, Body. The watch face itself is drawn too, in part 3.
 
@@ -12,6 +12,8 @@ One size: Apple Watch Ultra, 211 by 257 points. Light first, then Black. No text
 | --- | --- |
 | [built/1-main-screen.png](built/1-main-screen.png) | The first screen as built, numbers first |
 | [built/2-states.png](built/2-states.png) | The states of part 2 as built |
+| [built/3-watch-face.png](built/3-watch-face.png) | The face parts of part 3 as built, on a face |
+| [built/4-round-parts.png](built/4-round-parts.png) | Each round part as built, large and small, and its states |
 | [1-main-screen.png](1-main-screen.png) | Drawn before it was built, with "This morning 72" still above the list |
 | [2-states.png](2-states.png) | A number that is missing, old, not fresh, or not here yet |
 | [3-watch-face.png](3-watch-face.png) | The numbers as watch face parts, on his face |
@@ -99,6 +101,8 @@ The pictures of the drawing, [1-main-screen.png](1-main-screen.png), show the ol
 ## 3. The watch face
 
 ![The watch face](3-watch-face.png)
+
+**As built:** [on a face](built/3-watch-face.png), [each round part](built/4-round-parts.png). The drawings in them are the ones Sergio picked for Today's list since this was drawn (`docs/design/jan01-health-icons`). `docs/body.md`, "Watch", has what the build settled. Draw them again with `bash docs/design/dec31-watch-readings/source/face.sh`.
 
 His face is drawn as in `docs/body/ready-face/1-on-your-face.png`: six round places and one wide place. ATP sits in one round place now.
 

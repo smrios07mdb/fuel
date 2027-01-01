@@ -20,6 +20,8 @@ Changing any of these strands data that is already on the phone or watch. This i
 | Data folder on the phone and watch | `Fuel` | `fuel.json` and the waiting entries are in it |
 | Watch face part kind | `FuelFace` | a new kind drops the part already on the watch face |
 | Watch face part kinds for Body | `FuelHRV`, `FuelReady`, `FuelLoad` | same, from the first build that has them |
+| Watch face part kinds for readings | `FuelReading`, `FuelReadings` | same, from the first build that has them |
+| Readings a face part keeps | `hrv`, `resting`, `breathing`, `onTime`, `steps`, `burn`, `asleep`, `weight`, `wrist`, `vo2max` | a round part on the face keeps the id it was added with, in `ReadingIntent` |
 | iPhone widget kinds | `FuelPhoneBody`, `FuelPhoneBodyFood`, `FuelPhoneLarge`, `FuelPhoneReady`, `FuelPhoneFood`, `FuelPhoneLock`, `FuelPhoneLoad` | a new kind drops the widget already on the Home Screen or lock screen |
 | Load look on the watch | `load-look.txt`, `load-look.sent` | retired: nothing reads or writes them. An older install still holds them, so no new file takes either name |
 | Apple's scores on the phone | `Apple/scores.json` | in the data folder. They are typed by hand and are nowhere else |
@@ -165,7 +167,7 @@ Today's list "Health today, against usual" goes to the watch (`docs/design/dec31
 - While Apple Health is not connected, `numbers` and `counted` are left out, as the scores are.
 - Two things the watch settles itself, as they change with no new pack. Steps and burn say "so far" for an hour after `counted`, then the time, "by 2:10 PM". A weight logged on the watch today (its day, or later) shows at once, without a difference from usual until a pack brings a list with that weight. One of the list's own day stays so, in the old colour, once that day is over. A weight taken back on the watch leaves two dashes.
 - These usuals are Today's, over 30 days. The ones in `live` cover 49, so the two are never mixed.
-- These fields change at every read of Apple Health. So the watch app does not have its face parts drawn again for a pack in which only they changed.
+- These fields change at every read of Apple Health. The watch app does not have the ATP and Load face parts drawn again for a pack in which only they changed. The face parts of Today's readings show them, so those two are drawn again when `chosen`, `numbers`, `counted`, the day of `body` or `off` changed, or the newest weight the watch knows. The parts read the pack and the entries from the app group, and work out no number (`docs/body.md`, "Watch").
 - An older watch app passes over all three, and a new watch app with an older iPhone app gets none. So the pack's version stays 1.
 
 ### Body in the pack

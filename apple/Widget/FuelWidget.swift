@@ -14,6 +14,9 @@ struct FuelWidgets: WidgetBundle {
         HRVWidget()
         LoadWidget()
         FuelFaceWidget()
+        // Today's readings: the wide part, and the round one, which the face's list offers once for each of the ten.
+        ReadingsWidget()
+        ReadingWidget()
     }
 }
 

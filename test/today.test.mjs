@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as atp from '../apple/why-atp.mjs';
+import * as readingIcons from '../apple/reading-icons.mjs';
 import { atpDays, bodyDay, bodyHalf, bodyMonth, bodyReading, bodyWeek, emptyDay, habits, learningDay, liveNow } from './browser/made-up-body.mjs';
 import { onExercise, read, html, memoryStorage, openApp, fillUp, PROGRAM_A, PROGRAM_B, loadProgram, training, withTwoBlocks, setClock, freshBlockA, lookColours, screensPage, phoneInbox, arrive, tapTime, entryOf, meal, bodyPhone, bodyStorage, atHour, made, openBody, words, addProgramTo, firstDay, trainedOn, openNote, text, flush } from './helpers.mjs';
 
@@ -1445,6 +1446,16 @@ test('Tor in a health drawing is where docs/body/source/gen.py puts him', () => 
   const placed = healthDrawings(app).flatMap(([, , art]) => [...art.matchAll(/ d="[^"]+" transform="translate\([^"]+"/g)].map(m => m[0]));
   assert.equal(placed.length, 5);
   for (const tor of placed) assert.ok(sheet.includes(tor), tor.slice(-60));
+});
+
+test('the watch face has the same ten drawings', () => {
+  assert.equal(readFileSync(readingIcons.OUT, 'utf8'), readingIcons.swift(), 'run: node apple/reading-icons.mjs');
+  const ids = [...readingIcons.swift().matchAll(/^        "(\w+)": \[$/gm)].map(m => m[1]);
+  assert.deepEqual(ids.sort(), openApp().json('Object.keys(NUMS).filter(id => id !== "age")').sort());
+  // Each element of a drawing is a piece of it: none is passed over.
+  for (const [, , art] of healthDrawings(openApp()).filter(([id]) => id !== 'age')) {
+    assert.equal(readingIcons.pieces(art).length, (art.match(/<(path|circle|ellipse|rect)\b/g) || []).length);
+  }
 });
 
 test('each row on Today and in the Edit list starts with its drawing, which VoiceOver skips', async () => {

@@ -99,6 +99,23 @@ Wrist down is black in both looks, so its two files are the same.
 
 The Food list scrolls. `food-scrolled-black.png` and `food-scrolled-light.png` show all of it, at the same width.
 
+## Today's readings on the face
+
+The wide part with two readings and the round part for each one (`docs/body.md`, "Watch", has their rules). Built as drawn in part 3 of `docs/design/dec31-watch-readings`, with the iPhone's drawings in place of the ones in that picture. Drawn from the parts' own views on a Mac, with made-up data, by `docs/design/dec31-watch-readings/source/face.sh`. Not yet seen on a watch.
+
+![On a face](design/dec31-watch-readings/built/3-watch-face.png)
+
+![Each round part](design/dec31-watch-readings/built/4-round-parts.png)
+
+| Piece | What it is |
+| --- | --- |
+| Round part, ground | A circle: #1B1638 on a dark face, white with an ink line of 1.5 on a light one, and 16% white in one colour. |
+| Drawing | 15 across in a part of 40, before the arrow. It takes the tint on a face of one colour. |
+| Arrow | A filled triangle, 8 by 7. Lime, sun or white on a dark face, ink on a light one. |
+| Number | Bricolage 800, 17 in a part of 40, and 14 from four characters. On a light face it keeps 6 clear of each side, and is drawn smaller where it must be, so that it stays inside the ink ring. |
+| Wide part | Two lines: the name in DM Sans 700 14, muted; the number in Bricolage 17; how far from usual in DM Sans 700 14, in the arrow's colour. |
+| Not of now | The number in #8C84B8 on a dark face, muted #4A4563 on a light one, and half white in one colour, with no arrow. The time of an old count is in the same colour. |
+
 ## Screen size
 
 One size only: Sergio's Apple Watch Ultra 4 (49 mm). mTOR is for his watch alone, so do not build or test layouts for other sizes. This replaces the line about other watches in `docs/watch-design.md`.

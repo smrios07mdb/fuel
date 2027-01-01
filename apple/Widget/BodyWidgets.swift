@@ -138,7 +138,7 @@ private struct ReadyView: View {
 
 extension Color {
     /// Behind the rectangle on a dark face: "On a face" in `docs/body/watch-face-parts.png`.
-    fileprivate static let readyGround = Color(hex: 0x0E0A22)
+    static let readyGround = Color(hex: 0x0E0A22)
 }
 
 /// `rect` in `docs/tor-everywhere/source/gen.py`, which also serves the Smart Stack: Tor, then the band word, the

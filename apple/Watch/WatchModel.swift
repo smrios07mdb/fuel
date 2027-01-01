@@ -20,6 +20,8 @@ final class WatchModel: NSObject {
     /// How the end of a rest feels during a workout session.
     private(set) var vibration = Vibration.kept()
     private var changes = 0
+    /// What the face parts of Today's readings were last drawn from. Nil as the app starts.
+    @ObservationIgnored private var readings: ReadingFace.Source?
     /// Goes up each time a pack ends the workout, so that its screen can leave.
     private(set) var endedByPack = 0
     /// Today's heart rate variability and the newest reading, from the watch's own Health.
@@ -173,6 +175,18 @@ final class WatchModel: NSObject {
         sender?.flush(check: outbox.check)
         changes += 1
         WidgetCenter.shared.reloadTimelines(ofKind: FaceNumbers.kind)
+        let now = ReadingFace.Source(store?.pack, weight: store?.lastWeight)
+        if now != readings {
+            readings = now
+            drawReadings()
+        }
+    }
+
+    /// The face parts of Today's readings read the pack and the weight logged here from the app group.
+    private func drawReadings() {
+        for kind in [ReadingFace.wideKind, ReadingFace.roundKind] {
+            WidgetCenter.shared.reloadTimelines(ofKind: kind)
+        }
     }
 
     /// The Body screen is open. The face parts cannot ask, so this is also what lets them read.
@@ -194,6 +208,8 @@ final class WatchModel: NSObject {
         if over != slept {
             slept = over
             WidgetCenter.shared.reloadTimelines(ofKind: BodyFace.loadKind)
+            // The day of the readings is over too.
+            drawReadings()
         }
         let line = LiveReader.why(latest)
         if line != why { why = line }
@@ -306,7 +322,8 @@ final class WatchModel: NSObject {
                 endedByPack += 1
             }
             if store?.pack?.body?.off == true { outbox.clear() }
-            // Today's readings change at every read of Apple Health, and no face part shows them.
+            // Today's readings change at every read of Apple Health, and the ATP, Load and heart rate variability
+            // parts do not show them. The parts of Today's readings are redrawn from `refresh`.
             if store?.pack?.body?.withoutReadings != before?.withoutReadings {
                 ready = LiveReader.kept(store?.pack?.body)
                 slept = LiveReader.slept(store?.pack?.body)
