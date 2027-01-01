@@ -59,6 +59,8 @@ struct Organelles: View {
     var large = false
     /// Words stand at the foot on the left, "Open mTOR" on the large widget: the two vesicles there are left out.
     var foot = false
+    /// The time of a live number stands under ATP on the large widget: the mitochondrion there is smaller and lower.
+    var timed = false
 
     var body: some View {
         if !oneColour {
@@ -85,7 +87,10 @@ struct Organelles: View {
                     context.stroke(Path(svg: folds), with: edge, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 }
                 if w > 200 {
-                    if large {
+                    if large, timed {
+                        mitochondrion(
+                            w / 2 + 14, h - 23, CGSize(width: 17, height: 8), "M-10 0c2-5 3 5 5 0s3 5 5 0 3 5 5 0")
+                    } else if large {
                         // Right of the middle, clear of "Open mTOR" at the foot with no score.
                         mitochondrion(
                             w / 2 + 14, h - 36, CGSize(width: 22, height: 10), "M-13 0c3-7 4 7 7 0s4 7 7 0 4 7 7 0")

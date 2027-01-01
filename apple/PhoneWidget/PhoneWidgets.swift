@@ -28,18 +28,20 @@ struct FaceEntry: TimelineEntry {
 struct FaceProvider: TimelineProvider {
     func placeholder(in context: Context) -> FaceEntry { FaceEntry(face: WidgetFace(nil, at: .now)) }
 
-    func getSnapshot(in context: Context, completion: @escaping (FaceEntry) -> Void) { completion(entries()[0]) }
-
-    /// Now and the next midnight, when the scores become old and the food starts again. A new timeline is asked for
-    /// then.
-    func getTimeline(in context: Context, completion: @escaping (Timeline<FaceEntry>) -> Void) {
-        let entries = entries()
-        completion(Timeline(entries: entries, policy: .after(entries[1].date)))
+    func getSnapshot(in context: Context, completion: @escaping (FaceEntry) -> Void) {
+        completion(FaceEntry(face: plan().faces[0]))
     }
 
-    private func entries() -> [FaceEntry] {
+    /// The pictures from now on, as `WidgetFace.plan` has them. A new timeline is asked for at midnight, or when the day
+    /// that goes on past it ends.
+    func getTimeline(in context: Context, completion: @escaping (Timeline<FaceEntry>) -> Void) {
+        let plan = plan()
+        completion(Timeline(entries: plan.faces.map(FaceEntry.init), policy: .after(plan.again)))
+    }
+
+    private func plan() -> WidgetFace.Plan {
         let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppInfo.appGroup)
-        return WidgetFace.timeline(folder: group?.appending(path: FaceNumbers.folderName)).map(FaceEntry.init)
+        return WidgetFace.plan(folder: group?.appending(path: FaceNumbers.folderName))
     }
 }
 

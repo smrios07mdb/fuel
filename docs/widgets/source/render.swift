@@ -107,6 +107,68 @@ private let days: [(String, WidgetFace)] = [
     }
 }
 
+// MARK: The live number
+
+/// At 2:30 PM, with a live number worked out at `hour`:`minute` of that day.
+private func lived(
+    _ number: Double, _ word: String, at hour: Int = 14, _ minute: Int = 5, load: Double = 4.2, morning: Double = 72,
+    band: String = "Go", from: Double = 11.5, to: Double = 14.5, asleep: Double = 7.7 * 3600
+) -> WidgetFace {
+    func time(_ hour: Int, _ minute: Int) -> Date {
+        Calendar.current.date(from: DateComponents(year: 2030, month: 6, day: 20, hour: hour, minute: minute))!
+    }
+    var record = WidgetRecord(
+        scores: true, body: body(morning, band, load, from, to) { $0.asleep = asleep }, food: food())
+    record.live = .init(day: "2030-06-20", number: number, word: word, at: time(hour, minute))
+    return WidgetFace(record, at: time(14, 30))
+}
+
+/// The states of `docs/design/jan01-live-atp-iphone`, section 4.
+private let liveStates: [(String, WidgetFace)] = [
+    ("Just worked out", lived(64, "Steady")), ("Charged", lived(88, "Charged")),
+    ("Low, after a Go morning", lived(38, "Low")),
+    ("Empty", lived(12, "Empty", band: "Rest", from: 0, to: 10.5)),
+    ("Old", lived(64, "Steady", at: 10, 40)), ("None yet today", go), ("No morning ATP", noATP),
+]
+private let liveInside: [(String, WidgetFace)] = [
+    ("Steady, inside the aim", lived(64, "Steady", load: 12.6)), ("Low, inside the aim", lived(38, "Low", load: 12.6)),
+]
+/// The widest time beside the widest words.
+private let liveWide = lived(
+    100, "Charged", at: 10, 40, load: 12.2, from: 10.5, to: 12.5, asleep: 10.8 * 3600)
+
+/// Every widget that shows ATP with a live number, at its smallest size.
+@MainActor private func live() {
+    func rows(_ states: [(String, WidgetFace)], @ViewBuilder _ one: @escaping (String, WidgetFace) -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(alignment: .top, spacing: 20) { ForEach(states.prefix(4), id: \.0) { one($0.0, $0.1) } }
+            HStack(alignment: .top, spacing: 20) { ForEach(states.dropFirst(4), id: \.0) { one($0.0, $0.1) } }
+        }
+    }
+    save("live-medium") { rows(liveStates + liveInside + [("Widest, old", liveWide)]) { a($0, $1) } }
+    save("live-medium-food") { rows(liveStates) { b($0, $1) } }
+    save("live-large") {
+        rows(liveStates) { l($0, $1, large.0) }
+        HStack(spacing: 20) {
+            l("On a larger phone, old", liveStates[4].1, large.1); l("In dark", liveStates[0].1, large.0, dark: true)
+            l("Violet, old", on(.violet, liveStates[4].1), large.0); l("Widest, old", liveWide, large.0)
+        }
+    }
+    save("live-small-and-lock") {
+        rows(liveStates + liveInside) { r($0, $1) }
+        rows(liveStates + liveInside) { lock($0, $1) }
+        HStack(spacing: 20) {
+            r("Soft light, old", on(.soft, liveStates[4].1)); r("Sunshine, old", on(.sunshine, liveStates[4].1))
+            r("Violet, Low", on(.violet, liveStates[2].1)); r("Larger, old", liveStates[4].1, small.1)
+        }
+    }
+    save("live-one-colour") {
+        HStack(spacing: 20) { ForEach(liveStates.prefix(5), id: \.0) { r($0.0, $0.1, one: true) } }
+        HStack(spacing: 20) { ForEach([liveStates[1], liveStates[4]], id: \.0) { a($0.0, $0.1, one: true) } }
+        HStack(spacing: 20) { b("Charged", liveStates[1].1, one: true); b("Old", liveStates[4].1, one: true) }
+    }
+}
+
 // MARK: Beside the sheets
 
 /// A piece of a drawn sheet, at the size it shows a point: `scale` pixels.
@@ -316,6 +378,7 @@ private func lock(_ name: String, _ face: WidgetFace, box: CGSize = CGSize(width
             HStack(alignment: .top, spacing: 24) { b("On a larger phone", done, medium.1); b("On a larger phone, a hard day", hard, medium.1) }
         }
         loads()
+        live()
         beside()
         save("large") {
             HStack(alignment: .top, spacing: 24) { ForEach(days.prefix(3), id: \.0) { l($0.0, $0.1, large.1) } }

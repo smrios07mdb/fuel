@@ -101,7 +101,7 @@ import UIKit
             body, after: liveDay, in: folder, waiting: (try? link.inbox.waiting()) ?? [], underWay: link.underWay,
             atOnce: atOnce)
         liveDay = found.day
-        link.keep(found.live)
+        await link.keep(found.live)
     }
 
     func readPage(since: String) async -> HealthDays.Reply {

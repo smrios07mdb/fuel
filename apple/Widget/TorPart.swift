@@ -50,6 +50,7 @@ struct TorPart: View {
         return switch tor.state {
         case .today(let band): CellPaint(band.map(CellLook.colour) ?? Self.unknown, on: on)
         case .old: .old(on: on)
+        case .aged: .aged(on: on)
         case .noScore: .noScore(on: on)
         }
     }
@@ -59,7 +60,7 @@ struct TorPart: View {
         guard full else { return false }
         return switch tor.state {
         case .today: ground != .black
-        case .old, .noScore: paint != nil
+        case .old, .aged, .noScore: paint != nil
         }
     }
 
@@ -98,7 +99,7 @@ struct TorPart: View {
         if let paint { return Color(paint.ink) }
         return switch tor.state {
         case .today: .ink
-        case .old: .dim
+        case .old, .aged: .dim
         case .noScore: Look.black.muted
         }
     }
@@ -163,7 +164,7 @@ struct TorPart: View {
             let origin = CGPoint(x: centred ? x - size.width / 2 : x, y: y - resolved.firstBaseline(in: size))
             context.draw(resolved, in: CGRect(origin: origin, size: size))
         }
-        if tor.asleep {
+        if tor.z {
             // In from the drawing's place by as much as the line round the body is, to keep the gap between them.
             write(Text("z").label(6, medium: true).foregroundStyle(small), x: 40.5, y: 12.5, centred: false)
         }

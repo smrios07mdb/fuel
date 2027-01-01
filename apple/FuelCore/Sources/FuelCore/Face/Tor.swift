@@ -10,6 +10,8 @@ public struct Tor: Equatable, Sendable {
         /// Today's score. Nil is a band word this version does not know.
         case today(BodyFace.Band?)
         case old, noScore
+        /// A live number too old to say its range, on an iPhone widget. An old score is `old`.
+        case aged
     }
 
     /// A place in the box, from its top left. A type of its own, as CGPoint holds Floats on the 32-bit watch.
@@ -24,9 +26,9 @@ public struct Tor: Equatable, Sendable {
     public let state: State
     /// The score, or two dashes.
     public let number: String
-    /// A spark on each side of the eyes: the live ATP is in its top range. Only the watch has a live number.
+    /// A spark on each side of the eyes: the live ATP is in its top range.
     public let spark: Bool
-    /// Arms up and happy eyes, while Load is inside today's aim. The watch's Tor never flexes.
+    /// Happy eyes, while Load is inside today's aim. The watch's Tor never flexes.
     public let flexed: Bool
 
     public init(_ face: BodyFace) {
@@ -38,23 +40,35 @@ public struct Tor: Equatable, Sendable {
 
     /// Tor on an iPhone widget. `arms` is false where there is no room for them: the small widget and the lock screen.
     public init(_ face: WidgetFace, arms: Bool) {
-        state = face.ready == .unknown ? .noScore : face.ready.old ? .old : .today(face.band)
+        // With a live number he has its range's colour, eyes and arms, never the morning's.
+        state =
+            if face.ready == .unknown {
+                .noScore
+            } else if face.ready.old {
+                face.live == nil ? .old : .aged
+            } else {
+                .today(face.live?.range.band ?? face.band)
+            }
         number = face.ready.text
-        spark = false
-        flexed = arms && face.mood == .proud
+        spark = face.live?.range == .charged && !face.ready.old
+        // The live number's happy eyes show where there is no room for arms too, as on Today.
+        flexed = (arms || face.live != nil) && face.mood == .proud
     }
 
     public var eyes: Eyes {
         if flexed { return .happy }
         return switch state {
         case .today(.easeOff): .half
-        case .today(.rest), .old, .noScore: .shut
+        case .today(.rest), .old, .aged, .noScore: .shut
         case .today: .open
         }
     }
 
-    /// An old score or none: a dim body, and a small z by the eyes.
-    public var asleep: Bool { state == .old || state == .noScore }
+    /// An old score, an old live number or none: no colour of a band.
+    public var asleep: Bool { state == .old || state == .aged || state == .noScore }
+
+    /// A small z by the eyes: an old score or none. An old live number has none.
+    public var z: Bool { state == .old || state == .noScore }
 
     /// The two sparks, in the box: a larger one up and right of the eyes, where a sleeping Tor has its z, and a smaller
     /// one left of them. Each is four points, clockwise from the top one. They stay inside the body, clear of the line
