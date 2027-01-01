@@ -26,7 +26,7 @@ function drawings() {
     if (start < 0 || end < 0) throw new Error(`page/today.js has no ${from}`);
     return page.slice(start, end);
   };
-  const code = take('const TOR_BODY=', '\n/* a health number\'s drawing') + '\n' + take('const NUMS=', 'const NUMS_FIRST');
+  const code = take('const TOR_WALL=', '\n/* a health number\'s drawing') + '\n' + take('const NUMS=', 'const NUMS_FIRST');
   const { BODY_ICONS, NUMS } = new Function(`${code};return{BODY_ICONS,NUMS}`)();
   // The ten readings: Body age has a row on Today and no part on the face.
   return Object.entries(NUMS).filter(([id]) => id !== 'age').map(([id, [, name]]) => ({ id, name, art: BODY_ICONS[name] }));
