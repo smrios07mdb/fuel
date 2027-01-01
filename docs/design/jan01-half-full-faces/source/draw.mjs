@@ -33,13 +33,12 @@ const LEVELS = [['good', 'Good: Sleep 84, ATP 72'], ['medium', 'Medium: Sleep 52
 
 // 1A and 2A are settled (Sergio, Jan 1, 2027), and a bad Sleep stays as it is. The pick left is a bad Tor
 const SETTLED = { sleepMid: 'A', torMid: 'A' };
-const BAD_REC = 'F';
+const BAD_REC = 'H';
 const REC = { ...SETTLED, torBad: BAD_REC };
 const BADS = [
-  ['C', 'Dazed', 'Large round eyes, one larger than the other, that look two ways. A line under each, as a bad Sleep has.'],
-  ['D', 'Droopy, with a yawn', 'Large white eyes under thick lids, two heavy lines under each, and a small open mouth.'],
-  ['E', 'Squeezed shut', 'Eyes shut tight with effort, and a wobbly mouth.'],
-  ['F', 'Melted', 'He sags low and wide like a puddle and looks down, with a line under each eye. His arms lie on the ground.'],
+  ['G', 'Melting eyes', 'Large white eyes that run down at their outer side, with the pupil sliding down. His body and arms are as today.'],
+  ['H', 'Melting eyes, and he sags a little', 'The same eyes. His body is 88% as high, so he sits lower than a good Tor.'],
+  ['F', 'Melted body, from the round before', 'For comparison: he sags to a puddle with round eyes, and his arms lie on the ground.'],
 ];
 const bad = id => ({ ...SETTLED, torBad: id });
 const badName = ([id, name]) => `3${id}. ${name}${id === BAD_REC ? ' ' + TAG : ''}`;
@@ -89,7 +88,7 @@ const head = (title, line) => `<h1>${title}</h1><p>${line}</p>`;
 
 /* ---------- 1. the pick, for an iPhone ---------- */
 if (want('1')) {
-  let html = `<div class="phone">${head('Pick a bad ATP', 'Medium Sleep 1A and medium ATP 2A are settled, and a bad Sleep stays as it is. Four ideas for a bad ATP. Each is shown beside a good and a medium ATP, large beside a bad Sleep, on Today’s card and on the watch.')}`;
+  let html = `<div class="phone">${head('Pick a bad ATP', 'Medium Sleep 1A and medium ATP 2A are settled, and a bad Sleep stays as it is. Your words: “Melted eyes for red atp”. Two strengths of melting eyes, and the melted body of the round before. Each is shown beside a good and a medium ATP, large beside a bad Sleep, on Today’s card and on the watch.')}`;
   for (const f of BADS) {
     const faces = bad(f[0]);
     html += `<h2>${badName(f)}</h2><p class="mnote">${f[2]}</p>`
@@ -108,7 +107,7 @@ if (want('2')) {
   html += '<h2>Settled: Sleep with 1A, and ATP with 2A beside today’s bad ATP</h2>' + row([fig('Sleep: good, medium 1A, bad as today', await both(SETTLED, 'sleep')), fig('ATP: good, medium 2A, bad as today', await both(SETTLED, 'tor'))]);
   const figs = [];
   for (const f of BADS) figs.push(fig(badName(f), await both(bad(f[0]), 'tor')));
-  html += '<h2>The pick: a bad ATP</h2>' + row(figs.slice(0, 2)) + '<div style="height:18px"></div>' + row(figs.slice(2));
+  html += '<h2>A bad ATP with melting eyes</h2>' + row(figs.slice(0, 2)) + '<div style="height:18px"></div>' + row(figs.slice(2));
   await shoot('2-side-by-side', html);
 }
 
@@ -121,7 +120,7 @@ if (want('3')) {
     cells += `<b>${name}</b>` + await todayCard(REC, DAYS.medium, { card });
     for (const f of BADS) cells += await todayCard(bad(f[0]), DAYS.bad, { card });
   }
-  await shoot('3-four-cards', html + `<div class="mgrid" style="grid-template-columns:100px repeat(5,auto)">${cells}</div>`, 3400);
+  await shoot('3-four-cards', html + `<div class="mgrid" style="grid-template-columns:100px repeat(4,auto)">${cells}</div>`, 3400);
 }
 
 /* ---------- 4. widgets, the watch and one colour ---------- */
@@ -168,7 +167,7 @@ if (want('5')) {
   let html = head('Where Tor is small', 'In a chart Tor is 26 wide, with no arms and no number. A day of a month is a dot 8 wide, and a dot cannot be pale above.');
   const figs26 = [fig('Today’s faces', await made({}, small))];
   for (const f of BADS) figs26.push(fig(badName(f), await made(bad(f[0]), small)));
-  html += '<h2>Tor at 26 wide, and 3 times as large: good, medium, bad</h2>' + row(figs26.slice(0, 3)) + '<div style="height:14px"></div>' + row(figs26.slice(3))
+  html += '<h2>Tor at 26 wide, and 3 times as large: good, medium, bad</h2>' + row(figs26)
     + '<div style="height:14px"></div>' + row([fig(`The last 7 days on ATP opened, with 2A and 3${BAD_REC}`, (await charts(REC)).week)]);
   const DOTS = [['half', 'D1. Half a dot', 'White above, lime below. The same idea as the cell.'], ['middle', 'D2. A lime middle', 'A white dot with a lime middle.'], ['small', 'D3. A smaller dot', 'Lime, 5 wide in place of 8.']];
   const figs = [];

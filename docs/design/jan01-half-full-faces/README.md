@@ -19,45 +19,44 @@ Sergio's picks, Jan 1, 2027, 12:29 PM ET, on the first round of faces: "Medium s
 - **Bad Sleep** stays as it is: round ringed eyes with a line under each.
 - **Out:** uneven lids (1B, 2B), a bad ATP that is flat out with a battery (3A) or slumped (3B), and one arm up and one down. No sign is drawn on Tor.
 
-## The pick: a bad ATP
+## A bad ATP: melting eyes
 
-![Four ideas for a bad ATP, each beside good and medium, a bad Sleep, on Today's card and on the watch](1-pick-a-bad-atp.png)
+Sergio, Jan 1, 2027, 12:43 PM ET, on four ideas for a bad ATP (dazed, droopy with a yawn, squeezed shut, and a melted body): "Melted eyes for red atp".
 
-The picture is made for an iPhone. The bar is a bad Sleep: large, worn-out eyes that read at once. 3A and 3B had thin, small eyes close to medium's.
+None of the four had eyes that melt. The melted one, 3F, had a body like a puddle and round eyes. So the eyes are drawn now, in two strengths.
 
-| | The idea | Its eyes |
-| --- | --- | --- |
-| 3C. Dazed | he stares two ways | round and white, 7.8 and 6.6 wide, one looking up and one down, a line under each |
-| 3D. Droopy, with a yawn | he can hardly keep them open | white, 7.6 wide, under thick lids, two heavy lines under each, a small open mouth |
-| 3E. Squeezed shut | he shuts them tight with effort | two arrowheads 6 wide, and a wobbly mouth |
-| **3F. Melted** (recommended) | he has sagged into a puddle | round and white, 6.4 wide, looking down, a line under each. His body is 78% as high and wider, and his arms lie on the ground |
+![Melting eyes in two strengths, and the melted body of the round before, each beside good and medium, a bad Sleep, on Today's card and on the watch](1-pick-a-bad-atp.png)
 
-**3F is recommended.**
+The picture is made for an iPhone.
 
-- It is the only one told by his outline. So it reads on the watch, in one color and at 26 wide, where eyes are a few pixels.
-- It is the furthest from 2A, which keeps his round body and changes only the eyes.
-- It is as tired as a bad Sleep, with the same round eyes and line under each, and it is his own joke.
-- His number is 20 high in place of 22 and sits lower. It stays easy to read.
+**The eye.** Large, white and soft, 8.7 wide and 11 high, where a bad Sleep's eye is 5.4. Its top is a flat arc under a heavy lid. Its lower edge sags like wax, lowest at the outer side, and the pupil has slid down into the sag. It has no drop that falls free, so it does not read as a tear.
 
-What the others give up:
+| | His eyes | His body | His number |
+| --- | --- | --- | --- |
+| 3G. Melting eyes | melting | as today | as today |
+| **3H. Melting eyes, and he sags a little** (recommended) | melting | 88% as high and 4% wider, on the same foot | 21 high in place of 22, and 5.5 lower |
+| 3F. Melted body, from the round before | round, looking down, a line under each | 78% as high, arms on the ground | 20 high, and 7 lower |
 
-- **3C** is the smallest build: only the eyes change. It looks more startled than tired.
-- **3D** is the most tired face. Its eyes, lines and mouth are crowded above the number at watch size.
-- **3E** reads at once, but Load already has eyes shut tight when it is over its aim. Two cells would share a face with two meanings.
+**3H is recommended.**
 
-A bad Tor's arms hang in C, D and E, as today. In F they lie on the ground.
+- The eyes are what Sergio asked for, and they are the same in 3G and 3H.
+- The small sag makes his outline say it too. A bad Tor sits lower than a good one in a row, on the watch and in one color.
+- His arms hang as today, and his number is nearly as large as today. So it is a small step past 3G to build.
+- 3G is the choice if his body should never change. 3F is kept only to compare: its eyes do not melt.
+
+The melting eyes are far from 2A, which is all ink under a straight lid. They are as strong as a bad Sleep's eyes, and larger.
 
 ## The three levels side by side
 
 ![Sleep and Tor at good, medium and bad, on Night blue and Soft light](2-side-by-side.png)
 
 - **Sleep** reads in order: shut and smiling, half covered, wide open with a line under each.
-- **Tor** reads in order with each of the four: open, half covered, then the bad face.
-- No bad face is near 2A. Each has white in its eyes or no round eye at all, and 2A is all ink.
+- **Tor** reads in order: open, half covered, then melting.
+- The melting eyes are not near 2A. They are white and 11 high, and 2A is all ink and 3 high.
 
 ## Today's card on the four cards
 
-![A medium day and a bad day with each idea on Night blue, Soft light, Sunshine and Violet](3-four-cards.png)
+![A medium day and a bad day on Night blue, Soft light, Sunshine and Violet](3-four-cards.png)
 
 The faces are drawn in ink and white, so they hold on all four cards. The white of a medium Sleep's eyes is clear on its pale part.
 
@@ -71,14 +70,14 @@ Drawn with the app's own cell shapes, at the sizes of the built widgets and of t
 | --- | --- | --- |
 | Large widget | 78 and 76 | every face reads, as on Today |
 | Body widget | 74 and 101 | every face reads. Tor is largest here |
-| Watch, Black and Light | 57 | 1A and 2A read as two bars with an eye under them. 3C, 3E and 3F read. 3D is crowded |
-| One color | 57 | the half still shows, as a dimmer upper part. 3F shows by its outline. The eyes are faint in the others |
+| Watch, Black and Light | 57 | 1A and 2A read as two bars with an eye under them. The melting eyes are 9 px wide and read at once |
+| One color | 57 | the half still shows, as a dimmer upper part. The melting eyes show as two bright shapes, and 3H by its outline too |
 
 ## Where Tor is small
 
 ![Tor at 26 wide, the last 7 days, and three ways to draw a medium day as a dot](5-small-sizes.png)
 
-- **Tor at 26 wide**, in the last 7 days and in a week of the week view. He has no arms and no number. The pale part is about 10 high with the eyes in it, and it is told from good and bad. The medium eyes are two short bars at this size. A melted Tor is about 19 high here, where the others are 24, and the other three differ from today only by a few pixels in the eyes.
+- **Tor at 26 wide**, in the last 7 days and in a week of the week view. He has no arms and no number. The pale part is about 10 high with the eyes in it, and it is told from good and bad. The medium eyes are two short bars at this size. The melting eyes are 4 px wide and still show as two white spots. With 3H he is 21 high, where the others are 24.
 - **A dot 8 wide**, for a day of a month or of 6 months. A dot cannot be pale above: pale lime on a white card looks empty.
 
 What the dot could do:
@@ -112,18 +111,18 @@ Tor's pale, `#ECFBB9`, stays. It is 43 from the Soft light card.
 
 ## The live number
 
-The live number's Low range (15 to 44) has the medium look. It takes the half full body and the face of 2A, on the iPhone and on the watch. Empty (0 to 14) takes the bad face that is picked. Charged and Steady stay as they are.
+The live number's Low range (15 to 44) has the medium look. It takes the half full body and the face of 2A, on the iPhone and on the watch. Empty (0 to 14) takes the melting eyes. Charged and Steady stay as they are.
 
 ## Build task
 
-One pull request builds all of it. It waits for Sergio's pick of a bad ATP, and is written for 1A, 2A, 3F, D1 and P2. A different pick changes only the step that names it.
+One pull request builds all of it. It is written for 1A, 2A, the melting eyes with the small sag (3H), D1 and P2. For 3G, leave out the sag in steps 2 to 4. A different pick changes only the step that names it.
 
 **Build the half full medium cells and their faces.** In this order:
 
 1. **Rules first.** `docs/three-cells.md`: medium is half full, not orange. That is the tables of "What he picked", "Sleep", "Tor's arms" and "Every colour, in one place", and the words of "The pages behind the cells", "The charts of Sleep and Load" and "Where colour cannot show". Add the two pales, `#C9D9FF` for Sleep and `#ECFBB9` for Tor, and the height where the color starts: 23 in the box of 56. Say the same in `docs/today-health.md`, `docs/look.md`, `docs/widgets.md`, `docs/widget-cells.md` and `docs/body.md`. The band word "Ease off" on the watch face stays sun, as today.
-2. **FuelCore.** In `Face/CellLook.swift`, `orange` goes. A medium Sleep and a medium Tor get their good color, a pale one and the height 23. In `Face/Mito.swift`, the medium eyes are the white ones under a heavy lid (1A). The bad eyes stay. In `Face/Tor.swift`, Ease off gets the larger eye under a lid (2A). Rest gets the melted body, the round eyes that look down with a line under each, the lower number and the arms on the ground (3F). His other poses stay. The sizes are in `source/faces.js`: `sleepLidEye`, `torLidEye`, `MID_EYES`, `BAD_EYES.F`, `MELT` and `meltedArms`. FuelCore's tests of the cell colors and poses follow.
-3. **The widgets and the watch.** `apple/Widget/CellParts.swift` and `apple/Widget/TorPart.swift` draw the half fill, the new eyes and the melted Tor. The half fill is drawn as Load under its aim is. In one color the upper part is dimmer, as Load's is. The band word's color in `apple/Watch/Look/Look.swift` does not change.
-4. **The page.** In `page/style.css` the token `--orange` goes, and the two pales come in. In `page/today.js`: `SLEEP_LOOK`, `TOR_LOOK`, `TOR_EYES`, `TOR_POSES`, `cellEyes` and `torShapes` draw the same as step 2, with `cellBody`'s pale and level for the half. `chartTor` is half full at 26 wide. The dot of a month and the key's "ease off" dot in `page/today.css` are half white and half lime (D1). `docs/three-cells/source/barbell.py` and `set.py` get the same values, since `test/today.test.mjs` holds the page to them.
+2. **FuelCore.** In `Face/CellLook.swift`, `orange` goes. A medium Sleep and a medium Tor get their good color, a pale one and the height 23. In `Face/Mito.swift`, the medium eyes are the white ones under a heavy lid (1A). The bad eyes stay. In `Face/Tor.swift`, Ease off gets the larger eye under a lid (2A). Rest gets the melting eyes, and a body that is 88% as high and 4% wider on the same foot, with the eyes and the number moved down (3H). His poses stay, and his arms hang as today. The sizes are in `source/faces.js`: `sleepLidEye`, `torLidEye`, `MID_EYES`, `MELT_EYE`, `MELT_LID`, `meltEye` and `SAG.H`. FuelCore's tests of the cell colors and poses follow.
+3. **The widgets and the watch.** `apple/Widget/CellParts.swift` and `apple/Widget/TorPart.swift` draw the half fill, the new eyes and the sag. In one color the melting eyes are filled as Sleep's open eyes are. The half fill is drawn as Load under its aim is. In one color the upper part is dimmer, as Load's is. The band word's color in `apple/Watch/Look/Look.swift` does not change.
+4. **The page.** In `page/style.css` the token `--orange` goes, and the two pales come in. In `page/today.js`: `SLEEP_LOOK`, `TOR_LOOK`, `TOR_EYES`, `cellEyes` and `torShapes` draw the same as step 2, with `cellBody`'s pale and level for the half. `chartTor` is half full at 26 wide. The dot of a month and the key's "ease off" dot in `page/today.css` are half white and half lime (D1). `docs/three-cells/source/barbell.py` and `set.py` get the same values, since `test/today.test.mjs` holds the page to them.
 5. **The page tells medium by the level, never by the color.** A medium Tor is lime now, as a good one is, so every test on his color must ask for the band or the range. In `page/today.js`:
    - `liveApart` compares the live range's level with the morning band's level. "This morning 48, which sets the aim" still shows when Steady follows an Ease off morning, and when Low follows a Go morning.
    - In `scoreTor`, a live number in Low keeps the medium face inside the Load aim. Only Charged and Steady get happy eyes there, as today. An Ease off morning inside the aim keeps its happy eyes, as today.
@@ -136,7 +135,7 @@ Checks for that task:
 
 - A Sleep of 34 to 66 and Tor on Ease off are half full on Today, the pages behind them, the four widgets, the watch and the charts. Nothing is orange.
 - Good cells and a bad Sleep look as they do today.
-- A bad Tor is melted on Today, the widgets, the watch and the charts, and in the live number's Empty. His number is still read at 57 wide.
+- A bad Tor has melting eyes and sags a little on Today, the widgets, the watch and the charts, and in the live number's Empty. His number is still read at 57 wide. His arms hang as today.
 - A Tor with an old score or no score keeps his round body.
 - The three levels are told apart on each of the four cards, on the watch in Black and Light, and in one color.
 - "Which sets the aim" shows when Steady follows an Ease off morning and when Low follows a Go morning.

@@ -5,7 +5,7 @@
 // FACES says which face each level has. 'now' is the face the app draws today. A bad Sleep is never changed.
 //   sleepMid: 'A' a larger white eye under a heavy lid. Settled
 //   torMid:   'A' a larger ink eye under a heavy lid. Settled
-//   torBad:   'C' dazed, 'D' droopy with a yawn, 'E' squeezed shut, 'F' melted
+//   torBad:   'G' melting eyes, 'H' melting eyes on a body that sags a little, 'F' the melted body of the round before
 //   dot:      what a medium day is in a month: 'half', 'middle', 'small', or 'now' for the dot medium.js draws
 //   pale:     the pale part of a medium Sleep. The first drawings had #D9E4FF. line: a thin line where the color starts
 var FACES = {};
@@ -57,41 +57,38 @@ const eyesFor = (html, was, draw) => { let i = 0; return html.replace(was, () =>
 const ring = (x, y, r, ink, w = 1.3) => `<circle cx="${f2(x)}" cy="${f2(y)}" r="${r}" style="fill:var(--white);stroke:var(--${ink})" stroke-width="${w}"/>`;
 const dot = (x, y, r, ink) => `<circle cx="${f2(x)}" cy="${f2(y)}" r="${r}" style="fill:var(--${ink})"/>`;
 /* A bad Tor. i: 0 the left eye, 1 the right */
+// A melting eye, in a box with the eye's middle at 0 0 and its outer side to the left, drawn 1.15 times as large. Its
+// top is a flat arc under a heavy lid. Its lower edge sags like wax, lowest at the outer side, and the pupil has slid
+// down into the sag. 8.7 wide and 11 high
+const MELT_EYE = 'M-3.8 -.4A3.8 2.8 0 0 1 3.8 -.4C3.8 2.2 2.4 3.6 .8 4C-.4 4.4 -.8 6.6 -2.2 6.4C-3.6 6.2 -3.8 2.6 -3.8 -.4Z';
+const MELT_LID = 'M-3.8 -.4A3.8 2.8 0 0 1 3.8 -.4', MELT_GROW = 1.15;
+const meltEye = (x, y, i, ink) => `<g class="melt" transform="translate(${x} ${f2(y)}) scale(${i ? -MELT_GROW : MELT_GROW} ${MELT_GROW})"><path d="${MELT_EYE}" style="fill:var(--white);stroke:var(--${ink})" stroke-width="1.15" stroke-linejoin="round"/><circle cx="-1" cy="2.3" r="1.45" style="fill:var(--${ink})"/>${line(MELT_LID, ink, 1.9)}</g>`;
 const BAD_EYES = {
-  // C, dazed: large round eyes, one larger than the other, that look two ways, with a line under each
-  C: (x, y, i, ink) => { const r = i ? 3.3 : 3.9; return ring(x, y, r, ink) + dot(x + (i ? 1.2 : -1.4), y + (i ? 1.1 : -1.2), 1.5, ink) + bag(x, y + r + 1.7, ink, 2.8, 1.2); },
-  // D, droopy: large white eyes under a thick lid, two heavy lines under each, and a small open mouth
-  D: (x, y0, i, ink) => { const y = y0 - 1.5; return `<path d="${under(x, y, 3.8, .2)}" style="fill:var(--white);stroke:var(--${ink})" stroke-width="1.3" stroke-linejoin="round"/><path d="M${f2(x - 1.6)} ${f2(y + .2)}a1.6 1.6 0 0 0 3.2 0z" style="fill:var(--${ink})"/>`
-    + lid(x, y, 3.8, .2, ink, 2.1) + bag(x, y + 5.3, ink, 3, 1.3) + bag(x, y + 7, ink, 2.1, 1.1); },
-  // E, squeezed shut: each eye is a large arrowhead that points at his middle
-  E: (x, y0, i, ink) => { const d = i ? -1 : 1, y = y0 - 1.2; return line(`M${f2(x - d * 3.2)} ${f2(y - 3.1)}L${f2(x + d * 2.8)} ${y}L${f2(x - d * 3.2)} ${f2(y + 3.1)}`, ink, 2); },
-  // F, melted: round eyes that look down, with a line under each
+  G: meltEye, H: meltEye,
+  // F, the round before: round eyes that look down, with a line under each
   F: (x, y, i, ink) => ring(x, y, 3.2, ink) + dot(x, y + 1.2, 1.5, ink) + bag(x, y + 4.9, ink, 2.7, 1.2),
 };
-const BAD_MOUTH = {
-  D: ink => `<ellipse class="mouth" cx="28" cy="20" rx="1.9" ry="2.1" style="fill:var(--${ink})"/>`,
-  E: ink => line('M24.6 20.4q1.7 -2 3.4 0q1.7 2 3.4 0', ink, 1.6),
+// A body that sinks on its foot: how wide and high it is, how far the eyes move down, and the number's line and size.
+// H sags a little and his arms hang. F sinks to a puddle, and his arms lie on the ground
+const SAG = {
+  H: { wide: 1.04, high: .88, eyes: 4.2, number: 45.5, size: 21 },
+  F: { wide: 1.08, high: .78, eyes: 6.6, number: 47, size: 20, arm: [[6.5, 46], [2, 46], [0, 48.2], [-1.4, 50], [-2.6, 50.9]] },
 };
-// F: his body sinks to 78% of its height and spreads, his face and number move down, and his arms lie on the ground
-const MELT = { wide: 1.08, high: .78, eyes: 6.6, number: 47, size: 20, arm: [[6.5, 46], [2, 46], [0, 48.2], [-1.4, 50], [-2.6, 50.9]] };
-function meltedArms(fill, edge, width) {
-  const at = q => q[0].toFixed(2) + ' ' + q[1].toFixed(2), sides = [q => q, q => [56 - q[0], q[1]]], [a, b, c, d, fist] = MELT.arm;
+function groundArms(arm, fill, edge, width) {
+  const at = q => q[0].toFixed(2) + ' ' + q[1].toFixed(2), sides = [q => q, q => [56 - q[0], q[1]]], [a, b, c, d, fist] = arm;
   const st = `stroke-width="${width}" stroke-linecap="round" vector-effect="non-scaling-stroke"`;
   return `<path class="arms" d="${sides.map(m => `M${at(m(a))}C${at(m(b))} ${at(m(c))} ${at(m(d))}`).join('')}" style="fill:none;stroke:var(--${edge})" ${st}/>`
     + sides.map(m => `<circle cx="${m(fist)[0].toFixed(2)}" cy="${fist[1].toFixed(2)}" r="${TOR_FIST}" style="fill:var(--${fill});stroke:var(--${edge})" ${st}/>`).join('');
 }
 const torShapesWas = torShapes;
 torShapes = function (n, fill, eyes, o = {}) {
-  const ink = o.ink || 'ink', mid = fill === 'orange' && eyes === 'half', bad = fill === 'red' && eyes === 'shut', face = FACES.torBad;
-  if (bad && face === 'F') {
-    const html = eyesFor(torShapesWas(n, fill, eyes, { ...o, arms: null }), TOR_SHUT_EYES, (x, y, i) => BAD_EYES.F(x, y + MELT.eyes, i, ink))
-      .replace('<path class="blob"', `<path class="blob" transform="translate(28 54) scale(${MELT.wide} ${MELT.high}) translate(-28 -54)"`)
-      .replace(/<text x="28" y="40" text-anchor="middle" font-size="22"/, `<text x="28" y="${MELT.number}" text-anchor="middle" font-size="${MELT.size}"`);
-    return (o.arms ? meltedArms(fill, o.edge || 'ink', o.line || 2) : '') + html;
-  }
-  let html = torShapesWas(n, fill, eyes, o);
+  const ink = o.ink || 'ink', mid = fill === 'orange' && eyes === 'half', bad = fill === 'red' && eyes === 'shut', face = FACES.torBad, sag = bad && SAG[face];
+  let html = torShapesWas(n, fill, eyes, sag && sag.arm ? { ...o, arms: null } : o);
   if (mid && FACES.torMid !== 'now') html = eyesFor(html, TOR_HALF_EYES, (x, y, i) => torLidEye(x, y, ...MID_EYES[FACES.torMid][i], ink));
-  if (bad && BAD_EYES[face]) html = eyesFor(html, TOR_SHUT_EYES, (x, y, i) => BAD_EYES[face](x, y, i, ink)) + (BAD_MOUTH[face] ? BAD_MOUTH[face](ink) : '');
+  if (bad && BAD_EYES[face]) html = eyesFor(html, TOR_SHUT_EYES, (x, y, i) => BAD_EYES[face](x, y + (sag ? sag.eyes : 0), i, ink));
+  if (sag) html = (sag.arm && o.arms ? groundArms(sag.arm, fill, o.edge || 'ink', o.line || 2) : '')
+    + html.replace('<path class="blob"', `<path class="blob" transform="translate(28 54) scale(${sag.wide} ${sag.high}) translate(-28 -54)"`)
+      .replace(/<text x="28" y="40" text-anchor="middle" font-size="22"/, `<text x="28" y="${sag.number}" text-anchor="middle" font-size="${sag.size}"`);
   return html;
 };
 
