@@ -1,7 +1,8 @@
 import Foundation
 
 /// What the iPhone widgets show at one time (`docs/widgets.md`), in words and parts of a ring. A day changes it: a score
-/// from before today is dimmed and has no band, and food starts again from the full target.
+/// from before today is dimmed and has no band, and food starts again from the full target. Time changes it too: a live
+/// number gets old.
 public struct WidgetFace: Equatable, Sendable {
     /// The kinds of the widgets. They never change (`docs/watch-sync.md`).
     public enum Kind: String, CaseIterable, Sendable {
@@ -70,12 +71,27 @@ public struct WidgetFace: Equatable, Sendable {
 
     public static let beads = 12
 
+    /// The live ATP, which Tor shows in place of the morning's.
+    public struct Live: Equatable, Sendable {
+        public let range: BodyFace.Live
+        /// Too old to say its range: Tor keeps the number and loses his colour.
+        public let old: Bool
+        /// When it was worked out, "2:05 PM".
+        public let time: String
+    }
+
+    /// A widget's number is old from here on. Longer than on the pages: Health wakes a closed app once an hour at most,
+    /// so at one hour a widget would lose its colour for some minutes of most hours.
+    public static let liveFresh: TimeInterval = 2 * 3600
+
     /// From when it is shown.
     public let date: Date
-    /// Ready is dim when it is old or not known.
+    /// Ready is dim when it is old or not known. With a live number it is that one.
     public let ready, sleep, load: BodyFace.Dial
-    /// Only for today's Ready.
+    /// Only for today's Ready: the morning's band, also beside a live number. The aim goes by it.
     public let band: BodyFace.Band?
+    /// Only beside today's Ready. Nil with none yet today.
+    public let live: Live?
     public let mood: Mood
     public let asleep, loadReading, hrv, resting, breathing, burn: Reading
     public let hrvChip, restingChip, breathingChip, burnChip: Chip?
@@ -110,15 +126,24 @@ public struct WidgetFace: Equatable, Sendable {
         func dial(_ value: Double?, top: Double, _ text: (Double) -> String) -> BodyFace.Dial {
             value.map { .init(text: text($0), part: $0 / top, old: false) } ?? .unknown
         }
+        let morning = body?.ready == nil ? nil : body?.band.flatMap(BodyFace.Band.init)
+        // A live number is never set beside another day's, nor without a morning one.
+        let now = record?.live.flatMap { one -> (Double, Live)? in
+            guard morning != nil, one.day == body?.day, let range = BodyFace.Live(rawValue: one.word) else { return nil }
+            let old = date >= Self.turnsOld(one.at)
+            return (one.number, Live(range: range, old: old, time: Self.time(one.at, timeZone)))
+        }
+        live = now?.1
         ready =
-            kept?.ready.map { .init(text: whole($0), part: $0 / 100, old: body == nil) } ?? .unknown
+            now.map { .init(text: whole($0.0), part: $0.0 / 100, old: $0.1.old) }
+            ?? kept?.ready.map { .init(text: whole($0), part: $0 / 100, old: body == nil) } ?? .unknown
         sleep = dial(body?.sleep, top: 100, whole)
         // The Load and the ends of its aim are as they show, with one decimal: a Load of 14.5 on screen is not over an
         // aim that ends there.
         func shown(_ load: Double) -> Double { (load * 10).rounded() / 10 }
         let value = body?.load.map(shown)
         load = dial(value, top: body?.loadTop ?? 21, tenth)
-        band = body?.ready == nil ? nil : body?.band.flatMap(BodyFace.Band.init)
+        band = morning
 
         asleep = body?.asleep.map { Reading(text: Self.hours($0), unit: "h") } ?? .unknown
         if let slept = body?.asleep, let need = body?.needed, need > 0 {
@@ -148,35 +173,74 @@ public struct WidgetFace: Equatable, Sendable {
             (aim, aimPart) = (nil, nil)
         }
         let inside = if let value, let ends { value >= ends.from && value <= ends.to } else { false }
+        // Beside a live number the eyes go by its range: happy only where Tor is lime, and shut once it is old.
         mood =
-            switch band {
-            case nil, .rest: .asleep
-            case .go, .easeOff: inside ? .proud : .awake
+            if let live {
+                live.old || live.range.band == .rest ? .asleep : live.range.band == .go && inside ? .proud : .awake
+            } else {
+                switch morning {
+                case nil, .rest: .asleep
+                case .go, .easeOff: inside ? .proud : .awake
+                }
             }
 
         noScore = record?.scores == false ? "No scores yet" : ready.old ? "Old score" : "No score yet"
 
         let food = record?.food
-        let now = food.flatMap { $0.day == today ? $0 : nil }
+        let eatenToday = food.flatMap { $0.day == today ? $0 : nil }
 
         // A new day the app has not saved anything for is a rest day with nothing eaten, but for what came from the watch.
         let waiting = record?.waiting?[today]
-        let training = now?.mark ?? (now?.training == true || waiting?.training == true)
+        let training = eatenToday?.mark ?? (eatenToday?.training == true || waiting?.training == true)
         let target = food.map { training ? $0.train : $0.rest }
         let eaten = WidgetRecord.Amounts(
-            kcal: (now?.eaten.kcal ?? 0) + (waiting?.eaten.kcal ?? 0),
-            p: (now?.eaten.p ?? 0) + (waiting?.eaten.p ?? 0))
+            kcal: (eatenToday?.eaten.kcal ?? 0) + (waiting?.eaten.kcal ?? 0),
+            p: (eatenToday?.eaten.p ?? 0) + (waiting?.eaten.p ?? 0))
         kcal = target.map { Amount(target: $0.kcal, eaten: eaten.kcal) }
         protein = target.map { Amount(target: $0.p, eaten: eaten.p) }
     }
 
+    /// What the system is handed: the pictures from now on, and when to ask for new ones.
+    public struct Plan: Equatable, Sendable {
+        public let faces: [WidgetFace]
+        public let again: Date
+    }
+
     /// Now, the next midnight, when the food starts again, and when the scores become old with nothing newer, which is that
-    /// midnight or later. It only reads the folder.
-    public static func timeline(folder: URL?, now: Date = .now, timeZone: TimeZone = .current) -> [WidgetFace] {
-        let record = folder.flatMap(WidgetRecord.kept)
+    /// midnight or later. The system is asked again at the first of those. With a live number there is also the picture
+    /// of it once it is old, which the system shows by itself and asks nothing for.
+    public static func plan(_ record: WidgetRecord?, now: Date = .now, timeZone: TimeZone = .current) -> Plan {
         let midnight = Day.next(now, timeZone: timeZone)
         let ends = record?.body?.until.flatMap { $0 > now && $0 != midnight ? $0 : nil }
-        return [now, midnight, ends].compactMap(\.self).sorted().map { WidgetFace(record, at: $0, timeZone: timeZone) }
+        let turns = record?.live.map { turnsOld($0.at) }.flatMap { $0 > now && $0 != midnight && $0 != ends ? $0 : nil }
+        func face(_ date: Date) -> WidgetFace { WidgetFace(record, at: date, timeZone: timeZone) }
+        let shows = face(now).live?.old == false
+        let dates = [now, midnight, ends, shows ? turns : nil].compactMap(\.self).sorted()
+        return Plan(faces: dates.map(face), again: min(midnight, ends ?? midnight))
+    }
+
+    /// The same for the copy in `folder`. It only reads the folder.
+    public static func plan(folder: URL?, now: Date = .now, timeZone: TimeZone = .current) -> Plan {
+        plan(folder.flatMap(WidgetRecord.kept), now: now, timeZone: timeZone)
+    }
+
+    /// Whether the widgets have to be drawn again: a picture they show, now or later, is another one. The time of a live
+    /// number counts on every widget, as the old picture is planned from it.
+    public static func redraws(
+        from old: WidgetRecord?, to new: WidgetRecord, now: Date = .now, timeZone: TimeZone = .current
+    ) -> Bool {
+        plan(old, now: now, timeZone: timeZone) != plan(new, now: now, timeZone: timeZone)
+    }
+
+    /// By the minute, as the time is written: a number worked out twice in one minute is drawn once.
+    private static func turnsOld(_ at: Date) -> Date {
+        Date(timeIntervalSince1970: (at.timeIntervalSince1970 / 60).rounded(.down) * 60 + liveFresh)
+    }
+
+    /// "2:05 PM", as the pages write it, whatever the phone's own way.
+    private static func time(_ date: Date, _ timeZone: TimeZone) -> String {
+        let style = Date.FormatStyle(date: .omitted, time: .shortened, locale: english, timeZone: timeZone)
+        return date.formatted(style).split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
     /// The protein beads that are filled. All of them only when the target is met.
@@ -192,22 +256,42 @@ public struct WidgetFace: Equatable, Sendable {
 
     // MARK: In words
 
-    /// The line above the clock.
+    /// The word of Tor's colour and eyes: the live range's, else the morning band's. Nil with no score of today.
+    private var word: String? { live?.range.rawValue ?? band?.rawValue }
+
+    /// Under Tor on the Home Screen: when the live number was worked out, "2:05 PM", and "from 9:40 AM" once it is old.
+    public var liveLine: String? { live.map { $0.old ? "from \($0.time)" : $0.time } }
+
+    /// The line above the clock. An old number has its time in place of its word.
     public var lockLine: String {
-        guard let band else { return Self.open }
-        return "\(BodyScores.name) \(ready.text), \(band.rawValue)" + (load == .unknown ? "" : " · Load \(load.text)")
+        guard let word else { return Self.open }
+        let score =
+            if let live, live.old { "\(BodyScores.name) \(ready.text) at \(live.time)" } else {
+                "\(BodyScores.name) \(ready.text), \(word)"
+            }
+        return score + (load == .unknown ? "" : " · Load \(load.text)")
     }
 
     /// The lines beside Tor in the lock screen box. The number is inside Tor.
     public var lockBox: [String] {
-        guard let band else { return [Self.open] }
-        return ["\(BodyScores.name), \(band.rawValue)", load == .unknown ? nil : "Load \(load.text)", aim].compactMap { $0 }
+        guard let word else { return [Self.open] }
+        let first = if let live, live.old { "At \(live.time)" } else { "\(BodyScores.name), \(word)" }
+        return [first, load == .unknown ? nil : "Load \(load.text)", aim].compactMap { $0 }
     }
 
-    /// "ATP, 72 of 100, Go", read out in place of Tor. Without today's score it is what the widget says instead.
+    /// "ATP, 72 of 100, Go", read out in place of Tor, and "ATP was 64 at 9:40 AM" of an old live number. Without today's
+    /// score it is what the widget says instead.
     public var readyWords: String {
-        band.map { "\(BodyScores.name), \(ready.text) of 100, \($0.rawValue)" } ?? Self.open
+        guard let word else { return Self.open }
+        if let live, live.old { return "\(BodyScores.name) was \(ready.text) at \(live.time)" }
+        return "\(BodyScores.name), \(ready.text) of 100, \(word)"
     }
+
+    /// What the small widget says. It writes "Open mTOR" under an old live number.
+    public var smallWords: String { Self.said([scoreWords, live?.old == true ? Self.open : nil]) }
+
+    /// The time a fresh live number has on the widgets that write it. An old one has it in `readyWords`.
+    private var asOf: String? { live.flatMap { $0.old ? nil : "As of \($0.time)" } }
 
     /// Read out in place of the Load circle: the words of the watch's round Load part. With no score of today, what
     /// the other widgets say then.
@@ -228,7 +312,7 @@ public struct WidgetFace: Equatable, Sendable {
     public var bodyWords: String { Self.said(bodyParts(sleep: sleepWords)) }
 
     private func bodyParts(sleep: String?) -> [String?] {
-        [scoreWords, band == nil ? loadWords : nil, sleep]
+        [scoreWords, asOf, band == nil ? loadWords : nil, sleep]
     }
 
     /// What the medium "Body and food" widget shows: ATP and the food, with no Sleep or Load.

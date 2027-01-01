@@ -351,12 +351,12 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
         try record.keep(in: folder)
         #expect(WidgetRecord.kept(in: folder) == record)
 
-        let faces = WidgetFace.timeline(folder: folder, now: noon, timeZone: zone)
+        let faces = WidgetFace.plan(folder: folder, now: noon, timeZone: zone).faces
         #expect(faces.map(\.ready.old) == [false, true])
         #expect(faces[1].date == calendar.date(from: DateComponents(year: 2030, month: 6, day: 21)))
 
         try Data("{".utf8).write(to: WidgetRecord.file(folder))
         #expect(WidgetRecord.kept(in: folder) == nil)
-        #expect(WidgetFace.timeline(folder: nil, now: noon, timeZone: zone)[0].lockLine == "Open mTOR")
+        #expect(WidgetFace.plan(folder: nil, now: noon, timeZone: zone).faces[0].lockLine == "Open mTOR")
     }
 }

@@ -4,7 +4,7 @@ import OSLog
 import WidgetKit
 
 /// Keeps the small copy that the iPhone widgets read (`docs/watch-sync.md`, "The copy for the iPhone widgets"), and
-/// has the system redraw them when something in it changed. Used on one queue, that of the scores in `PhoneLink`.
+/// has the system redraw them when something they show changed. Used on one queue, that of the scores in `PhoneLink`.
 final class WidgetCopy {
     static let folder = FileManager.default
         .containerURL(forSecurityApplicationGroupIdentifier: AppInfo.appGroup)?
@@ -40,6 +40,11 @@ final class WidgetCopy {
         }
     }
 
+    /// The live ATP was worked out, or the watch sent its own.
+    func takeLive(from data: URL) {
+        _ = change { $0.takeLive(folder: data) }
+    }
+
     /// The readings or the workouts may have changed. False when the scores or the file were not made.
     func takeScores(from data: URL) -> Bool {
         var worked = true
@@ -70,8 +75,10 @@ final class WidgetCopy {
         guard new != kept else { return true }
         do {
             try new.keep(in: folder)
+            // The system draws a closed app's widgets only so often in a day.
+            let redraw = WidgetFace.redraws(from: kept, to: new)
             kept = new
-            WidgetCenter.shared.reloadAllTimelines()
+            if redraw { WidgetCenter.shared.reloadAllTimelines() }
             return true
         } catch {
             // The next change tries again.
