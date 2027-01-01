@@ -296,14 +296,15 @@ function cellEyes(kind,p){
     :curve(`M${cut(x-2.6)} ${cut(y-.4)}q2.6 2.8 5.2 0`)).join('');
 }
 const cellNumber=(said,p,size)=>`<text x="28" y="40" text-anchor="middle" font-size="${size||(said.length>2?17.6:22)}" style="fill:var(--${p.ink});font-family:var(--display);font-weight:800">${said}</text>`;
+// a spark of four points: Sleep's after a very good night, and Tor's in the top range of the live ATP
+const starMark=(x,y,reach,waist,ink)=>`<polygon class="spark" points="${Array.from({length:8},(_,i)=>{const r=i%2?waist:reach,a=Math.PI/4*i;return at2(x+r*Math.sin(a))+','+at2(y-r*Math.cos(a))}).join(' ')}" style="fill:var(--${ink})"/>`;
 /* v: the Sleep score as it shows, or null for none. The cap stays at every score, and only a good night has shut eyes */
 function sleepShapes(v,card=cellPick.card,line=2){
   const range=v==null?null:sleepRange(v),p=cellPaint(range&&SLEEP_LOOK[range][0],card);
   const st=`style="fill:var(--${p.cap});stroke:var(--${p.capEdge})" stroke-width="${line}" stroke-linejoin="round" ${CELL_NS}`,[x,y,turn,size]=SLEEP_CAP;
   const cap=`<g class="cap" transform="translate(${x} ${y}) rotate(${turn}) scale(${size})"><path d="M-9 0C-8.5 -9 0 -13.5 6.5 -11.5C11.5 -10 14.5 -6.5 15.5 -3L11.5 -2.5C10 -5 8.5 -6 6.5 -5.5C8 -4 8.7 -2 9 0Z" ${st}/>`
     +`<rect x="-11" y="-2.2" width="22" height="4.6" rx="2.3" ${st}/><circle cx="14.3" cy="-1.2" r="3.2" ${st}/></g>`;
-  const spark=(x,y,reach,waist)=>`<polygon class="spark" points="${Array.from({length:8},(_,i)=>{const r=i%2?waist:reach,a=Math.PI/4*i;return at2(x+r*Math.sin(a))+','+at2(y-r*Math.cos(a))}).join(' ')}" style="fill:var(--${p.ink})"/>`;
-  return cellBody(SLEEP_BEAN,p,line)+cap+cellEyes(range?SLEEP_LOOK[range][1]:'shut',p)+(range==='sparks'?spark(43,11.5,3.6,1)+spark(49.5,19.5,2.4,.8):'')+cellNumber(v==null?'--':String(v),p);
+  return cellBody(SLEEP_BEAN,p,line)+cap+cellEyes(range?SLEEP_LOOK[range][1]:'shut',p)+(range==='sparks'?starMark(43,11.5,3.6,1,p.ink)+starMark(49.5,19.5,2.4,.8,p.ink):'')+cellNumber(v==null?'--':String(v),p);
 }
 /* load: the number as it shows, or null. aim: [from, to] or null. The plates say it too: collars with no aim, small ones
    under it, large ones inside, and over it one more a side on a bar that bends. No score has no lines and no fill */
@@ -323,16 +324,46 @@ function loadShapes(load,aim,{card=cellPick.card,colour=cellPick.load,line=2}={}
     +cellEyes(where?{under:'open',inside:'happy',over:'strain'}[where]:load==null?'shut':'open',p)+bar+plates+hands+drop+cellNumber(load==null?'--':one(load),p,19);
 }
 const NONE='––'; // two dashes: no number
+/* The live number on Today and ATP opened (docs/today-health.md, "The live number on Today"): `liveNow`, the one that
+   counts, worked out on the iPhone or by the watch. Its word is the app's, one of four ranges of its own. LIVE_FRESH is the
+   one cut-off for "Right now" on these pages: Health may wake a closed app only once an hour for each kind of reading */
+const LIVE_FRESH=36e5;
+// of each range: Tor's colour, pose and eyes, and the two sparks of the top one (`sparks` in apple/Face/Tor.swift)
+const LIVE_LOOK={Charged:['lime','go','open',true],Steady:['lime','go','open'],Low:['orange','ease','half'],Empty:['red','rest','shut']};
+const LIVE_SPARKS=[[41.5,12,3.6,1],[14,11.5,2.4,.8]];
+// 'now', 'old', 'none' (a morning ATP and no live number), 'noscore' or 'past': a day before today, or its scores on today
+function liveState(b){
+  const r=b.liveNow;
+  if(b.k!==bodyToday()||b.of&&b.of!==b.k)return 'past';
+  if(b.ready==null)return 'noscore'; // the live number starts from the morning's
+  if(!r||r.day!==b.k||!isNum(r.shown)||!isNum(r.at)||!Object.hasOwn(LIVE_LOOK,r.band))return 'none';
+  return Date.now()-r.at<LIVE_FRESH?'now':'old';
+}
+const liveShows=state=>state==='now'||state==='old'; // Tor has the live number
+const liveTime=b=>clockOf(new Date(b.liveNow.at));
+// Tor's colour is now another than the morning's, so the aim has to say whose it is
+const liveApart=(b,state)=>state==='now'&&LIVE_LOOK[b.liveNow.band][0]!==torColour(b.band);
+const morningDot=b=>`<i class="mdot" style="background:var(--${torColour(b.band)})" aria-hidden="true"></i>`;
+let liveShown=''; // the live state as last drawn, for liveTick
 /* Tor for a day, on a card: Today's, or the one at the top of ATP opened. He is lime, orange or red, and has his arms
-   all day, in the pose of his colour. The eyes say what the colour says, and are happy once that day's Load is inside
-   its aim, never on Rest. In a chart he is 26 wide, too small for arms: there he has his colour and his eyes */
+   all day, in the pose of his colour. While there is a live number he shows it in its range, and once it is old he keeps it
+   and loses his colour. Else he has the morning's number and band. The eyes say what the colour says, and are happy once
+   that day's Load is inside its aim, only where he is lime or, by the morning's band, orange. In a chart he is 26 wide,
+   too small for arms: there he has his colour and his eyes */
 const TOR_EYES={'Go':'open','Ease off':'half','Rest':'shut'};
-const flexes=b=>b.ready!=null&&b.band!=='Rest'&&b.load!=null&&b.loadTo!=null&&+one(b.load)>=b.loadFrom&&+one(b.load)<=b.loadTo; // the Load as it shows
+const inAim=b=>b.load!=null&&b.loadTo!=null&&+one(b.load)>=b.loadFrom&&+one(b.load)<=b.loadTo; // the Load as it shows
+const flexes=b=>b.ready!=null&&b.band!=='Rest'&&inAim(b);
 function scoreTor(b,label,line,card=cellPick.card){
-  const none=b.ready==null,eyes=none?'shut':flexes(b)?'happy':TOR_EYES[b.band]||'open',on=CELL_CARDS[card]||CELL_CARDS.night;
+  const state=liveState(b),on=CELL_CARDS[card]||CELL_CARDS.night;
+  const svg=(eyes,arms,shapes)=>`<svg class="tor atp" data-eyes="${eyes}"${arms?` data-arms="${arms}"`:''}${liveShows(state)?` data-live="${state}"`:''} viewBox="0 0 56 56" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}>${shapes}</svg>`;
+  if(state==='old')return svg('shut',null,torShapes(r0(b.liveNow.shown),on.dark?'cell-dim':'white','shut',{line,edge:on.dark?'cell-dim-line':'ink',ink:on.dark?'cell-dim-ink':'muted'}));
+  if(state==='now'){
+    const[fill,pose,open,sparks]=LIVE_LOOK[b.liveNow.band],eyes=fill==='lime'&&inAim(b)?'happy':open;
+    return svg(eyes,pose,torShapes(r0(b.liveNow.shown),fill,eyes,{arms:pose,line,edge:on.line})+(sparks?LIVE_SPARKS.map(s=>starMark(...s,'ink')).join(''):''));
+  }
+  const none=b.ready==null,eyes=none?'shut':flexes(b)?'happy':TOR_EYES[b.band]||'open';
   const[fill,pose]=TOR_LOOK[b.band]||TOR_LOOK.Go,arms=none?null:pose,dim=none&&on.dark; // no score on a dark card is the dim body
-  return `<svg class="tor atp" data-eyes="${eyes}"${arms?` data-arms="${arms}"`:''} viewBox="0 0 56 56" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}>${
-    torShapes(none?null:r0(b.ready),none?(dim?'cell-dim':'white'):fill,eyes,{arms,line,edge:dim?'cell-dim-line':none?'ink':on.line,ink:dim?'cell-dim-ink':'ink'})}</svg>`;
+  return svg(eyes,arms,torShapes(none?null:r0(b.ready),none?(dim?'cell-dim':'white'):fill,eyes,{arms,line,edge:dim?'cell-dim-line':none?'ink':on.line,ink:dim?'cell-dim-ink':'ink'}));
 }
 const chartTor=(band,x,y)=>`<g class="tor atp" data-band="${torColour(band)}" transform="translate(${x} ${y}) scale(${(26/56).toFixed(4)})">${torShapes('',torColour(band),TOR_EYES[band]||'open',{line:1.8})}</g>`;
 // The aim, in words. None under 7 days of Load
@@ -356,18 +387,23 @@ function loadBar(b){
 function cellDials(b){
   const col=(art,name,under,opens)=>`<b>${name}${opens?GO:''}</b><div class="cdraw">${art}</div>${under}`,trend=b.ready!=null&&TREND[b.trend];
   const open=b.ok&&b.readings; // with nothing worked out there is no ATP to open
-  const ready=col(scoreTor(b,'',2,cellPick.card),SCORE,'',open); // Tor's colour and eyes say Go, Ease off or Rest
+  const ready=col(scoreTor(b,'',2,cellPick.card),SCORE,'',open); // Tor's colour and eyes say Go, Ease off or Rest, or the live range
   // Sleep and Load open their pages, once Apple Health is connected. A label of their own, as ATP's: the iPhone reads a
   // button as one, and test/apple/Phone/OpenPhone.swift finds each score at the start of it
   const door=(id,name,art,under,said)=>healthOn()?`<button class="ccol" data-a="cardOpen" data-id="${id}" aria-label="${said.filter(Boolean).join(', ')}. Open ${name}">${col(art,name,under,true)}</button>`
     :`<div class="ccol">${col(art,name,under)}</div>`;
-  const label=b.learning?`${SCORE}, learning your usual`:b.ready==null?`${SCORE}, no number`:`${SCORE} ${r0(b.ready)} percent, ${esc(b.band)}${trend?`, heart rate variability ${trend} over 7 nights`:''}`;
+  const state=liveState(b),shows=liveShows(state),swing=trend?`, heart rate variability ${trend} over 7 nights`:'';
+  // with a live number, both numbers are said with their words
+  const label=b.learning?`${SCORE}, learning your usual`:b.ready==null?`${SCORE}, no number`:!shows?`${SCORE} ${r0(b.ready)} percent, ${esc(b.band)}${swing}`
+    :`${SCORE} ${state==='old'?`was ${r0(b.liveNow.shown)} at ${liveTime(b)}`:`${r0(b.liveNow.shown)} now, ${b.liveNow.band}`}, this morning ${r0(b.ready)}, ${esc(b.band)}${state==='old'?'':swing}`;
+  // the morning's number has a line of its own under the three, with a dot in the colour Tor had
+  const morning=shows?`<p class="mornrow">${morningDot(b)}<span>${state==='old'?`From ${liveTime(b)}. `:''}This morning ${r0(b.ready)}${liveApart(b,state)?', which sets the aim':''}</span></p>`:'';
   const sleep=b.sleep==null?null:r0(b.sleep),load=b.load==null?null:+one(b.load); // the numbers as they show
   const aim=b.loadTo==null?null:[b.loadFrom||0,b.loadTo];
   const hours=v=>hmm(Math.round(v/60))+' h',slept=b.asleep==null?'':hours(b.asleep)+(b.needed>0?` of the ${hours(b.needed)} needed`:''),sleepSaid=sleep==null?NONE:String(sleep),loadSaid=load==null?NONE:one(load);
   return `<div class="cdials">${door('sleep','Sleep',bit('sleep',sleepShapes(sleep),sleepSaid),sleepBar(b,sleep==null?null:SLEEP_LOOK[sleepRange(sleep)][0]),[sleepSaid,'Sleep',slept])}
     ${open?`<button class="ccol" data-a="readyOpen" aria-label="${label}. Open ${SCORE}">${ready}</button>`:`<div class="ccol">${ready}</div>`}
-    ${door('load','Load',bit('load',loadShapes(load,aim),loadSaid),loadBar(b),[loadSaid,'Load',aimSaid(b)])}</div>`;
+    ${door('load','Load',bit('load',loadShapes(load,aim),loadSaid),loadBar(b),[loadSaid,'Load',aimSaid(b)])}${morning}</div>`;
 }
 /* Tor on a screen with no score: asleep on an empty one, hurt on the page that did not open */
 function tor(mood){
@@ -424,6 +460,7 @@ function foodShort(k){
   return {protein:Math.max(0,r0(T.p)-r0(t.p)),kcal:t.kcal<0.9*T.kcal?r0(T.kcal)-r0(t.kcal):0};
 }
 function cellCard(b,k,workout){ // {html, starts}: starts says the button opens that workout, so My day leaves its row out
+  liveShown=liveState(b);
   const m=todayMessage({d:b,past:k!==bodyToday(),workout,short:k===today()?foodShort(k):{protein:0,kcal:0},reading:b.readings===false&&stillReading(k),nothing:!!(S.healthRead&&S.healthRead.none)});
   // on a day that says Rest, starting is not what the card asks for
   const button=m.button==='workout'?`<button class="btn${b.band==='Rest'?'':' pri'} full" ${workout.open}>${
@@ -741,6 +778,7 @@ const chevron=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d<0?'M1
 /* the week view. ATP opened is behind Tor */
 const todayLinks=()=>window.fuelHealth.bodyWeek?`<div class="card tlinks">${linkRow(bicon('week','vtint'),'Last 7 days','data-a="bodyWeekOpen"')}</div>`:'';
 function vToday(){
+  liveShown=''; // until the card or ATP opened is drawn
   // a week open over an earlier day shows this morning too: with today's note due it goes to today, where the note is
   if(ui.span&&ui.bodyDay&&noteDue(bodyToday(),bodyDays[bodyToday()]))ui.bodyDay=null;
   const k=bodyKey(),now=k===bodyToday(),b=bodyDays[k];
@@ -809,49 +847,30 @@ function whyBar(p,now){
   return `<button class="why" data-a="cardLink" data-id="${p.id}"><div class="whyhead"><span>${d.name}</span><span><b>${d.show(p.value)}</b>${points}${CHEV}</span></div>
     ${rangeBar(d,p,says)}${opensWords(pageName({id:p.id}))}</button>`;
 }
-/* The watch's live ATP on ATP opened (docs/today-pages.md, "ATP: this morning and right now"). The watch makes a record
-   only when its number changes, and sends it only while its app is awake, so it can be hours old. r.checked: when the watch
-   last found the number unchanged, which a watch app from before Dec 26, 2026 never says. r: the newest record, from b.live.
-   LIVE_FRESH is the one cut-off for "Right now": Health may wake the watch app only once an hour for each kind of reading,
-   so within an hour the watch itself may not have seen anything newer */
-const LIVE_FRESH=36e5;
-const liveSeen=r=>isNum(r.checked)&&r.checked>r.at?r.checked:r.at; // when the watch last had this number
-function liveState(b){
-  const r=b.live;
-  if(b.ready==null)return 'noscore'; // the watch starts from the morning number
-  if(!r||!isNum(r.at)||!isNum(r.value)||!isDay(r.day))return 'none';
-  if(r.day!==bodyToday())return 'day';
-  return Date.now()-liveSeen(r)<LIVE_FRESH?'now':'old';
-}
+/* What moves the live number, on ATP opened (docs/today-pages.md, "ATP: this morning and right now") */
 const LIVE_PARTS=[['activity','Activity','Today’s Load'],['vitals','Vitals','Readings by night and day'],['sleep','Sleep','Last night and the week']];
 const markChip=mark=>`<span class="chip ${mark==='Raising'?'lime':mark==='Lowering'?'sun':''}">${mark==='Raising'||mark==='Lowering'?arrow(mark==='Raising'):''}${esc(mark||'Not known')}</span>`;
 /* why the live number is not the morning one. It is worked out by itself, so only the parts that push its way are named */
 function liveWhy(b){
-  const r=b.live,morning=r0(b.ready),value=r0(r.value),up=value>morning;
-  if(Math.round(morning/10)*10===value)return `To the nearest ten it is the same as this morning’s ${morning}.`;
+  const r=b.liveNow,morning=r0(b.ready),value=r0(r.shown),up=value>morning;
+  if(value===morning)return `It is the same as this morning’s ${morning}.`;
   const names=LIVE_PARTS.filter(([id])=>r[id]===(up?'Raising':'Lowering')).map(p=>p[1]);
   const all=names.length>1?names.slice(0,-1).join(', ')+' and '+names.at(-1):names[0];
   return names.length?`It is ${up?'above':'below'} this morning’s ${morning}, and ${all} ${names.length>1?'are':'is'} ${up?'raising':'lowering'} it.`
     :`It is worked out by itself from these three parts, not from this morning’s ${morning}.`;
 }
-let liveShown=''; // the card's state as last drawn
-function liveCard(b){
-  const state=liveShown=liveState(b),r=b.live;
-  const card=(label,title,body)=>`<div class="card bcard livecard"><div class="micro">${label}</div>${title?`<h2>${title}</h2>`:''}${body}</div>`;
-  const say=lines=>lines.map(t=>`<p class="rline">${t}</p>`).join('');
-  if(state==='noscore')return card('From your watch','No live number today.',say([`The watch starts from this morning’s ${SCORE}, and today has none.`]));
-  if(state==='none')return card('From your watch','No live number yet.',say(['Open mTOR on the watch.']));
-  const value=r0(r.value),time=clockOf(new Date(r.at));
-  if(state==='day')return card('From your watch','Nothing from today yet.',say([`The last one was ${value}, on ${niceDate(r.day)} at ${time}.`,'Open mTOR on the watch for today’s.']));
-  if(state==='old')return card('From your watch, earlier today',`It was ${value},${r.band?` ${esc(cap(r.band.toLowerCase()))},`:''} at ${time}.`,
-    say(['Your watch may show another number by now.','Open mTOR on the watch to see it.']));
-  const marks=LIVE_PARTS.map(([id,name,of])=>`<div class="lmark"><span><b>${name}.</b> ${of}</span>${markChip(r[id])}</div>`).join('');
-  return card('Right now','',`<p class="lnum"><b>${value}</b>${r.band?`<span class="sr"> ${esc(cap(r.band.toLowerCase()))}</span>`:''}</p><p class="lsub">Your watch had this at ${clockOf(new Date(liveSeen(r)))}. mTOR’s own estimate.</p>${marks}<p class="note">${
-    liveWhy(b)} ${b.loadTo!=null?'The morning number sets today’s aim and does not move.':'The morning number does not move.'}</p><p class="note">A change on your watch can show here an hour late, or later.</p>`);
+// the card under Tor: what moves a number of the last hour, or that there is no live one. An old one has neither
+function liveCard(b,state){
+  const card=(label,body)=>`<div class="card bcard livecard"><div class="micro">${label}</div>${body}</div>`;
+  const none=(title,line)=>card('Right now',`<h2>${title}</h2><p class="rline">${line}</p>`);
+  if(state==='noscore')return none('No live number today.',`It starts from this morning’s ${SCORE}, and today has none.`);
+  if(state==='none')return none('No live number yet.','mTOR works it out from today’s readings in Apple Health.');
+  if(state!=='now')return '';
+  return card('What moves it',LIVE_PARTS.map(([id,name,of])=>`<div class="lmark"><span><b>${name}.</b> ${of}</span>${markChip(b.liveNow[id])}</div>`).join('')+`<p class="note">${liveWhy(b)}</p>`);
 }
-/* a card ages while ATP is open: it is drawn again once it no longer says what is true */
+/* the page is drawn again when a number turns old while it is open: on Today or ATP opened */
 function liveTick(){
-  const b=ui.tab==='today'&&ui.ready&&!ui.span&&bodyDays[bodyKey()];
+  const b=ui.tab==='today'&&!ui.span&&bodyDays[bodyKey()];
   if(b&&b.ok&&liveShown&&!sheetOpen()&&liveState(b)!==liveShown)showAdded();
 }
 /* the last 7 days on ATP opened, a Tor a day (`weektors` in docs/today-pages/source/gen.py). The app words the title */
@@ -874,10 +893,10 @@ function weekCard(b){
   return `<div class="card bcard weekcard"><div class="micro">${last===bodyToday()?'Last 7 days':`7 days to ${niceDate(last)}`}</div><h2>${esc(w.title)}</h2>${atpWeek(w.marks)}${
     window.fuelHealth.bodyWeek?pageRow('Week, month and 6 months','data-a="bodyWeekOpen"'):''}</div>`;
 }
-function loadCard(b,now){
+function loadCard(b,now,apart){ // apart: Tor has another colour than the morning's, so the aim says whose it is
   const has=b.band&&b.loadTo!=null,load=b.load;
   const at=v=>r1(clamp(v/LOAD_TOP*100,0,100));
-  const title=has?(now?'Aim for ':'The aim was ')+aimOf(b):load==null?'No Load yet':`Load ${one(load)}`;
+  const title=has?(apart?'The morning’s aim is ':now?'Aim for ':'The aim was ')+aimOf(b):load==null?'No Load yet':`Load ${one(load)}`;
   const where=load==null?(now?'No Load yet today.':'No Load for this day.'):!has?''
     :load<b.loadFrom?(now?'You are under the range so far.':'The day ended under the range.')
     :load>b.loadTo?(now?'You are over the range, so take the rest of the day easy.':'The day ended over the range.')
@@ -889,24 +908,32 @@ function loadCard(b,now){
     <div class="micro ends"><span>0</span><span>${load==null?'':one(load)+(now?' so far':'')}</span><span>${LOAD_TOP}</span></div>
     ${where?`<p class="note">${where}</p>`:''}</div>`;
 }
+/* With a live number Tor is it, and the morning's heads the card of what made it. Without one the page is the morning's */
 function vReady(k,b,now){
   chartW=pageChartWidth();
-  liveShown='';
+  const state=liveShown=liveState(b),shows=liveShows(state);
   const d=b.readyDiff,head=`<div class="readytop"><button class="btn round" data-a="readyClose" data-back aria-label="Back to ${ui.card?pageName(ui.card):'Today'}">${chevron(-1)}</button><div><div class="micro">${niceDate(k)}</div><h1>${SCORE}</h1></div></div>`;
   const said=b.learning?needsNights(b)
     :b.ready==null?noReady(b,now)
     :d==null?`No usual ${SCORE} yet.`:d?`${Math.abs(d)} ${d>0?'above':'below'} your usual of ${b.readyUsual}.`:`The same as your usual of ${b.readyUsual}.`;
-  const trend=b.ready!=null&&TREND[b.trend];
-  const hero=`<div class="cell readyhero" ${cardAttr()}>${scoreTor(b,b.ready==null?'':`${SCORE} ${r0(b.ready)} percent`,HERO_LINE)}<div>${b.ready==null?'':`<div class="micro">${now?'This':'That'} morning</div>`}${b.band?`<span class="sr">${esc(cap(b.band.toLowerCase()))}</span>`:b.learning?'<b>Learning your usual</b>':''}<p>${said}</p>${trend?`<p>Heart rate variability over 7 nights: ${trend}.</p>`:''}</div></div>`;
+  const trend=b.ready!=null&&TREND[b.trend],swing=trend?`Heart rate variability over 7 nights: ${trend}.`:'';
+  const n=shows?r0(b.liveNow.shown):b.ready==null?null:r0(b.ready);
+  const beside=state==='now'?`<div class="micro">Right now</div><span class="sr">${b.liveNow.band}</span><p>As of ${liveTime(b)}.</p><p>mTOR’s own estimate.</p>`
+    :state==='old'?`<div class="micro">Earlier today</div><b>It was ${n} at ${liveTime(b)}.</b><p>mTOR has no newer readings from Apple Health yet.</p>`
+    :`${b.ready==null?'':`<div class="micro">${now?'This':'That'} morning</div>`}${b.band?`<span class="sr">${esc(cap(b.band.toLowerCase()))}</span>`:b.learning?'<b>Learning your usual</b>':''}<p>${said}</p>${swing&&`<p>${swing}</p>`}`;
+  const hero=`<div class="cell readyhero" ${cardAttr()}>${scoreTor(b,n==null?'':`${SCORE} ${n}${shows?'':' percent'}`,HERO_LINE)}<div>${beside}</div></div>`;
   const usual=b.parts.some(p=>p.usual!=null),points=b.parts.some(p=>p.points!=null);
   // with no score, and not because it is still learning, there is nothing the readings made
-  const why=b.parts.length&&(b.ready!=null||b.learning)?`<div class="card bcard whycard"><div class="micro">${b.ready==null?'What made it':`What made ${now?'this':'that'} morning’s ${r0(b.ready)}`}</div><div class="legend" aria-hidden="true"><span>${tri(false)} ${now?'last night':'that night'}</span>${usual?`<span>${tri(true)} your usual</span><span><i></i>normal range</span>`:''}</div>${
+  const bars=b.parts.length&&(b.ready!=null||b.learning)?`<div class="legend" aria-hidden="true"><span>${tri(false)} ${now?'last night':'that night'}</span>${usual?`<span>${tri(true)} your usual</span><span><i></i>normal range</span>`:''}</div>${
     b.parts.map(p=>whyBar(p,now)).join('')}${
-    b.parts.some(p=>p.daily)?`<p class="note">Your sleep has no steady heart rate, so resting heart rate is Apple’s value for the day.${now?' It can still change today.':''}</p>`:''}</div>`:'';
+    b.parts.some(p=>p.daily)?`<p class="note">Your sleep has no steady heart rate, so resting heart rate is Apple’s value for the day.${now?' It can still change today.':''}</p>`:''}`:'';
+  const why=shows?`<div class="card bcard whycard"><div class="micro">This morning</div><h2 class="mornhead">${morningDot(b)}${r0(b.ready)}, ${esc(b.band)}</h2><p class="rline">${said} ${b.loadTo!=null?'It sets today’s aim and does not move.':'It does not move.'}</p>${
+      swing&&`<p class="rline">${swing}</p>`}${bars&&`<div class="micro mwhat">What made it</div>${bars}`}</div>`
+    :bars&&`<div class="card bcard whycard"><div class="micro">${b.ready==null?'What made it':`What made ${now?'this':'that'} morning’s ${r0(b.ready)}`}</div>${bars}</div>`;
   const t=b.tonight,tonight=now&&t?`<div class="card bcard"><div class="micro">Tonight</div><h2>Asleep by ${clockMin(t.bed)}</h2><p class="note">For ${hmm(t.base+t.fromLoad)} of sleep.</p></div>`:'';
   const how=howRow(SCORE,`${SCORE} is how recovered your body is ${now?'today':'that day'}, 0 to 100, named after the fuel cells run on.`,
-    points&&why&&`The chips beside each reading are points against a usual night, which scores ${b.usualNight}.`,points&&why&&`${SCORE}’s usual leans to recent nights, so it can differ from the usual on Today.`);
-  return head+pageCols(hero+warningsHTML(b,now)+(now?liveCard(b):''),weekCard(b)+why,loadCard(b,now)+tonight+how);
+    points&&bars&&`The chips beside each reading are points against a usual night, which scores ${b.usualNight}.`,points&&bars&&`${SCORE}’s usual leans to recent nights, so it can differ from the usual on Today.`);
+  return head+pageCols(hero+warningsHTML(b,now)+liveCard(b,state),shows?why+weekCard(b):weekCard(b)+why,loadCard(b,now,liveApart(b,state))+tonight+how);
 }
 
 /* ---------- the week view ---------- */

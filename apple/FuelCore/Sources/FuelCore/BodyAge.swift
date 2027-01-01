@@ -41,8 +41,8 @@ public enum BodyAge {
             public var liftNone, liftLog, liftMost: Double
             /// For each point and each beat.
             public var vo2maxMen, vo2maxWomen, resting: Double
-            /// For each percent. Over the target it counts from `leanOverFrom` on, and up to `leanOverMost` years.
-            public var leanUnder, leanOver, leanOverFrom, leanOverMost: Double
+            /// For each percent under the target. Over it nothing counts.
+            public var leanUnder: Double
         }
 
         /// How the watch's readings are brought to what Whoop's band reads in the same nights.
@@ -68,11 +68,13 @@ public enum BodyAge {
             public var liftNames, liftKinds: [String]
         }
 
-        public struct Pace: Codable, Equatable, Sendable { public var factor, least, most: Double }
+        /// `start` is the pace when the last 30 days are just like the 6 months.
+        public struct Pace: Codable, Equatable, Sendable { public var start, factor, least, most: Double }
 
         /// A level outside these is a typing mistake.
         public struct Level: Codable, Equatable, Sendable { public var least, most: Double }
 
+        /// Both windows end on the Sunday the numbers are of, with that day in them.
         public var halfYearDays, monthDays: Int
         /// An input needs this many days in a window. Lean mass needs one.
         public var leastDays: Int
@@ -126,9 +128,7 @@ public enum BodyAge {
             return over < 0 ? -over / target * each.liftNone : -each.liftLog * log(min(value, each.liftMost) / target)
         case .vo2max: return -over * perPoint(sex, settings)
         case .resting: return over * each.resting
-        case .lean:
-            if over < 0 { return -over * each.leanUnder }
-            return over > each.leanOverFrom ? -min(over * each.leanOver, each.leanOverMost) : 0
+        case .lean: return over < 0 ? -over * each.leanUnder : 0
         }
     }
 
@@ -155,8 +155,8 @@ public enum BodyAge {
         return target(.vo2max, age: age, sex: sex, settings) - left / perPoint(sex, settings)
     }
 
-    /// 1 is a year older in a year. It is unproven: the factor is from one public example.
+    /// 1 is a year older in a year. It is unproven: the start and the factor are fitted to the numbers of one band.
     public static func pace(month: Double, half: Double, _ settings: Settings) -> Double {
-        min(max(1 + settings.pace.factor * (month - half), settings.pace.least), settings.pace.most)
+        min(max(settings.pace.start + settings.pace.factor * (month - half), settings.pace.least), settings.pace.most)
     }
 }

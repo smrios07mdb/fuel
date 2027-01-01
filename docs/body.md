@@ -154,7 +154,7 @@ The watch shows a second, live number beside the morning ATP. Its aim, set by Se
 
 The iPhone works the same number out from its own Apple Health, since Dec 31, 2026. `docs/watch-sync.md` has how, and which of the two counts ("Live ATP on the iPhone").
 
-The live number is worked out by itself and need not start at the morning ATP. The morning ATP, its rule, its windows, its bands and everything the iPhone shows of it stay as they are.
+The live number is worked out by itself and need not start at the morning ATP. The morning ATP, its rule, its windows and its bands stay as they are. Where the iPhone shows it beside a live number is in `docs/today-health.md`, "The live number on Today".
 
 **The weakest part leads.** Activity, Vitals and Sleep are each a number from -1 to +1, and 0 is his usual.
 
@@ -176,7 +176,7 @@ The live number is worked out by itself and need not start at the morning ATP. T
 | 0 to 1 | 0 to 14 | Empty | coral, eyes shut |
 
 - **The watch shows where in its range the number sits.** Sergio, Dec 29, 2026: "even 9 has different levels". Apple's gauge has a dot inside the shaded range. So Tor, the rectangle and the one line show the number before it is rounded, times 10: 8.8 is 88, not 90. The range is still the whole number's, so that it is the range Apple's whole score would be in: 7.5 rounds to 8 and is Charged, at 75. What is shown never leaves that range: Charged is 75 to 100, Steady 45 to 74, Low 15 to 44, Empty 0 to 14. `showExact` under `live` turns it off, and then the watch shows the whole ten again. [Both ways, and a small gauge that was drawn and not built](body/live/ranges-body-light.png): the gauge takes 18 points of the Body screen, which pushes the two readings under the fold, and the face parts have no room for it.
-- **The records, the fit and the iPhone's card keep the whole score**, times 10: `value` in the watch's record and in `ours` of a logged Apple score. So the live card on the iPhone can say 90 while the watch shows 88. Sending the finer number too is not built.
+- **The records and the fit keep the whole score**, times 10: `value` in the watch's record and in `ours` of a logged Apple score. The record also has the number before rounding (`shown`), which the iPhone's Tor shows, as the watch does. A record from an older watch app has only the whole score.
 - **Every screen of the watch shows the same number.** After Save on "What does Apple say?", the line says "ATP now 88 of 100", as the Body screen, the face and Settings do. What is kept with Apple's score is still the whole score.
 - **The face parts are drawn again for every point.** The watch app asks for it when the number shown changed, also inside one whole score, as 74 to 66. It asks only after it worked the number out, which is at most every 5 minutes for heart rate and calories (`docs/watch-sync.md`, "Live ATP on the watch"), so no step was needed to save the system's refresh allowance. What stays: while the app sleeps, the face waits for its own refresh, which it asks for every 20 minutes, as before.
 - **The words are mTOR's own.** They say how full he is now. The morning's Go, Ease off and Rest are advice for the day, and set the Load to aim for. So no word has two cut-offs, and a morning Go beside a live Steady is not a clash. Never use Apple's words for these, and never call the number Apple's.
@@ -184,6 +184,7 @@ The live number is worked out by itself and need not start at the morning ATP. T
 - **Both choices are the coordinator's, of Dec 29, 2026, until Sergio has seen the pictures.** The words are one enum, `BodyFace.Live`, and four lines in `scores.json`.
 - **When the two scores are in different ranges**, Tor, the rectangle and the one line show the live number with its own word, and the Body screen has the morning one under the aim: "This morning 72". The Load to aim for stays the morning's. It says "Morning aim" once Tor has another colour than the morning band had, so the range is not read as the live number's. Charged and Steady are both lime, as Go is, so after a morning Go they keep "Aim". [Pictures](body/live/ranges-apart-light.png), and [the face parts](body/live/ranges-face-apart.png).
 - **With no live number** Tor shows the morning ATP in its three bands, as before, with no sparks.
+- **The iPhone's Tor has the same four ranges** on Today and on ATP opened, since Jan 1, 2027: the same colours and sparks, with the arms of their colour, and "This morning 72" in a line of its own (`docs/today-health.md`, "The live number on Today"). The widgets follow (`docs/widgets.md`).
 - **The iPhone works the word out itself** from the number in the watch's record, and so does `apple/why-atp.mjs`. A watch app from before the four ranges sends the morning's word, and no screen shows it.
 - **Every whole number from 0 to 10 can be reached** with the weights as they are, which this change leaves alone. A test has a made-up morning for each (`everyNumberCanBeReached` in `LiveReadyTests.swift`). 2 to 7 take one low part. 0 and 1 take two: one part alone takes off 5 at most, which ends at 2. So Empty shows only after, say, a very short night with heart rate variability far under usual. 8 and 9 take one or two parts above usual. 10 takes all three at their best, and Activity rises only after a week well under his usual Load, so 10 is rare. A usual day ends at 6 or 7.
 
@@ -840,18 +841,19 @@ Each of nine inputs adds years to his real age or takes some off. Body age is hi
 
 | Input | Target for a man (a woman) | Worse than the target | Better than the target |
 | --- | --- | --- | --- |
-| Hours asleep | 7 | 1.12 years for each hour short | 0.26 off for the first hour more. Nothing over 9 hours |
-| Sleep on time | 70 of 100 | 0.10 a point | 0.16 off a point |
-| Steps a day | 8,000, from age 60 falling to 5,600 at 75 | 0.39 for each 1,000 | 0.19 off for each 1,000, up to 4,000 more |
-| Easy cardio, minutes a week | 100 at 25, falling to 70 at 75 | 0.07 for each 10 minutes | the same off, up to 600 minutes |
-| Hard cardio, minutes a week | 10 at 25, falling to 7 at 75 | 0.11 with none | 0.09 off for each 10 minutes from 20 to 75 |
-| Lifting, minutes a week | 40 | 1.50 with none | 1.43 × the natural log of how many times the target, up to 120 minutes: 1.57 off |
-| VO2 max | Whoop's table: 40 at 40 (34) | 0.30 a point (0.26) | the same off |
+| Hours asleep | 7 | 1.12 years for each hour short | 0.24 off for the first hour more. Nothing over 9 hours |
+| Sleep on time | 70 of 100 | 0.14 a point | 0.15 off a point |
+| Steps a day | 8,000, from age 60 falling to 5,600 at 75 | 0.43 for each 1,000 | 0.18 off for each 1,000, up to 4,000 more |
+| Easy cardio, minutes a week | 100 at 25, falling to 70 at 75 | 0.08 for each 10 minutes | the same off, up to 600 minutes |
+| Hard cardio, minutes a week | 10 at 25, falling to 7 at 75 | 0.13 with none | 0.09 off for each 10 minutes from 20 to 75 |
+| Lifting, minutes a week | 40 | 1.50 with none | 1.46 × the natural log of how many times the target, up to 120 minutes: 1.60 off |
+| VO2 max | Whoop's table: 40 at 40 (34) | 0.28 a point (0.26) | the same off |
 | Resting heart rate | 60 (64) | 0.12 a beat | the same off |
-| Lean mass, percent of weight | 80 at 30, falling to 75 at 80 (67 to 62) | 0.10 a point | 0.02 off a point from 3 points over, 0.2 at most |
+| Lean mass, percent of weight | 80 at 30, falling to 75 at 80 (67 to 62) | 0.10 a point | nothing |
 
-- **The age** is from the means of the 6 months (182 days) up to the last Saturday. It changes on Sundays, as Whoop's does, and holds through the week. Until Health is read on a new Sunday, the week before stands.
-- **The pace** is 1 + 1.3 × (the years of the last 30 days − the years of the 6 months), from -1 to 3. At 1 he ages a year in a year.
+- **The age** is from the means of the 6 months: the 180 days that end on the Sunday the week starts, with that Sunday in them, as at Whoop. It changes on Sundays. Until Health is read on a new Sunday, the week before stands.
+- **The Sunday itself** gives its night at once. Its steps, cardio and lifting join with the first read after the day is over, as a part of a day would pull the mean down. So on Monday the numbers can still move a little. Then they hold through the week.
+- **The pace** is 0.5 + 0.35 × (the years of the last 30 days − the years of the 6 months), from -1 to 3. The 30 days end on the same Sunday. At 1 he ages a year in a year. A month just like the 6 months gives 0.5, and the pace is 1 when the 30 days are 1.4 years worse.
 - **Enough days.** An input needs 15 days in a window, and lean mass one. A day with no reading is in no mean. It is never a zero.
 - **What is missing is named, never guessed** (`missing`, `monthMissing`). Without sleep, steps, workouts or resting heart rate there is no age. Lean mass is the exception: without a scale it counts as on target, and is still named. With an input missing in the 30 days there is no pace.
 
@@ -867,10 +869,12 @@ Each of nine inputs adds years to his real age or takes some off. Body age is hi
 
 ### The level
 
-Whoop does not say which VO2 max it uses, and it is not the watch's. So body age has one fixed VO2 max, his level, in place of a reading. It is worked out from a real Whoop Age and its date: it is the VO2 max at which the rule gives that age, from the watch's own readings of the 6 months before that Sunday.
+Whoop does not say which VO2 max it uses, and it is not the watch's. So body age has one fixed VO2 max, his level, in place of a reading. It is worked out from a real Whoop Age and its date: it is the VO2 max at which the rule gives that age, from the watch's own readings of the 6 months up to that Sunday.
 
 - It is the setting `settings.ageLevel`, `{ vo2max, day, whoopAge }`, in the page's own data. So the backup file, the daily copy in iCloud Drive and every snapshot hold it. A backup from before it leaves the phone's level in place.
 - Without one there is no age (`noLevel`). The watch's VO2 max does not stand in for it: each point that it differs from Whoop's would move the age by 0.3 year.
+- **The Whoop Age and its day are what count.** At every answer the app works the VO2 max out again from them, by the rule it has now. So the age of that week is always the one he typed, also after an update that changes a number of the rule or the days of a window. He types nothing again. The saved `vo2max` is not rewritten.
+- The saved `vo2max` stands in only when that week cannot be worked out: its readings are not on the phone, or not read yet, or give a VO2 max outside the limits below. If a rule changed since it was saved, the age can then be off until he types a new Whoop Age.
 - A new Whoop Age sets it again at any time. `fuelHealth.bodyAgeLevel(age, day)` asks for it, and the page saves the answer. An age that gives a VO2 max under 15 or over 90 is taken as a typing mistake, and the level stays.
 - The watch is sent neither the level nor the age, so iPhone and watch apps of different versions work together as before.
 
@@ -881,28 +885,29 @@ Made up: a man of 40, all over 6 months.
 | Input | His | Years |
 | --- | --- | --- |
 | Hours asleep | 6:30 | +0.6 |
-| Sleep on time | 65 | +0.5 |
+| Sleep on time | 65 | +0.7 |
 | Steps | 9,000 | −0.2 |
-| Easy cardio | 180 minutes a week | −0.6 |
+| Easy cardio | 180 minutes a week | −0.7 |
 | Hard cardio | 20 minutes a week | 0 |
 | Lifting | 90 minutes a week | −1.2 |
-| VO2 max, his level | 44 | −1.2 |
+| VO2 max, his level | 44 | −1.1 |
 | Resting heart rate | 54 | −0.7 |
 | Lean mass | 82% | 0 |
 
-Body age 37.1, which is 2.9 years younger. With the last 30 days half a year better than the 6 months, his pace is 0.35.
+Body age 37.4, which is 2.6 years younger. With the last 30 days half a year better than the 6 months, his pace is 0.3.
 
 ### Sources
 
 - Whoop's own white paper on Whoop Age and its help pages: the nine inputs, the targets, the VO2 max table, 6 months for the age, 30 days for the pace and its scale, and that a year is 10 times the natural log of the risk ratio.
 - The studies Whoop names, for the first shape of each curve.
-- 43 public examples of a value and its years, from 7 sources. The curves are fitted to them. Nine pairs kept out of the fit missed by 0.05 year on average.
+- 43 public examples of a value and its years, from 7 sources. The first fit of the curves was to them.
+- The weekly averages and years of one band, for the second fit: most curves, the days of the two windows, no bonus for lean mass, and the pace. It was checked on a year left out of it. The data is not in the repository. These stay from the first fit: sleep under 7 hours, hard cardio over 20 minutes, no lifting, lean mass under its target, VO2 max for a woman, and every target and limit.
 
 ### What is not proven
 
 - **The age is an estimate.** With the level set, and while his habits are steady, it is meant to be within about half a year of Whoop's. If Whoop changes what it uses, it can be off by a year or two until the level is set again.
-- **The pace is unproven.** Its 1.3 is from one public example. Whoop's own words would make it 2. The screen has to say so (`paceUnproven`).
-- The curves rest on a few public examples each, and no one outside Whoop knows the real ones.
+- **The pace is unproven.** Its 0.5 and 0.35 are fitted to one band. Whoop's own words would make it 1 + 2 × the difference, which does not fit that band. Nobody knows whether the start of 0.5 holds for others. The screen has to say so (`paceUnproven`).
+- The curves rest on public examples and one band, a man's, and no one outside Whoop knows the real ones.
 
 ### What the body age screen is given
 

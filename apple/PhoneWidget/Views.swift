@@ -59,6 +59,8 @@ struct BodyView: View {
                 if face.band == nil {
                     Text(WidgetFace.open).font(Type.sans(14, .bold)).row(Sizes.words).fixedSize()
                         .offset(y: sizes.words)
+                } else if let line = LiveLine(face) {
+                    line.offset(y: sizes.words)
                 }
             }
             .frame(width: box.size.width, height: box.size.height)
@@ -166,14 +168,15 @@ struct MediumView: View {
     }
 }
 
-/// Tor on its nucleus, with "Open mTOR" on its foot when there is no score of today.
+/// Tor on its nucleus, with "Open mTOR" on its foot when there is no score of today, and the time of an old live
+/// number.
 private struct MediumTor: View {
     let face: WidgetFace
     let compact: Bool
 
-    /// With no score of today Tor is a little smaller, to leave room for the words under it.
+    /// With no score of today, or an old live number, Tor is a little smaller, to leave room for the words under him.
     static func width(_ face: WidgetFace, compact: Bool) -> CGFloat {
-        face.band != nil ? compact ? 106 : 124 : compact ? 98 : 116
+        face.live?.old != true && face.band != nil ? compact ? 106 : 124 : compact ? 98 : 116
     }
 
     var body: some View {
@@ -188,9 +191,25 @@ private struct MediumTor: View {
                 }
             if face.band == nil {
                 Text(WidgetFace.open).font(Type.sans(14, .bold)).row(17).fixedSize()
+            } else if face.live?.old == true {
+                // No line is free for the time of a number that is not old.
+                LiveLine(face)
             }
         }
     }
+}
+
+/// When the live number was worked out, under Tor: "2:05 PM", and "from 9:40 AM" in bold once it is old. Nil with none.
+private struct LiveLine: View {
+    let text: String
+    let old: Bool
+
+    init?(_ face: WidgetFace) {
+        guard let line = face.liveLine else { return nil }
+        (text, old) = (line, face.live?.old == true)
+    }
+
+    var body: some View { Text(text).font(Type.sans(14, old ? .bold : .medium)).row(17).fixedSize() }
 }
 
 // MARK: Large
@@ -217,8 +236,9 @@ struct LargeView: View {
         .accessibilityLabel(face.largeWords)
     }
 
-    /// The three scores under their names, with a bar under Sleep and under Load and nothing under ATP. Tor alone says
-    /// Go, Ease off or Rest. With no score of today, "Open mTOR" is at the foot.
+    /// The three scores under their names, with a bar under Sleep and under Load, and under ATP only the time of a live
+    /// number. Tor alone says Go, Ease off or Rest, or the live range. With no score of today, "Open mTOR" is at the
+    /// foot.
     private func cell(compact: Bool) -> some View {
         // Where the cell is lower, all three shrink alike.
         let scale: CGFloat = compact ? 80 / 88 : 1
@@ -226,7 +246,7 @@ struct LargeView: View {
         let ground: CellGround = oneColour ? .tint : .card(card)
         let sleep = SleepCell(face)
         return ZStack {
-            Organelles(large: true, foot: face.band == nil)
+            Organelles(large: true, foot: face.band == nil, timed: face.live != nil)
             Membrane()
             VStack(spacing: 0) {
                 HStack(alignment: .top, spacing: 0) {
@@ -246,7 +266,8 @@ struct LargeView: View {
                     score("ATP") {
                         TorScore(face: face, width: tor, place: .largeWidget).frame(height: row)
                     } under: {
-                        EmptyView()
+                        // Level with the words under Sleep and Load, which have 2 and a bar of 11 over them.
+                        if let line = LiveLine(face) { line.padding(.top, 13) }
                     }
                     score("Load") {
                         LoadCellPart(cell: LoadCell(face), choice: loadColour, ground: ground)
@@ -402,15 +423,16 @@ struct SmallReadyView: View {
         }
         .foregroundStyle(oneColour ? .white : Color(card.text))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(face.scoreWords)
+        .accessibilityLabel(face.smallWords)
     }
 
-    /// Today's Load over its bar, where the aim has Load's colour. With no score of today, "Open mTOR" and why.
+    /// Today's Load over its bar, where the aim has Load's colour. With no score of today, "Open mTOR" and why. With an
+    /// old live number, "Open mTOR" and its time.
     @ViewBuilder private var foot: some View {
-        if face.band == nil {
+        if let why = face.band == nil ? face.noScore : face.live?.old == true ? face.liveLine : nil {
             VStack(spacing: 0) {
                 Text(WidgetFace.open).display(22).minimumScaleFactor(0.9).row(23)
-                Text(face.noScore).font(Type.sans(14, .medium)).row(16)
+                Text(why).font(Type.sans(14, .medium)).row(16)
             }
         } else {
             VStack(spacing: 0) {

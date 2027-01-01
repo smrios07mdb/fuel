@@ -114,7 +114,9 @@ As built, on made-up data:
 
 - Tor's body has the colour of the ATP word: lime for Go, orange for Ease off, red for Rest, on every screen: Today's scores card, ATP opened, the charts, the iPhone widgets and the watch. Until Dec 30, 2026 he was sun and coral on ATP opened and in the charts. The number is ink, inside, with no % sign. No ring, and no mouth where there is a number.
 - The eyes say the same as the colour: open for Go, half shut for Ease off, shut for Rest.
-- On the watch, the live ATP has four ranges and the same three colours: its top range is lime with a spark on each side of the eyes (`docs/body.md`, "The four ranges of the live number"). The iPhone's Tor shows the morning ATP and has none.
+- **While there is a live number, Today's Tor and the one on ATP opened show it**, in the four ranges it has on the watch (`docs/body.md`, "The four ranges of the live number"). Sergio chose this on Jan 1, 2027, with the morning number in a line of its own (`docs/design/jan01-live-atp-iphone`, "B"). The rules of colour, eyes and arms below then go by the live number's range, never by the morning band. See "The live number on Today" below.
+- The widgets show the live number by the same rules: `docs/widgets.md`.
+- With no live number, Tor shows the morning ATP in its three bands, as the rules below say. That is so on a day with none yet, on a day before today, in the charts and in the Week view.
 - On Today's scores card, on ATP opened and on the iPhone widgets Tor has arms all day, in the pose of his colour: flexing on Go, hands on his hips on Ease off, hanging on Rest. He is orange on Ease off and red on Rest there. Once the day's Load is inside its aim he has happy eyes, never on Rest (`docs/three-cells.md`, "Tor's arms"). In the charts he is 26 wide and has no arms. The watch draws none either.
 - With no score: a dashed line, eyes shut with a small z, two dashes and no arms. On Today's scores card and on ATP opened he is the dim body on Night blue, and white with an ink line on the other three cards.
 - On violet and on paper there is a 2 px ink line round Tor. On black there is none.
@@ -129,6 +131,28 @@ As built, on made-up data:
 - [Every state of Tor](today-health/built/tor-states.png): Go, Ease off, Rest, flexed, 100, no score and a past day.
 - [ATP opened](today-health/built/atp.png), [the week](today-health/built/week.png) and [Progress](today-health/built/progress.png).
 - iPad: [upright](today-health/built/wide-ipad-upright.png) and [sideways](today-health/built/wide-ipad-sideways.png).
+
+### The live number on Today
+
+Picked on Jan 1, 2027 (`docs/design/jan01-live-atp-iphone`). The number is the one the app hands the page as `liveNow` (`docs/watch-sync.md`, "Live ATP on the iPhone"), before it is rounded (`shown`), with the word of its range (`band`). It is mTOR's own estimate, and no screen calls it anything else.
+
+| Range | Shown | Tor | Arms |
+| --- | --- | --- | --- |
+| Charged | 75 to 100 | lime, eyes open, a spark on each side of them | flexing |
+| Steady | 45 to 74 | lime, eyes open | flexing |
+| Low | 15 to 44 | orange, eyes half shut | hands on his hips |
+| Empty | 0 to 14 | red, eyes shut | hanging |
+
+- Once the day's Load is inside its aim Tor has happy eyes in Charged and Steady. In Low and Empty his eyes go on saying the range.
+- **The morning number has a line of its own** under the three cells: "This morning 72". Before it is a dot, 10 points wide with a line round it in the colour of the text, in the colour Tor had in the morning. No word is written beside it.
+- When Tor has another colour than the morning had, the line says so: "This morning 48, which sets the aim".
+- **The aim, its bar, the Load cell and the button stay the morning's.** So after a Rest morning the button is plain under a lime Tor.
+- **A number an hour old or more** stays in Tor, who loses his colour: the dim body on Night blue, white on the other three cards, eyes shut, no arms. The line gives its time: "From 9:40 AM. This morning 72". One cut-off, `LIVE_FRESH` in `page/today.js`. The page is drawn again when a number turns old while it is open.
+- **With none yet today** the card is as on any morning: Tor shows the morning number in its band, with no sparks and no line.
+- **With no morning ATP** there is no live number either: the dashed Tor and the card's message.
+- Past midnight the day goes on, with its live number and its morning line (`docs/body.md`, "Past midnight").
+- While the last scores are those of a day before ("When a score is missing"), Tor shows that day's morning number: a live number is never set beside another day's.
+- VoiceOver says both numbers with their words: "ATP 64 now, Steady, this morning 72, Go", and of an old one "ATP was 64 at 9:40 AM, this morning 72, Go".
 
 ### Sleep is a cell asleep
 
@@ -222,7 +246,7 @@ Load is counted from heart rate, so it is the organ that does the work. Like the
 
 ### The message
 
-**On a day with an ATP score the card says nothing about the day**, only what the drawings and the bars show. Sergio chose this on Dec 26, 2026, in place of the messages he approved on Dec 24 ("ATP is 72. Push day fits.", "Push day is done. Load is on aim.", "Asleep by 10:50 gets you 7:45."). Words come only where a score is missing: "When a score is missing" below. The bedtime is on ATP opened and on Sleep, and what Load is against its aim is on the Load page.
+**On a day with an ATP score the card says nothing about the day**, only what the drawings, the bars and the morning line ("The live number on Today") show. Sergio chose this on Dec 26, 2026, in place of the messages he approved on Dec 24 ("ATP is 72. Push day fits.", "Push day is done. Load is on aim.", "Asleep by 10:50 gets you 7:45."). Words come only where a score is missing: "When a score is missing" below. The bedtime is on ATP opened and on Sleep, and what Load is against its aim is on the Load page.
 
 There is at most one button, the first that fits:
 

@@ -161,7 +161,7 @@ private final class Phone {
         try phone.pack()
         try phone.arrive(meal("m1", at: time(20, 23, 58)))
         #expect(try phone.left(at: time(20, 23, 59)) == "1,000")
-        let faces = WidgetFace.timeline(folder: phone.folder, now: time(20, 23, 59), timeZone: zone)
+        let faces = WidgetFace.plan(folder: phone.folder, now: time(20, 23, 59), timeZone: zone).faces
         #expect(faces.map { $0.kcal?.text } == ["1,000", "2,600"])
         // Logged after midnight, with the page last open the day before.
         try phone.arrive(meal("m2", kcal: 250, at: time(21, 0, 5)))

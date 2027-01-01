@@ -50,19 +50,22 @@ extension BodyAge {
     /// first resting heart rate is from.
     static func first(for sunday: Date, _ settings: Settings, _ calendar: Calendar) -> Date {
         let nights = max(settings.zones.restingDays, settings.watch.onTimeNights)
-        return calendar.startOfDay(for: BodyDays.add(-settings.halfYearDays - nights, to: sunday, calendar))
+        return calendar.startOfDay(for: BodyDays.add(1 - settings.halfYearDays - nights, to: sunday, calendar))
     }
 
-    /// The days from `first(for:)` to the one before `sunday`. `records` should go back to `BodyScores.first(for:)` of
-    /// it, as for a Load: lifting and the top heart rate are those of the Load, by `age` in place of the typed one.
+    /// The days from `first(for:)` through `sunday`. Of a Sunday that was not over at `until`, when Health was last read,
+    /// only the night counts: its steps and training would be those of a part of a day. `records` should go back to
+    /// `BodyScores.first(for:)` of the first day, as for a Load: lifting and the top heart rate are those of the Load, by
+    /// `age` in place of the typed one.
     static func days(
-        _ records: [BodyDays.Day], _ log: TrainingLog, lean: [String: Double], before sunday: Date, age: Double?,
-        settings all: ScoreSettings, calendar: Calendar
+        _ records: [BodyDays.Day], _ log: TrainingLog, lean: [String: Double], through sunday: Date, until: Date,
+        age: Double?, settings all: ScoreSettings, calendar: Calendar
     ) -> [Day] {
         let settings = all.age
         var log = log
         log.age = age ?? log.age
-        let last = calendar.startOfDay(for: BodyDays.add(-1, to: sunday, calendar))
+        let last = calendar.startOfDay(for: sunday)
+        let unfinished = until < BodyDays.add(1, to: last, calendar) ? HealthDays.key(last, calendar) : nil
         let (rows, minutes) = BodyScores.counted(
             records, log, from: first(for: sunday, settings, calendar), through: last, settings: all, calendar: calendar)
         let known = Dictionary(records.map { ($0.k, $0) }) { first, _ in first }
@@ -87,7 +90,7 @@ extension BodyAge {
                 day.onTime = onTime(i, nights, settings.watch)
             }
             // Apple gives a resting heart rate on each day the watch was worn. On another day nobody knows what he did.
-            guard record.resting != nil else { return day }
+            guard record.resting != nil, row.k != unfinished else { return day }
             if let steps = record.steps, steps > settings.watch.stepsLeast { day.steps = steps }
             let lowest = rows[max(0, i - settings.zones.restingDays + 1)...i]
                 .compactMap { $0.restingDaily == true ? nil : $0.resting }

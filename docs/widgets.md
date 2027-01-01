@@ -74,6 +74,16 @@ As built today, on made-up data: [the Load cell on the large widget](widgets/bui
 
 `bash docs/widgets/source/render.sh` draws `docs/widgets/built` on a Mac from the widgets' own code: every state, the smallest and a larger size, dark, and one colour. Run it after a change to a widget.
 
+**Tor shows the live ATP (picked Jan 1, 2027, built).** `docs/design/jan01-live-atp-iphone`, section 3, has the drawings and what each of the seven widgets shows. It wins over rules 3 and 4 below and the lock screen row. As built: [Body](widgets/built/live-medium.png), [Body and food](widgets/built/live-medium-food.png), [large](widgets/built/live-large.png), [small and Lock Screen](widgets/built/live-small-and-lock.png) and [in one colour](widgets/built/live-one-colour.png).
+
+- While a widget has a live number, Tor shows it in its own four ranges, with their colours, eyes, sparks and arms (`docs/today-health.md`, "The live number on Today"), never by the morning band. Once Load is inside its aim he has happy eyes in Charged and Steady only, also on the Lock Screen.
+- With none yet today, he goes by the morning band. So does a number of another day, and there is none without a morning ATP.
+- A number two hours old or more loses its colour: the dim body on Night blue, white on the other three cards, shut eyes, no arms and no z. Its time is written where the table in the design says. The widget plans that picture itself (`WidgetFace.plan`).
+- On Body and the large widget the time of a fresh number stands under Tor. On the large widget the faint mitochondrion under it is then smaller and lower.
+- No widget writes the morning number, and the aim stays "aim".
+- The Lock Screen writes the range's word in place of Go, Ease off or Rest.
+- VoiceOver says "ATP, 64 of 100, Steady", or of an old one "ATP was 64 at 9:40 AM". On Body and the large widget it says "As of 2:05 PM" too.
+
 ## What makes a widget a cell
 
 1. The ground is the card chosen in Settings, Night blue on a new install (it was violet, `#5B2EFF`, until Dec 30, 2026), with the card's edge 2 px wide, and a wobbly dotted line 6 px inside it, in the card's faint colour: the membrane. iOS cuts the widget's outer shape, so the edge itself stays plain and the wobble is the dotted line.

@@ -41,7 +41,7 @@ private func widgetTor(
     @Test func anOldScoreSleepsAndHasNoBand() {
         let part = tor(64, "Go", day: "2029-12-31")
         #expect(part.state == .old)
-        #expect(part.eyes == .shut && part.asleep)
+        #expect(part.eyes == .shut && part.asleep && part.z)
         #expect(part.number == "64")
     }
 

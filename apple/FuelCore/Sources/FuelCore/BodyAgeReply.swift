@@ -3,6 +3,7 @@ import Foundation
 /// What the page gets of body age, from the files on the phone (`docs/body.md`, "What the body age screen is given").
 extension BodyAge {
     /// His own fixed VO2 max, which the page keeps in `settings.ageLevel` of `fuel.json`, and the Whoop Age it is from.
+    /// The Whoop Age and its day are what count: `worked` finds the VO2 max again from them.
     public struct Level: Codable, Equatable, Sendable {
         public var vo2max: Double
         /// The Sunday that Whoop Age is of, yyyy-MM-dd.
@@ -55,7 +56,8 @@ extension BodyAge {
         public var age, real, diff: Double?
         /// Always true: the age is an estimate of Whoop Age, not Whoop's own.
         public var estimate = true
-        /// From -1 to 3, where 1 is a year in a year. `paceUnproven` is always true: nothing has tested it.
+        /// From -1 to 3, where 1 is a year in a year. `paceUnproven` is always true: it is fitted to the
+        /// numbers of one band, and nobody knows whether it holds for others.
         public var pace: Double?
         public var paceUnproven = true
         public var inputs: [Number] = []
@@ -143,12 +145,13 @@ extension BodyAge {
         return calendar.startOfDay(for: BodyDays.add(1 - calendar.component(.weekday, from: day), to: day, calendar))
     }
 
-    /// The numbers of this week, which are of the days up to last Saturday. Until Health has been read on a new Sunday,
-    /// those of the week before stand.
+    /// The numbers of this week, which are of the days up to its Sunday, with that day. Until Health has been read on a
+    /// new Sunday, those of the week before stand.
     public static func reply(folder: URL, now: Date = .now, calendar: Calendar) throws -> Reply {
         let week = try Week(folder, of: now, now: now, calendar)
+        let level = try week.own.level.map { try worked($0, folder: folder, now: now, calendar) }
         return reply(
-            half: week.half, month: week.month, level: week.own.level, sunday: week.sunday, real: week.real,
+            half: week.half, month: week.month, level: level, sunday: week.sunday, real: week.real,
             sex: week.own.sex, waiting: week.why, watch: week.watch, hrv: week.hrv, days: week.days, calendar: calendar,
             settings: week.settings)
     }
@@ -242,7 +245,16 @@ extension BodyAge {
         return whole == 0 ? 0 : whole / parts
     }
 
-    /// The level that gives `whoopAge` in the week `day` is in, from the watch's own readings of the 6 months before it.
+    /// A kept level as today's rule works it out from its Whoop Age, so that the age of that week stays the one he typed
+    /// when a number of the rule changes. Without the readings of that week, the VO2 max kept with it stands.
+    private static func worked(_ kept: Level, folder: URL, now: Date, _ calendar: Calendar) throws -> Level {
+        var level = kept
+        let again = try self.level(folder: folder, whoopAge: kept.whoopAge, day: kept.day, now: now, calendar: calendar)
+        if let found = again.level { level.vo2max = found.vo2max }
+        return level
+    }
+
+    /// The level that gives `whoopAge` in the week `day` is in, from the watch's own readings of its 6 months.
     public static func level(
         folder: URL, whoopAge: Double, day: String, now: Date = .now, calendar: Calendar
     ) throws -> LevelReply {
@@ -313,7 +325,8 @@ extension BodyAge {
                     from: HealthDays.key(BodyScores.first(for: first, all, calendar), calendar),
                     through: HealthDays.key(sunday, calendar), calendar: calendar, now: now)
                 let found = BodyAge.days(
-                    records, log, lean: own.lean, before: sunday, age: real, settings: all, calendar: calendar)
+                    records, log, lean: own.lean, through: sunday, until: until ?? now, age: real, settings: all,
+                    calendar: calendar)
                 let (long, short) = (Array(found.suffix(settings.halfYearDays)), Array(found.suffix(settings.monthDays)))
                 half = means(long, settings)
                 month = means(short, settings)

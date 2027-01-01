@@ -31,6 +31,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     private let scoring = DispatchQueue(label: "io.github.smrios07mdb.fuel.scores", qos: .utility)
     private var scoringWaits = false
     private var widgetsWait = false
+    private var liveWaits = false
     /// Used on `scoring` only.
     private let widgets = WidgetCopy()
     /// What the last scores were worked out from, so that a save of food alone works out none. Used on `scoring` only.
@@ -77,6 +78,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
 
     /// He erased all data on the page.
     func erased() {
+        defer { showLive() }
         do {
             try why.erase()
         } catch {
@@ -153,6 +155,24 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         }
     }
 
+    /// Has the widgets show the live ATP that counts now. Changes that come while one turn waits are in that one.
+    private func showLive() {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !liveWaits else { return }
+        liveWaits = true
+        scoring.async {
+            self.lock.lock()
+            self.liveWaits = false
+            self.lock.unlock()
+            self.widgets.takeLive(from: Self.folder)
+        }
+        // The system may have woken the app for the watch's record only, and may stop it again before that turn is done.
+        ProcessInfo.processInfo.performExpiringActivity(withReason: "Live ATP in the widgets") { expired in
+            if !expired { self.scoring.sync {} }
+        }
+    }
+
     /// Takes Apple's scores out of the inbox, and tells the watch. At each arrival, and before the page is told what
     /// waits: an older app may have left some there.
     func takeApple() {
@@ -169,14 +189,18 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         change { try $0.take(records, check: check, connected: $1) }
     }
 
-    /// Keeps the live ATP this iPhone worked out.
-    func keep(_ live: LiveReady?) { change { try $0.keep(live, connected: $1) } }
+    /// Keeps the live ATP this iPhone worked out. It is back once the widgets have it: the app may be stopped after.
+    func keep(_ live: LiveReady?) async {
+        change { try $0.keep(live, connected: $1) }
+        await withCheckedContinuation { done in scoring.async { done.resume() } }
+    }
 
     private func change(_ work: (_ log: ReadyLog, _ connected: Bool) throws -> Bool) {
         do {
             // Until the page has said whether Apple Health is connected, its last word to the widgets counts.
             let connected = WidgetCopy.folder.flatMap(WidgetRecord.kept(in:))?.scores == true
             guard try work(why, connected) else { return }
+            showLive()
             DispatchQueue.main.async { NotificationCenter.default.post(name: Self.noted, object: nil) }
         } catch {
             // Such as a phone not unlocked since it was started. The next change of ATP comes by itself.

@@ -27,11 +27,42 @@ private let man: [BodyAge.Input: Double] = [
 
     @Test func theExampleInTheDocs() {
         let each: [(BodyAge.Input, Double)] = [
-            (.sleep, 0.56), (.onTime, 0.48), (.steps, -0.19), (.easy, -0.65), (.hard, 0), (.lift, -1.16),
-            (.vo2max, -1.21), (.resting, -0.70), (.lean, 0),
+            (.sleep, 0.56), (.onTime, 0.71), (.steps, -0.18), (.easy, -0.69), (.hard, 0), (.lift, -1.18),
+            (.vo2max, -1.14), (.resting, -0.72), (.lean, 0),
         ]
         for (input, expected) in each { #expect(near(years(input, man[input]!), expected), "\(input)") }
-        #expect(near(40 + BodyAge.years(man, age: 40, sex: .m, settings), 37.13))
+        #expect(near(40 + BodyAge.years(man, age: 40, sex: .m, settings), 37.37))
+    }
+
+    /// Made-up values, and the years the formula of the study gives for them. It is a script of its own, outside the
+    /// repository, so a number that differs here differs from what was fitted.
+    @Test func itGivesTheYearsOfTheStudysOwnFormula() {
+        let study: [(BodyAge.Sex, Double, BodyAge.Input, [Double], [Double])] = [
+            (.m, 35, .sleep, [5.5, 7.4, 8.5, 9.5], [1.6865, -0.0956, -0.239, 0]),
+            (.m, 35, .onTime, [50, 65, 90], [2.82, 0.705, -3.04]),
+            (.m, 35, .steps, [3000, 7000, 9500, 15000], [2.13, 0.426, -0.27, -0.72]),
+            (.m, 35, .easy, [0, 60, 250, 700], [0.7238, 0.2618, -1.2012, -3.8962]),
+            (.m, 35, .hard, [0, 5, 15, 40, 90], [0.128, 0.0599, 0, -0.176, -0.484]),
+            (.m, 35, .lift, [0, 25, 60, 200], [1.4984, 0.5619, -0.5904, -1.5996]),
+            (.m, 35, .vo2max, [30, 40, 50], [3.408, 0.568, -2.272]),
+            (.m, 35, .resting, [48, 56, 70], [-1.44, -0.48, 1.2]),
+            (.m, 35, .lean, [60, 70, 77, 90], [1.9598, 0.9548, 0.2513, 0]),
+            (.f, 62, .steps, [3000, 7000, 9500, 15000], [1.9937, 0.2897, -0.3276, -0.72]),
+            (.f, 62, .easy, [0, 60, 250, 700], [0.5991, 0.1371, -1.3259, -4.0209]),
+            (.f, 62, .hard, [0, 5, 15, 40, 90], [0.128, 0.0457, 0, -0.176, -0.484]),
+            (.f, 62, .vo2max, [30, 40, 50], [-0.8752, -3.4492, -6.0232]),
+            (.f, 62, .resting, [48, 56, 70], [-1.92, -0.96, 0.72]),
+            (.f, 62, .lean, [60, 70, 77, 90], [0.3819, 0, 0, 0]),
+        ]
+        for (sex, age, input, values, expected) in study {
+            for (value, years) in zip(values, expected) {
+                #expect(near(self.years(input, value, sex, age: age), years, 0.0001), "\(input) \(value)")
+            }
+        }
+        // A month worse than the 6 months, by the same script.
+        let month = man.merging([.sleep: 7.5, .steps: 7000, .lift: 20, .resting: 57]) { $1 }
+        func sum(_ values: [BodyAge.Input: Double]) -> Double { BodyAge.years(values, age: 40, sex: .m, settings) }
+        #expect(near(BodyAge.pace(month: sum(month), half: sum(man), settings), 1.275, 0.0001))
     }
 
     @Test func onTheTargetNothingIsAddedOrTaken() {
@@ -58,18 +89,18 @@ private let man: [BodyAge.Input: Double] = [
     }
 
     @Test func moreOfAGoodThingStopsCounting() {
-        #expect(near(years(.sleep, 8), -0.26) && years(.sleep, 8) == years(.sleep, 9))
+        #expect(near(years(.sleep, 8), -0.24) && years(.sleep, 8) == years(.sleep, 9))
         #expect(years(.sleep, 9.1) == 0)
         #expect(years(.steps, 12_000) == years(.steps, 20_000))
         #expect(years(.easy, 600) == years(.easy, 900))
         #expect(years(.hard, 9.2) < 0.01 && years(.hard, 15) == 0 && years(.hard, 75) == years(.hard, 200))
-        #expect(near(years(.lift, 120), -1.57) && years(.lift, 120) == years(.lift, 300))
-        #expect(near(years(.lean, 82, age: 30), 0) && years(.lean, 92) == -0.2)
+        #expect(near(years(.lift, 120), -1.60) && years(.lift, 120) == years(.lift, 300))
+        #expect(years(.lean, 82, age: 30) == 0 && years(.lean, 92) == 0)
     }
 
     @Test func noneOfItCosts() {
-        #expect(near(years(.lift, 0), 1.50) && near(years(.hard, 0), 0.11) && near(years(.easy, 0), 0.66))
-        #expect(near(years(.steps, 4000), 1.54) && near(years(.sleep, 5), 2.25))
+        #expect(near(years(.lift, 0), 1.50) && near(years(.hard, 0), 0.13) && near(years(.easy, 0), 0.70))
+        #expect(near(years(.steps, 4000), 1.70) && near(years(.sleep, 5), 2.25))
     }
 
     @Test func aWhoopAgeGivesTheLevelThatGivesItBack() {
@@ -82,10 +113,11 @@ private let man: [BodyAge.Input: Double] = [
     }
 
     @Test func thePaceStaysOnItsScale() {
-        #expect(BodyAge.pace(month: -1, half: -1, settings) == 1)
-        #expect(near(BodyAge.pace(month: -1.5, half: -1, settings), 0.35))
+        #expect(BodyAge.pace(month: -1, half: -1, settings) == 0.5)
+        #expect(near(BodyAge.pace(month: -1.5, half: -1, settings), 0.325))
+        #expect(near(BodyAge.pace(month: 1, half: -1, settings), 1.2))
         #expect(BodyAge.pace(month: -5, half: 0, settings) == -1)
-        #expect(BodyAge.pace(month: 5, half: 0, settings) == 3)
+        #expect(BodyAge.pace(month: 8, half: 0, settings) == 3)
     }
 
     @Test func anInputNeedsEnoughDays() {
@@ -196,7 +228,10 @@ private struct Person: BodyStore.Source {
     }
 }
 
-private let made = BodyAge.Level(vo2max: 44, day: "2030-06-02", whoopAge: 38)
+/// Of a week before the watch had enough days, so it cannot be worked out again and its VO2 max stands.
+private let made = BodyAge.Level(vo2max: 44, day: "2029-08-05", whoopAge: 38)
+/// 45 minutes on 25 Mondays and 26 Wednesdays: the minutes a week in the 180 days up to Sunday, June 16, with it.
+private let lifted = 89.3
 
 private func reply(_ folder: URL, _ now: Date = today) throws -> BodyAge.Reply {
     try BodyAge.reply(folder: folder, now: now, calendar: calendar)
@@ -216,13 +251,13 @@ private func change(_ folder: URL, _ file: Data) throws { try file.write(to: fol
         #expect(reply.week == "2030-06-16" && reply.real == 40 && reply.levelDay == made.day)
         // On time is a little under its most: the clocks changed in March. Seven hours and the watch's ten minutes, and its heart rate asleep with one beat.
         let expected: [(BodyAge.Input, Double, Double)] = [
-            (.sleep, 7.16, 0), (.onTime, 91.5, -3.5), (.steps, 9000, -0.2), (.easy, 210, -0.9), (.hard, 20, 0),
-            (.lift, 90, -1.2), (.resting, 51, -1.1), (.lean, 80, -0.0),
+            (.sleep, 7.16, 0), (.onTime, 91.5, -3.3), (.steps, 9000, -0.2), (.easy, 210, -0.9), (.hard, 20.2, 0),
+            (.lift, lifted, -1.2), (.resting, 51, -1.1), (.lean, 80, -0.0),
         ]
         #expect(reply.inputs.map(\.id) == BodyAge.Input.allCases)
         // This watch writes no VO2 max, so the level carries all of it, as a row of its own.
         let vo2 = try #require(reply.inputs.first { $0.id == .vo2max })
-        #expect(vo2.half == nil && vo2.years == nil && near(reply.levelYears, -1.2, 0.101))
+        #expect(vo2.half == nil && vo2.years == nil && near(reply.levelYears, -1.1, 0.101))
         for (input, value, years) in expected {
             let number = try #require(reply.inputs.first { $0.id == input })
             #expect(near(number.half, value, input == .onTime ? 0.11 : 0.01), "\(input)")
@@ -231,8 +266,8 @@ private func change(_ folder: URL, _ file: Data) throws { try file.write(to: fol
             if input != .lean { #expect(near(number.month, value, input == .hard ? 5 : 11), "\(input)") }
         }
         let age = try #require(reply.age)
-        #expect(near(age, 40 - 8.1, 0.15) && reply.diff == ((age - 40) * 10).rounded() / 10)
-        #expect(near(reply.pace, 1, 0.15)) // 30 days are not whole weeks
+        #expect(near(age, 40 - 7.8, 0.15) && reply.diff == ((age - 40) * 10).rounded() / 10)
+        #expect(near(reply.pace, 0.5, 0.05)) // 30 days are not whole weeks
         #expect(near(reply.monthAge, age, 0.3))
         // The rows on the screen add up to how far the age is from the real one.
         let rows = reply.inputs.compactMap(\.years) + [try #require(reply.levelYears)]
@@ -254,6 +289,21 @@ private func change(_ folder: URL, _ file: Data) throws { try file.write(to: fol
         #expect(try reply(early, date(-5, 9)).week == "2030-06-09")
     }
 
+    /// The night of the Sunday counts at once, and its training and steps once the day is over.
+    @Test func theSundayItselfIsInTheWindows() async throws {
+        var person = Person()
+        person.more = [(1, 12, 30, "Yoga", nil)]
+        // Read on Sunday morning: 51 lifts and 25 Sundays in 179 days. Read after it: 26 Sundays in 180.
+        let morning = try reply(try await person.phone(read: date(-4, 9)), date(-4, 9))
+        let after = try reply(try await person.phone(read: date(-3, 9)), date(-3, 9))
+        #expect(morning.week == "2030-06-16" && after.week == "2030-06-16")
+        #expect(half(morning, .lift) == 119.1 && half(after, .lift) == 119.6)
+        // Its night is in both: with the watch on since June 2 there are 15 nights, and that Sunday's is the last.
+        person.worn = { $0 >= -18 }
+        let nights = try reply(try await person.phone(read: date(-4, 9)), date(-4, 9))
+        #expect(half(nights, .sleep) != nil && half(nights, .steps) == nil)
+    }
+
     @Test func thePaceFollowsTheLastThirtyDays() async throws {
         var still = Person()
         still.worn = { $0 < -45 }
@@ -266,18 +316,18 @@ private func change(_ folder: URL, _ file: Data) throws { try file.write(to: fol
 
     @Test func liftingCountsOnceWhoeverLoggedIt() async throws {
         let both = try await Person().phone()
-        #expect(half(try reply(both), .lift) == 90)
+        #expect(half(try reply(both), .lift) == lifted)
         // In mTOR's log alone, as when it never reached Health.
         var person = Person()
         person.watchLifts = false
         let log = try await person.phone()
-        #expect(half(try reply(log), .lift) == 90)
+        #expect(half(try reply(log), .lift) == lifted)
         // A set ticked four hours late does not make it a lift of four hours.
         try change(log, person.file(level: made, late: 4))
-        #expect(half(try reply(log), .lift) == 90)
+        #expect(half(try reply(log), .lift) == lifted)
         // On the watch alone.
         try change(both, person.file(level: made, lifts: false))
-        #expect(half(try reply(both), .lift) == 90)
+        #expect(half(try reply(both), .lift) == lifted)
     }
 
     /// The watch's record has 25 of the 45 minutes, which is enough to stand for the session of mTOR's log.
@@ -287,32 +337,32 @@ private func change(_ folder: URL, _ file: Data) throws { try file.write(to: fol
         let whole = try reply(try await person.phone())
         person.watchLate = 20
         let part = try await person.phone()
-        #expect(half(try reply(part), .lift) == 90)
+        #expect(half(try reply(part), .lift) == lifted)
         // The first 20 minutes have their cardio too.
         let easy = half(try reply(part), .easy)
         #expect(near(half(whole, .easy), 300, 1) && easy == half(whole, .easy))
         // With no log there is only the record.
         try change(part, person.file(level: made, lifts: false))
-        #expect(half(try reply(part), .lift) == 50)
+        #expect(half(try reply(part), .lift) == 49.6)
     }
 
     /// The session began before midnight and the watch's record after it, so each is on another day.
     @Test func aLateWatchRecordPastMidnightCountsNoMinuteTwice() async throws {
         var person = Person()
         (person.liftHour, person.watchLate) = (23.75, 20)
-        #expect(half(try reply(try await person.phone()), .lift) == 90)
+        #expect(half(try reply(try await person.phone()), .lift) == lifted)
     }
 
     @Test func yogaAndBarreAreLiftingAndTennisIsNot() async throws {
         var person = Person()
         person.more = [(1, 12, 30, "Yoga", nil), (3, 12, 30, "Workout", "Barre"), (5, 12, 30, "Tennis", nil)]
-        #expect(half(try reply(try await person.phone()), .lift) == 150)
+        #expect(half(try reply(try await person.phone()), .lift) == 148.8)
     }
 
     @Test func aWorkoutStartedByMistakeOrNeverEndedIsNone() async throws {
         var person = Person()
         person.more = [(1, 12, 3, "Yoga", nil), (3, 9, 400, "Pilates", nil)]
-        #expect(half(try reply(try await person.phone()), .lift) == 90)
+        #expect(half(try reply(try await person.phone()), .lift) == lifted)
     }
 
     @Test func withNoBirthDateThereIsNoAgeAndAReason() async throws {
@@ -399,7 +449,8 @@ private func change(_ folder: URL, _ file: Data) throws { try file.write(to: fol
         // How far it is, and the first Sunday an age can come on: 15 days are needed.
         let days = try #require(few.inputs.first { $0.id == .resting }).days
         #expect(few.leastDays == 15 && days > 5 && days < 15)
-        #expect(few.firstDay == "2030-06-30")
+        // Sleep on time is furthest behind, and Sunday's night counts, so one more week of nights is enough.
+        #expect(few.firstDay == "2030-06-23")
     }
 
     @Test func leanMassStandsInForBodyFat() throws {
@@ -451,6 +502,25 @@ private func change(_ folder: URL, _ file: Data) throws { try file.write(to: fol
         let again = try #require(try level(folder, 34.9, "2030-05-15").level)
         #expect(again.day == "2030-05-12")
         #expect(near(found.vo2max - again.vo2max, 1.6 / settings.years.vo2maxMen, 0.4))
+    }
+
+    /// As after an update that changes a number of the rule: the VO2 max kept with the level is that of the rule before.
+    @Test func aKeptLevelFollowsTheRuleAndTheAgeStays() async throws {
+        let person = Person()
+        func kept(_ day: String) throws -> Data {
+            try person.file(level: BodyAge.Level(vo2max: 60, day: day, whoopAge: 33.3))
+        }
+        let folder = try await person.phone(kept("2030-06-16"))
+        let same = try reply(folder)
+        #expect(same.age == 33.3 && same.levelDay == "2030-06-16")
+        // Set five weeks ago. He did the same in them, so the age is the same too.
+        try change(folder, kept("2030-05-12"))
+        #expect(near(try reply(folder).age, 33.3, 0.15))
+        // Without the readings of its week, what was kept stands: 16 points over the one of `made`.
+        try change(folder, kept(made.day))
+        let old = try #require(try reply(folder).age)
+        try change(folder, person.file(level: made))
+        #expect(near(try reply(folder).age, old + 16 * settings.years.vo2maxMen, 0.11))
     }
 
     @Test func aMistakeSetsNothing() async throws {

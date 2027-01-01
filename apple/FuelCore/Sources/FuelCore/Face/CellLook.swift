@@ -66,6 +66,8 @@ public enum CellLook {
     /// Load with no aim.
     public static let lilac = CellColour(0xB5A1FF)
     /// An old score: the body, then its line and its number. No score on a dark ground has the same body and line.
+    /// The page's `muted`: the number of an old live number on a white Tor.
+    public static let muted = CellColour(0x4A4563)
     public static let dimBody = CellColour(0x1B1638)
     public static let dimLine = CellColour(0x8C84B8)
     /// The two dashes of no score on a dark ground.
@@ -268,6 +270,16 @@ public struct CellPaint: Equatable, Sendable {
         return CellPaint(
             body: fill, pale: fill, line: line, dashed: false, edge: nil, ink: line, cap: fill, capLine: line,
             bar: line, barCase: nil, fist: fill, fistLine: line)
+    }
+
+    /// A live number too old to say its range, on a widget's card: Tor loses his colour, as on Today. The dim body on a
+    /// dark ground, and white with an ink line on a light one.
+    public static func aged(on ground: CellGround) -> CellPaint {
+        if ground.dark || ground == .tint { return old(on: ground) }
+        let (fill, line, ink) = (CellColour.white, CellLook.ink, CellLook.muted)
+        return CellPaint(
+            body: fill, pale: fill, line: line, dashed: false, edge: nil, ink: ink, cap: fill, capLine: line, bar: ink,
+            barCase: nil, fist: fill, fistLine: line)
     }
 
     /// No score: white with a dashed ink line on a light ground, and the dim body on a dark one.

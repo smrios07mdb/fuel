@@ -1,6 +1,8 @@
 # The live ATP on the iPhone
 
-Drawings and a spec, Jan 1, 2027. Nothing here is built. Every number is made up.
+Drawings and a spec, Jan 1, 2027. Every number is made up.
+
+**Sergio picked B on Jan 1, 2027. Build tasks 1 and 2 are built:** the rules are in the docs, and Today and ATP opened show the live number. As built: [Today at 390](built/today-390.png), [at 320](built/today-320.png) and [with the largest text](built/today-large.png), and ATP opened [at 390](built/atp-390.png), and [at 320 and with the largest text](built/atp-320-large.png). Tasks 3 and 4, the widgets, are built too: [Body](../../widgets/built/live-medium.png), [Body and food](../../widgets/built/live-medium-food.png), [large](../../widgets/built/live-large.png), [small and Lock Screen](../../widgets/built/live-small-and-lock.png) and [in one colour](../../widgets/built/live-one-colour.png).
 
 Sergio, Dec 31, 2026: "The iphone should show me the live ATP/readiness score, not just the watch". A second task, fuel-69bfa0d7, makes the iPhone work the number out by itself. This file decides how it looks on Today, on ATP opened and on the widgets. Sergio picks from the pictures before anything is built.
 
@@ -171,7 +173,7 @@ Not tested by any of them: how often iOS wakes mTOR on a real iPhone, and a real
 
 ## Drawing the pictures again
 
-From the repo root, with the Playwright of `test/browser` (1.66.1) installed there, and pngquant 3:
+The scripts draw the proposal over the app as it was before the build, so run them at commit `aa052e51`. From the repo root, with the Playwright of `test/browser` (1.66.1) installed there, and pngquant 3:
 
 ```
 node docs/design/jan01-live-atp-iphone/source/draw.mjs
