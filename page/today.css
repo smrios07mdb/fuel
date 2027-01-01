@@ -219,11 +219,25 @@ button.ccol:active{transform:translate(3px,3px)}
 .whiteg{background:var(--white)}
 /* the ground of a workout's drawing: one for each family of kinds (docs/look.md, "Workout drawings") */
 .wk-sun{background:var(--sun)}.wk-lilac{background:var(--lilac)}.wk-aqua{background:var(--aqua)}.wk-pink{background:var(--pink)}.wk-white{background:var(--white)}
-.numedit{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:2px solid var(--violet-tint)}
-.note+.numedit{border-top:0}
-.numedit .nm{flex:1;min-width:0;font-weight:700}
-.numedit .tick:not(.on){border-style:dashed}
-.numedit .tick.on{background:var(--lime)}
+/* the list behind Edit. A lifted row lies over the others, which make room for it (page/today.js, "dragging a row") */
+#numlist{position:relative;padding:4px 8px}
+#numlist>h3{display:flex;align-items:center;min-height:var(--tap);margin:0;padding:6px 8px;font-size:var(--f-text);font-weight:500;color:var(--muted)}
+#numlist>[data-hidden]{border-top:var(--line)} /* the line a row crosses */
+.numrow{position:relative;display:flex;align-items:center;gap:10px;min-height:var(--row);padding:0 0 0 8px;border-top:2px solid var(--violet-tint);background:var(--card);cursor:grab}
+.numrow:focus-visible{z-index:1;outline-offset:-2px}
+.numrow .nm{flex:1;min-width:0;padding:8px 0;font-weight:700}
+.numrow.off .nm{font-weight:400;color:var(--muted)}
+.grip{flex:none;display:grid;place-items:center;align-self:stretch;width:48px;touch-action:none}
+.grip svg{width:24px;height:24px;fill:none;stroke:var(--muted);stroke-width:2.5;stroke-linecap:round}
+/* the buttons for VoiceOver: full size and clear, and a finger goes through them to the row */
+.numacts{position:absolute;right:48px;top:0;bottom:0;display:flex;opacity:0;pointer-events:none}
+.numacts button{width:var(--tap)}
+/* holding a row selects no words and opens no menu */
+.numrow,.hrows .hread{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#numlist.dragging>*{transition:transform .18s ease-out}
+#numlist.dragging>.lifted{transition:none;z-index:2;border:var(--line);border-radius:var(--r-field);box-shadow:var(--shadow-card);cursor:grabbing}
+#numlist>.lands{z-index:2}
+@media (prefers-reduced-motion:reduce){#numlist.dragging>*{transition:none}}
 .legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:6px;color:var(--muted)}
 .legend span{display:inline-flex;align-items:center;gap:4px}
 .legend i{width:14px;height:10px;border:var(--line);background:var(--pink)}

@@ -24,6 +24,7 @@ function render(other){
   $('#navgear').innerHTML=hasToday()?'':gearBtn(); // on a wide website the gear is in the top bar
   document.body.classList.toggle('focusing',ui.tab==='train'&&!!ui.focus);
   if(ui.tab==='progress'||ui.tab==='today'&&(ui.span||ui.card))bindChart();
+  if(ui.tab==='today')bindHold();
   restPaint();
   torSync();
   refocus(was,wasInSheet);

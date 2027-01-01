@@ -27,7 +27,7 @@ This is what was on main on Dec 25, 2026, read from the page's own code. Since D
 | 9 | My day, a workout done in mTOR | Nothing. While it is planned and not done, the row opens it in Train | New: the workout page, with a row to its sets in Train. The planned row stays as it is |
 | 10 | Each health tile: heart rate variability, resting heart rate, breathing rate, sleep on time, steps, burn | Nothing | New: one shared reading page |
 | 10 | The four tiles behind Edit: wrist temperature, VO2 max, weight, hours of sleep | Nothing | The same reading page. Hours of sleep opens the Sleep page |
-| 11 | Edit | Opens the sheet that chooses and orders the tiles | Stays |
+| 11 | Edit | Opens the sheet that chooses and orders the readings: one list, "Shown on Today" and then "Hidden", whose rows are dragged. Holding a reading on Today opens it too, with that row lifted | Stays |
 | 12 | Last 7 days | Opens the week, month and 6 months | Stays |
 | 13 | How ATP is worked out | Opens ATP, the same page as 4 | Stays |
 | | The notice for a wrist temperature or breathing rate far above usual | Nothing | New: that reading's page |
