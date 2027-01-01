@@ -19,6 +19,7 @@ let package = Package(
         .executableTarget(name: "fuel-made-up", dependencies: ["FuelCore"]),
         .testTarget(
             name: "FuelCoreTests", dependencies: ["FuelCore", "fuel-compare"], resources: [.copy("Fixtures")]),
-        .testTarget(name: "PictureWordsTests", dependencies: ["PictureWords", "FuelCore"]),
+        .testTarget(name: "PictureWordsTests", dependencies: ["PictureWords", "FuelCore"],
+            resources: [.copy("words.json")]),
     ]
 )

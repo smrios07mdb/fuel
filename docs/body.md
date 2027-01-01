@@ -679,7 +679,7 @@ Sergio, Jan 1, 2027: "Can't you look at the info and log it automatically a coup
 - **The sleep score** is on the day's first log only.
 - **The notice** says what was read, mTOR's own number, and Undo. After Undo it says so. With no score it says that nothing was saved and what to do. ([Picture](body/double-tap.png), drawn on a Mac from the app's own view by `body/source/double-tap.sh`, without the frame iOS puts round it.)
 - **The picture** is in memory only. mTOR never writes or sends it.
-- **Checked by** `PictureWordsTests`, on drawn pictures in two arrangements, and by hand with `node test/apple/double-tap.mjs`, which hands such a picture to the app in a simulator. The simulator does not draw the notices of Shortcuts. The pictures say what Apple's page says, and are not its layout. Only a real iPhone has Back Tap and Apple's page.
+- **Checked by** `PictureWordsTests`, on drawn pictures in two arrangements. Vision cannot start on GitHub's virtual Macs, so GitHub tests with the words it found on them here (`words.json`), and Vision itself is tested on a Mac of your own. By hand, it is checked with `node test/apple/double-tap.mjs`, which hands such a picture to the app in a simulator. The simulator does not draw the notices of Shortcuts. The pictures say what Apple's page says, and are not its layout. Only a real iPhone has Back Tap and Apple's page.
 
 **Fitting to it**
 

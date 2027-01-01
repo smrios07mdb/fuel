@@ -1,5 +1,4 @@
 import CoreGraphics
-import CoreML
 import FuelCore
 import Foundation
 import ImageIO
@@ -13,16 +12,15 @@ public enum PictureText {
         guard let source = CGImageSourceCreateWithData(picture as CFData, nil),
             let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
         else { return nil }
-        do {
-            return try await readiness(in: image, onProcessor: false)
-        } catch {
-            // Vision uses the Neural Engine where it can, and cannot start everywhere: a virtual Mac has none.
-            return try await readiness(in: image, onProcessor: true)
-        }
+        return try await readiness { try await lines(in: image, $0, scale: $1) }
     }
 
-    static func readiness(in image: CGImage, onProcessor: Bool) async throws -> AppleReading? {
-        let lines = try await lines(in: image, onProcessor: onProcessor)
+    /// `look` gives the lines on a part of the picture, at a scale, or on all of it. A test hands in recorded ones.
+    static func readiness(
+        isolation: isolated (any Actor)? = #isolation,
+        look: (_ box: AppleReading.Box?, _ scale: Double) async throws -> [[PictureWord]]
+    ) async throws -> AppleReading? {
+        let lines = try await look(nil, 1)
         if let reading = AppleReading(lines) { return reading }
         // Vision often passes over a digit that stands alone, and finds it with less around it. So the card is looked
         // at again in a few ways, and every one that finds a score must find the same.
@@ -32,7 +30,7 @@ public enum PictureText {
                 for scale in [1, 0.7, 0.5] {
                     var box = card.place
                     box.top = max(top, 0)
-                    let again = try await Self.lines(in: image, box, scale: scale, onProcessor: onProcessor)
+                    let again = try await look(box, scale)
                     let rest = lines.map { $0.filter { !box.contains($0) } }
                     if let reading = AppleReading(rest + again) { found.append(reading) }
                 }
@@ -43,7 +41,7 @@ public enum PictureText {
 
     /// The lines of text on `box` of the picture, or on all of it: each word with its place on the whole picture.
     static func lines(
-        in image: CGImage, _ box: AppleReading.Box? = nil, scale: Double = 1, onProcessor: Bool
+        in image: CGImage, _ box: AppleReading.Box? = nil, scale: Double = 1
     ) async throws -> [[PictureWord]] {
         let wide = Double(image.width)
         var (part, origin) = (image, (x: 0.0, y: 0.0))
@@ -61,12 +59,6 @@ public enum PictureText {
         request.recognitionLevel = .accurate
         request.recognitionLanguages = [Locale.Language(identifier: "en-US")]
         request.automaticallyDetectsLanguage = false
-        if onProcessor {
-            for (stage, devices) in request.supportedComputeStageDevices {
-                let processor = devices.first { if case .cpu = $0 { true } else { false } }
-                if let processor { request.setComputeDevice(processor, for: stage) }
-            }
-        }
         let (across, down) = (Double(part.width) / scale / wide, Double(part.height) / scale / wide)
         return try await request.perform(on: part).compactMap { seen in
             guard let text = seen.topCandidates(1).first else { return nil }

@@ -5,13 +5,28 @@ import Testing
 @testable import FuelCore
 @testable import PictureWords
 
-// From a picture to what is saved, through Vision, on made-up pictures of Apple's page.
-@MainActor struct PictureTextTests {
-    private func read(_ page: MadeUpPage) async throws -> AppleReading? {
-        try await PictureText.readiness(in: page.png())
-    }
+// From a made-up picture of Apple's page to what is saved. Vision cannot start on GitHub's virtual Macs (it ends with
+// "e5rt_e5_compiler_compile call failed"), so words.json holds what it found on these pictures, and GitHub tests the
+// rest with that. On a Mac of your own Vision runs too. After a change to a picture, or to where the reader looks,
+// record again: RECORD=1 swift test --package-path apple/FuelCore --filter PictureText
 
-    private func answers(_ parts: [(ApplePart, AppleMarks.Mark, String)]) -> AppleAnswers {
+private let onGitHub = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] != nil
+
+/// A picture, and what it must be read as.
+@MainActor private struct Case {
+    var name: String
+    var page = MadeUpPage()
+    var score: Int?
+    var sleep: Int? = 68
+    var answers = AppleAnswers()
+    /// A number can be missed, which saves nothing. It is never read as another.
+    var canMiss = false
+
+    static let all = Self.answers([
+        (.fitness, .raising, "reduced"), (.vitals, .raising, "typical"), (.sleep, .raising, "aboveUsual"),
+    ])
+
+    static func answers(_ parts: [(ApplePart, AppleMarks.Mark, String)]) -> AppleAnswers {
         var answers = AppleAnswers()
         for (part, mark, word) in parts {
             answers.tap(mark, of: part)
@@ -20,69 +35,124 @@ import Testing
         return answers
     }
 
-    @Test func thePageIsRead() async throws {
-        let all = answers([(.fitness, .raising, "reduced"), (.vitals, .raising, "typical"), (.sleep, .raising, "aboveUsual")])
-        for (dark, stacked, size) in [(false, false, 1.0), (true, false, 1), (false, true, 1), (true, true, 1.2)] {
-            var page = MadeUpPage()
-            (page.dark, page.stacked, page.size) = (dark, stacked, size)
-            let read = try await read(page)
-            #expect(read?.score == 7 && read?.sleepScore == 68 && read?.answers == all, "\(dark) \(stacked) \(size)")
-        }
-    }
-
-    /// A number may be missed, which saves nothing. It is never read as another.
-    @Test(arguments: [0.9, 1, 1.3]) func everyScoreIsReadRight(size: Double) async throws {
-        var missed: [Int] = []
-        for stacked in [false, true] {
-            for score in 0...10 {
-                var page = MadeUpPage()
+    static func scores(_ size: Double) -> [Case] {
+        [false, true].flatMap { stacked in
+            (0...10).map { score in
+                var one = Case(name: "\(score) \(stacked ? "stacked" : "beside") \(size)", score: score, answers: all)
                 let word = score < 2 ? "Recover" : score < 5 ? "Pace Yourself" : score < 8 ? "Ready" : "Go for It"
-                (page.stacked, page.size, page.sleep) = (stacked, size, ("\(40 + score * 6)", "OK"))
-                page.readiness = ("\(score)", word)
-                guard let read = try await read(page) else {
-                    missed.append(score)
-                    continue
-                }
-                #expect(read.score == score && read.sleepScore == 40 + score * 6, "\(stacked) \(score)")
+                (one.page.stacked, one.page.size, one.sleep, one.canMiss) = (stacked, size, 40 + score * 6, true)
+                (one.page.sleep, one.page.readiness) = (("\(40 + score * 6)", "OK"), ("\(score)", word))
+                return one
             }
         }
-        #expect(missed.count <= 1, "\(missed)")
     }
 
-    /// As on a phone or a Mac where Vision cannot use its first choice.
-    @Test func theProcessorAloneReadsTheSame() async throws {
-        for score in [1, 3, 7, 10] {
-            var page = MadeUpPage()
-            page.readiness = ("\(score)", "")
-            let source = CGImageSourceCreateWithData(page.png() as CFData, nil)!
-            let image = CGImageSourceCreateImageAtIndex(source, 0, nil)!
-            let read = try await PictureText.readiness(in: image, onProcessor: true)
-            #expect(read?.score == score && read?.sleepScore == 68 && read?.answers.word(.vitals) == "typical")
-        }
-    }
-
-    @Test func partsUnderBothHeadingsAndCutOff() async throws {
-        var page = MadeUpPage()
-        page.raising = [.init(title: "Vitals", line: "Overnight vitals were favorable.")]
-        page.lowering = [
+    static let others: [Case] = {
+        var dark = Case(name: "dark", score: 7, answers: all)
+        dark.page.dark = true
+        var large = Case(name: "dark, stacked and large", score: 7, answers: all)
+        (large.page.dark, large.page.stacked, large.page.size) = (true, true, 1.2)
+        var both = Case(name: "both headings", score: 7)
+        both.page.raising = [.init(title: "Vitals", line: "Overnight vitals were favorable.")]
+        both.page.lowering = [
             .init(title: "Fitness", line: "Your activity has been higher than usual over the past week."),
             .init(title: "Sleep Score", line: "You slept on the moon."),
         ]
-        #expect(
-            try await read(page)?.answers
-                == answers([(.vitals, .raising, "favorable"), (.fitness, .lowering, "increased"), (.sleep, .lowering, "other")]))
+        both.answers = answers([
+            (.vitals, .raising, "favorable"), (.fitness, .lowering, "increased"), (.sleep, .lowering, "other"),
+        ])
         // Only the first part is on the picture.
-        page = MadeUpPage()
-        page.height = 385
-        let cut = try #require(try await read(page))
-        #expect(cut.score == 7 && cut.answers.mark(.fitness) == .raising && cut.answers.mark(.sleep) == nil)
-        #expect(cut.answers.word(.sleep) == nil && cut.answers.mark(.vitals) == nil)
+        var cut = Case(name: "cut off", score: 7, answers: answers([(.fitness, .raising, "reduced")]))
+        cut.page.height = 385
+        var none = Case(name: "no score", score: nil)
+        none.page.readiness = nil
+        return [dark, large, both, cut, none]
+    }()
+
+    /// Gives back whether the score was missed.
+    func check(_ read: AppleReading?) -> Bool {
+        if read == nil, canMiss { return true }
+        #expect(read?.score == score, "\(name)")
+        if score != nil { #expect(read?.sleepScore == sleep && read?.answers == answers, "\(name)") }
+        return false
+    }
+}
+
+/// What Vision found: for each picture, for each look at it, the lines.
+private typealias Recorded = [String: [String: [[PictureWord]]]]
+
+extension PictureWord: Codable {
+    public init(from decoder: any Decoder) throws {
+        var list = try decoder.unkeyedContainer()
+        try self.init(
+            list.decode(String.self), x: list.decode(Double.self), y: list.decode(Double.self),
+            width: list.decode(Double.self), height: list.decode(Double.self), sure: list.decode(Double.self))
     }
 
-    @Test func otherPicturesGiveNothing() async throws {
-        var page = MadeUpPage()
-        page.readiness = nil
-        #expect(try await read(page) == nil)
+    public func encode(to encoder: any Encoder) throws {
+        var list = encoder.unkeyedContainer()
+        try list.encode(text)
+        for number in [x, y, width, height, sure] { try list.encode((number * 10_000).rounded() / 10_000) }
+    }
+}
+
+private func look(_ box: AppleReading.Box?, _ scale: Double) -> String {
+    guard let box else { return "all" }
+    // Recorded words are rounded, so a place can differ in the last digits.
+    return ([box.left, box.right, box.top, box.foot].map { String(format: "%.2f", $0) } + ["\(scale)"]).joined(separator: " ")
+}
+
+@MainActor struct PictureTextTests {
+    private struct NotRecorded: Error { var look: String }
+
+    @Test func theRecordedWordsAreRead() async throws {
+        let url = try #require(Bundle.module.url(forResource: "words", withExtension: "json"))
+        let recorded = try JSONDecoder().decode(Recorded.self, from: Data(contentsOf: url))
+        var missed = 0
+        for one in Case.scores(1) + Case.others {
+            let words = try #require(recorded[one.name], "record again: \(one.name)")
+            let read = try await PictureText.readiness { box, scale in
+                guard let lines = words[look(box, scale)] else { throw NotRecorded(look: one.name + ": " + look(box, scale)) }
+                return lines
+            }
+            if one.check(read) { missed += 1 }
+        }
+        #expect(missed <= 1)
+    }
+
+    @Test(.disabled(if: onGitHub, "Vision cannot start on a virtual Mac"), arguments: [0.9, 1, 1.3])
+    func visionReadsEveryScore(size: Double) async throws {
+        var missed = 0
+        for one in Case.scores(size) where one.check(try await PictureText.readiness(in: one.page.png())) { missed += 1 }
+        #expect(missed <= 1)
+    }
+
+    @Test(.disabled(if: onGitHub, "Vision cannot start on a virtual Mac"))
+    func visionReadsTheOtherPages() async throws {
+        for one in Case.others { _ = one.check(try await PictureText.readiness(in: one.page.png())) }
+    }
+
+    @Test func whatIsNoPictureGivesNothing() async throws {
         #expect(try await PictureText.readiness(in: Data("not a picture".utf8)) == nil)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["RECORD"] != nil))
+    func record() async throws {
+        var recorded: Recorded = [:]
+        for one in Case.scores(1) + Case.others {
+            let source = try #require(CGImageSourceCreateWithData(one.page.png() as CFData, nil))
+            let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+            var words: [String: [[PictureWord]]] = [:]
+            _ = try await PictureText.readiness { box, scale in
+                let lines = try await PictureText.lines(in: image, box, scale: scale)
+                words[look(box, scale)] = lines
+                return lines
+            }
+            recorded[one.name] = words
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let file = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "words.json")
+        try encoder.encode(recorded).write(to: file)
     }
 }
