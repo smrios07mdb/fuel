@@ -351,6 +351,18 @@ private func record(
         if fails { throw Locked() }
     }
 
+    var follows: [LiveRuns.Kind] = []
+    var woken: [LiveRuns.Kind: @MainActor @Sendable (@escaping () -> Void) -> Void] = [:]
+    var queryFailed: [LiveRuns.Kind: @MainActor @Sendable () -> Void] = [:]
+
+    func follow(
+        _ kind: LiveRuns.Kind, _ woken: @escaping @MainActor @Sendable (@escaping () -> Void) -> Void,
+        failed: @escaping @MainActor @Sendable () -> Void
+    ) {
+        follows.append(kind)
+        (self.woken[kind], queryFailed[kind]) = (woken, failed)
+    }
+
     func until(_ holds: () -> Bool, _ line: SourceLocation = #_sourceLocation) async {
         for _ in 0..<2000 where !holds() { try? await Task.sleep(for: .milliseconds(1)) }
         #expect(holds(), sourceLocation: line)
@@ -421,11 +433,35 @@ private func record(
         await phone.until { done == 2 && phone.timeLeft == 0 }
     }
 
+    @Test func aQueryThatHealthEndedIsFollowedAgainAtTheUnlockAndAtTheFront() async throws {
+        runs.follow()
+        runs.follow()
+        #expect(phone.follows == [.heart, .workouts])
+        // Only one of the two fails. Nothing is tried until the unlock, and the other one is left as it is.
+        let heartFailed = try #require(phone.queryFailed[.heart])
+        heartFailed()
+        #expect(phone.follows == [.heart, .workouts])
+        runs.unlocked()
+        #expect(phone.follows == [.heart, .workouts, .heart])
+        let workoutsFailed = try #require(phone.queryFailed[.workouts])
+        workoutsFailed()
+        runs.shown()
+        #expect(phone.follows == [.heart, .workouts, .heart, .workouts])
+        await phone.until { phone.runs == [true] && phone.timeLeft == 0 }
+        // The one started again is heard.
+        var done = 0
+        let woken = try #require(phone.woken[.workouts])
+        woken { done += 1 }
+        await phone.until { done == 1 && phone.runs == [true, true] && phone.timeLeft == 0 }
+    }
+
     @Test func nothingRunsBeforeHealthIsConnected() {
         phone.isConnected = false
         var done = 0
+        runs.follow()
         runs.run(.now) { done += 1 }
+        runs.shown()
         runs.unlocked()
-        #expect(done == 1 && phone.runs.isEmpty)
+        #expect(done == 1 && phone.runs.isEmpty && phone.follows.isEmpty)
     }
 }

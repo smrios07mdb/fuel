@@ -18,8 +18,6 @@ import UIKit
     private(set) lazy var live = LiveRuns(phone: self)
     /// What the last live ATP was worked out from, in memory only.
     private var liveDay: LiveDay?
-    /// Whether Health says when there is a new heart rate, and a new workout.
-    private var (followsHeart, followsWorkouts) = (false, false)
     private let log = Logger(subsystem: "io.github.smrios07mdb.fuel", category: "health")
 
     /// Says that Health is connected. Its being there is all that counts, which can be seen on a locked phone too.
@@ -37,7 +35,7 @@ import UIKit
     }
 
     /// mTOR comes back to the front.
-    @objc private func shown() { live.run(.now) }
+    @objc private func shown() { live.shown() }
 
     func page(since: String) async -> HealthDays.Reply { await runs.page(since: since) }
 
@@ -82,18 +80,16 @@ import UIKit
         failed: @escaping @MainActor @Sendable () -> Void
     ) {
         health.follow(woken, failed: failed)
-        if !followsHeart {
-            followsHeart = true
-            health.follow(heart: true) { [live] in live.run(.ifOld, done: $0) } failed: { [weak self] in
-                self?.followsHeart = false
-            }
-        }
-        if !followsWorkouts {
-            followsWorkouts = true
-            health.follow(heart: false) { [live] in live.run(.now, done: $0) } failed: { [weak self] in
-                self?.followsWorkouts = false
-            }
-        }
+        live.follow()
+    }
+
+    // MARK: What `LiveRuns` asks for
+
+    func follow(
+        _ kind: LiveRuns.Kind, _ woken: @escaping @MainActor @Sendable (@escaping () -> Void) -> Void,
+        failed: @escaping @MainActor @Sendable () -> Void
+    ) {
+        health.follow(heart: kind == .heart, woken, failed: failed)
     }
 
     /// The live ATP from Apple Health on this iPhone, by the watch's rule.
