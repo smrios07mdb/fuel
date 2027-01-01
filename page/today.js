@@ -20,6 +20,7 @@ function askBody(){
   // a week runs up to today, whichever day it was opened from, so over an earlier one today is asked too
   for(const d of ui.span&&ui.bodyDay?[k,today()]:[k])try{window.fuelHealth.body(d)}catch(e){bodyArrived(JSON.stringify({ok:false,k:d}))}
   askReading();askWorkout(); // and what the open page draws of it
+  if(bodyRows().includes('age'))askAge(); // its row. It is of the week, not of the day
 }
 /* what is open on Today. A week is drawn from its own answer, but the day is asked with it: the morning note hangs on it */
 function askBodyTab(){
@@ -90,6 +91,11 @@ const BODY_ICONS={
  walk:'<path d="M16 12v4M16 16l-5 8M16 16l5 8" fill="none" class="k"/><circle cx="16" cy="7.500" r="5" style="fill:var(--pink)" class="k"/><ellipse cx="10" cy="25" rx="3.500" ry="2" style="fill:var(--lime)" class="k"/><ellipse cx="22" cy="25" rx="3.500" ry="2" style="fill:var(--lime)" class="k"/><path d="M3 29.500h26" fill="none" style="stroke:var(--ink)" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.100 4.300"/>',
  lift:'<path d="M11 17h10" fill="none" style="stroke:var(--ink)" stroke-width="3" stroke-linecap="round"/><circle cx="7.500" cy="17" r="5" style="fill:var(--white)" class="k"/><circle cx="24.500" cy="17" r="5" style="fill:var(--white)" class="k"/><path d="M12.500 8.500l-1.500-3M16 7.500V4M19.500 8.500l1.500-3" fill="none" class="k"/>',
  load:'<rect x="4" y="8" width="24" height="16" rx="5" style="fill:var(--pink)" class="k"/><path d="M11.500 8.500l-2.500 15M17.500 8.500l-2.500 15M23.500 8.500l-2.500 15" fill="none" class="k"/>',
+ sarcomere:'<path d="M8.500 8.500H4M8.500 16H4M8.500 23.500H4M23.500 8.500H28M23.500 16H28M23.500 23.500H28" fill="none" class="k"/><rect x="7.500" y="9.800" width="17" height="4.900" rx="2.400" style="fill:var(--lilac)" class="k"/><rect x="7.500" y="17.300" width="17" height="4.900" rx="2.400" style="fill:var(--lilac)" class="k"/><path d="M4 4.500v23M28 4.500v23" fill="none" class="k" style="stroke-width:3"/>',
+ vessels:'<path d="M16 29.500V20M16 20L8.500 13.500M16 20l7.500-6.500M8.500 13.500L4 6.500M8.500 13.500L12 4.500M23.500 13.500L20 4.500M23.500 13.500L28 6.500" fill="none" class="k" style="stroke-width:calc(2.800px + var(--lw,2) * 1.800px)"/><path d="M16 29.500V20M16 20L8.500 13.500M16 20l7.500-6.500M8.500 13.500L4 6.500M8.500 13.500L12 4.500M23.500 13.500L20 4.500M23.500 13.500L28 6.500" fill="none" style="stroke:var(--pink)" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/>',
+ lactate:'<path d="M6 20.500l8-7 8 7M14 13.500V5M22 20.500l6.500-5" fill="none" class="k"/><path d="M20.600 21.700l2.600 6.300M23.400 20.500l2.600 6.300" fill="none" class="k" style="stroke-width:1.600"/><circle cx="6" cy="20.500" r="3.800" style="fill:var(--aqua)" class="k"/><circle cx="14" cy="13.500" r="3.800" style="fill:var(--aqua)" class="k"/><circle cx="22" cy="20.500" r="3.800" style="fill:var(--aqua)" class="k"/><circle cx="14" cy="5" r="3" style="fill:var(--white)" class="k"/><circle cx="28" cy="15.500" r="3" style="fill:var(--white)" class="k"/><circle cx="24.700" cy="27.800" r="3" style="fill:var(--white)" class="k"/>',
+ lean:'<circle cx="16" cy="16" r="13" style="fill:var(--white)" class="k"/><circle cx="22.670" cy="19.850" r="3.350" style="fill:var(--pink);stroke-width:1.600" class="k"/><circle cx="16" cy="23.700" r="3.350" style="fill:var(--pink);stroke-width:1.600" class="k"/><circle cx="9.330" cy="19.850" r="3.350" style="fill:var(--pink);stroke-width:1.600" class="k"/><circle cx="9.330" cy="12.150" r="3.350" style="fill:var(--pink);stroke-width:1.600" class="k"/><circle cx="16" cy="8.300" r="3.350" style="fill:var(--pink);stroke-width:1.600" class="k"/><circle cx="22.670" cy="12.150" r="3.350" style="fill:var(--pink);stroke-width:1.600" class="k"/><circle cx="16" cy="16" r="3.350" style="fill:var(--pink);stroke-width:1.600" class="k"/>',
+ age:'<path d="M8.800 26.800h14.400M8.900 18.300h14.200M8.900 13.700h14.200M8.800 5.200h14.400" fill="none" class="k" style="stroke-width:1.800"/><path d="M7.600 3C7.600 7.700 24.400 11.300 24.400 16S7.600 24.300 7.600 29" fill="none" class="k" style="stroke-width:calc(2.200px + var(--lw,2) * 1.400px)"/><path d="M7.600 3C7.600 7.700 24.400 11.300 24.400 16S7.600 24.300 7.600 29" fill="none" style="stroke:var(--white)" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/><path d="M24.400 3C24.400 7.700 7.600 11.300 7.600 16S24.400 24.300 24.400 29" fill="none" class="k" style="stroke-width:calc(2.200px + var(--lw,2) * 1.400px)"/><path d="M24.400 3C24.400 7.700 7.600 11.300 7.600 16S24.400 24.300 24.400 29" fill="none" style="stroke:var(--lilac)" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/><path d="M21.800 19.350C18.650 21.500 13.350 23.500 10.200 25.650" fill="none" class="k" style="stroke-width:calc(2.200px + var(--lw,2) * 1.400px);stroke-linecap:butt"/><path d="M21.800 19.350C18.650 21.500 13.350 23.500 10.200 25.650" fill="none" style="stroke:var(--white)" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/>',
  eat:'<path d="M11 11l11 4.500M11 11l2.500 12" fill="none" class="k"/><circle cx="11" cy="11" r="6" style="fill:var(--lime)" class="k"/><circle cx="22.500" cy="15.500" r="5" style="fill:var(--aqua)" class="k"/><circle cx="13.500" cy="24" r="4" style="fill:var(--sun)" class="k"/>',
  cardio:'<rect x="3" y="9" width="26" height="14" rx="7" style="fill:var(--pink)" class="k"/><path d="M8 16c1.500-4 2.500 4 4 0s2.500 4 4 0 2.500 4 4 0 2.500 4 4 0" fill="none" class="k"/>',
  hrv:'<path d="M16.500 16.500q7 2.500 8 8" fill="none" class="k"/><circle cx="25" cy="26" r="3.300" style="fill:var(--lilac)" class="k"/><path d="M12.500 2l2.700 5.400 5.800-2.200-2.200 5.800 5.200 3.200-5.800 2 .800 6.300-5.500-3.500-5 4.500.500-6.700-6-1.300 4.800-3.800-2.800-5.900 6 2.200z" style="fill:var(--lilac)" class="k"/><circle cx="12.800" cy="12.800" r="2.300" style="fill:var(--ink)"/>',
@@ -515,13 +521,17 @@ function noWatchLine(){ // in place of a reminder, once a day's burn was looked 
 /* The rows and their heading (docs/today-health.md, "The readings"). It says "nothing yet" once: one line on a day with
    no reading, with no rows to edit, and one line when no number among the rows has a usual */
 function healthRows(b,now){
-  const list=bodyRows().map(id=>b.numbers.find(n=>n.id===id)).filter(Boolean),numbered=list.filter(n=>n.value!=null);
+  // Body age is of this week and set against his real age, so it counts in none of what is said of the readings. With
+  // no reading at all it shows only once it has an age, so that "nothing yet" is said once
+  const age=now&&bodyRows().includes('age'),rows_=bodyRows().filter(id=>id!=='age'||age);
+  const list=rows_.map(id=>id==='age'?{id}:b.numbers.find(n=>n.id===id)).filter(Boolean),readings=list.filter(n=>n.id!=='age');
+  const numbered=readings.filter(n=>n.value!=null),one_=n=>n.id==='age'?ageRow():healthRow(n,now,bare);
   // a weigh-in or VO2 max can have a number while b.readings is false: the rows then show
-  const none=!b.readings&&list.length&&!numbered.length;
+  const none=!b.readings&&readings.length&&!numbered.length;
   const bare=numbered.length&&numbered.every(n=>n.usual==null&&n.diff==null);
-  const rows=none?'<div class="card hnone"><p class="note">No readings from Apple Health yet today.</p></div>'
+  const rows=none?'<div class="card hnone"><p class="note">No readings from Apple Health yet today.</p></div>'+(age&&ageRead()?`<div class="card hrows">${ageRow()}</div>`:'')
     :!list.length?'<p class="note">No readings are chosen. Tap Edit to choose some.</p>'
-    :`${bare?'<p class="note hbare">No usual yet.</p>':''}<div class="card hrows">${list.map(n=>healthRow(n,now,bare)).join('')}</div>`;
+    :`${bare?'<p class="note hbare">No usual yet.</p>':''}<div class="card hrows">${list.map(one_).join('')}</div>`;
   return `<div class="tcells"><div class="hhead"><h2>Health ${now?'today':'that day'}${none||bare?'':', against usual'}</h2>${
     none?'':'<button class="textbtn" data-a="bodyEdit">Edit</button>'}</div>${rows}${now?noWatchLine():''}</div>`;
 }
@@ -530,7 +540,7 @@ function healthRows(b,now){
    dragged to order it, and over the heading "Hidden" to hide or show it. For VoiceOver each row has buttons that are not
    drawn, and for a keyboard the row itself takes the arrows and Return */
 const GRIP='<span class="grip" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg></span>';
-const hiddenRows=on=>Object.keys(NUMS).filter(id=>!on.includes(id));
+const hiddenRows=on=>Object.keys(NUMS).filter(id=>!on.includes(id)&&(id!=='age'||hasAge()));
 const rowPlace=(id,on)=>NUMS[id][0]+(on.includes(id)?`, ${on.indexOf(id)+1} of ${on.length} on Today`:', hidden');
 function editNumbers(){
   const on=bodyRows(),row=id=>{const name=NUMS[id][0],i=on.indexOf(id);
@@ -1026,14 +1036,23 @@ const BODY_ROWS='fuel.body.rows';
 /* the readings a cell can show: name, icon, unit */
 const NUMS={hrv:['Heart rate variability','hrv','ms'],resting:['Resting heart rate','rhr','bpm'],breathing:['Breathing rate','breath','a minute'],
   steps:['Steps','steps','steps'],onTime:['Sleep on time','torclock','%'],burn:['Burn from your watch','burn','kcal'],wrist:['Wrist temperature','temp','°C'],
-  vo2max:['VO2 max','vo2','ml/kg/min'],weight:['Weight','torscale',''],asleep:['Hours of sleep','torsleep','h']};
+  vo2max:['VO2 max','vo2','ml/kg/min'],weight:['Weight','torscale',''],asleep:['Hours of sleep','torsleep','h'],
+  age:['Body age','age','years']}; // not a reading: its row and page are in page/age.js
 const NUMS_FIRST=['hrv','resting','breathing','onTime','steps','burn'];
+/* Body age stands last and shown until he hides it. A list saved before it does not name it, so hiding it is kept apart */
+const AGE_HIDDEN='fuel.body.noage';
 function bodyRows(){
-  try{const list=JSON.parse(localStorage.getItem(BODY_ROWS));if(Array.isArray(list))return [...new Set(list)].filter(id=>Object.hasOwn(NUMS,id))}catch(e){}
-  return [...NUMS_FIRST];
+  let list=null;
+  try{const saved=JSON.parse(localStorage.getItem(BODY_ROWS));if(Array.isArray(saved))list=[...new Set(saved)].filter(id=>Object.hasOwn(NUMS,id))}catch(e){}
+  list=list||[...NUMS_FIRST];
+  if(!hasAge())return list.filter(id=>id!=='age');
+  return list.includes('age')||localStorage.getItem(AGE_HIDDEN)?list:[...list,'age'];
 }
 function setBodyRows(list){ // says whether it was saved. If not, the notice says so and nothing is drawn again
-  try{localStorage.setItem(BODY_ROWS,JSON.stringify(list))}catch(e){toast('That could not be saved. Try again.');return false}
+  try{
+    localStorage.setItem(BODY_ROWS,JSON.stringify(list));
+    if(hasAge())list.includes('age')?localStorage.removeItem(AGE_HIDDEN):localStorage.setItem(AGE_HIDDEN,'1');
+  }catch(e){toast('That could not be saved. Try again.');return false}
   queuePack(); // the watch's list follows. This choice is not in the saved data, so no save sends it
   render();redrawNumbers();return true;
 }

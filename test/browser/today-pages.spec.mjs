@@ -78,7 +78,7 @@ async function openFrom(page, card) {
 test('every card on Today opens its page, and the way back returns to the same place', async ({ context }) => {
   test.setTimeout(90_000);
   const { page } = await openToday(context);
-  await expect(page.locator('.hread')).toHaveCount(10);
+  await expect(page.locator('.hread')).toHaveCount(11); // ten readings and Body age (body-age.spec.mjs)
   const places = [];
   for (const { what, find, name, number, heart } of CARDS) {
     const card = find(page);
@@ -196,7 +196,7 @@ test('a card with two dashes keeps its arrow, and its page shows two dashes', as
   await expect(page.locator('.hread')).toHaveCount(0); // and one line stands for the rows (today.spec.mjs)
   // with readings, but none behind these rows
   await answer({ ...emptyDay(TODAY), readings: true });
-  await expect(page.locator('.hread svg.chev')).toHaveCount(10);
+  await expect(page.locator('.hread svg.chev')).toHaveCount(11);
   await page.locator('.hread[data-id="hrv"]').click();
   await expect(title(page)).toHaveText('Heart rate variability');
   await expect(page.locator('.pnum p')).toHaveText('––');
@@ -219,7 +219,7 @@ test('each row has its drawing, smaller at larger text, where no name takes more
     return [nm.firstChild.textContent, new Set([...range.getClientRects()].map(r => Math.round(r.top))).size];
   }));
   await page.evaluate(rows => { localStorage.setItem('fuel.body.rows', JSON.stringify(rows)); render(); }, ALL);
-  await expect(page.locator('.hread > .hicon[aria-hidden="true"]')).toHaveCount(10);
+  await expect(page.locator('.hread > .hicon[aria-hidden="true"]')).toHaveCount(11);
   expect(await sizes('.hread')).toEqual(['36 36 28']);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => { document.documentElement.style.setProperty('--grow', 1.2); document.documentElement.classList.add('grown'); });
@@ -235,7 +235,7 @@ test('each row has its drawing, smaller at larger text, where no name takes more
   // the Edit list has them smaller, and paler in a hidden row
   await page.evaluate(rows => { localStorage.setItem('fuel.body.rows', JSON.stringify(rows)); render(); }, ALL.slice(0, 8));
   await page.getByRole('button', { name: 'Edit' }).click();
-  await expect(page.locator('.numrow > .hicon')).toHaveCount(10);
+  await expect(page.locator('.numrow > .hicon')).toHaveCount(11);
   expect(await sizes('.numrow')).toEqual(['24 24 19']);
   await expect(page.locator('.numrow.off > .hicon').first()).toHaveCSS('opacity', '0.55');
   await expect(page.locator('.numrow:not(.off) > .hicon').first()).toHaveCSS('opacity', '1');

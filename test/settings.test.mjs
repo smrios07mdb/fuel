@@ -3072,6 +3072,7 @@ test('an iCloud problem is the notice on Backup, and Try again looks again and s
 /* ---------- the level of body age ---------- */
 const LEVEL = { vo2max: 44.12, day: '2030-06-16', whoopAge: 36.4 }; // made up
 const levelOf = app => app.json('S.settings.ageLevel ?? null');
+const saved = app => ({ ...LEVEL, set: app.run('today()') }); // with the day he typed it
 const withLevel = () => {
   const app = openApp();
   app.context.window.fuelBodyAgeLevel(JSON.stringify({ ok: true, level: { ...LEVEL, more: 'x' } }));
@@ -3080,12 +3081,12 @@ const withLevel = () => {
 
 test('the level of body age is saved when the app answers with one, and only then', () => {
   const app = withLevel();
-  assert.deepEqual(levelOf(app), LEVEL, 'with the fields mTOR knows');
-  assert.deepEqual(levelOf(openApp(app.localStorage)), LEVEL, 'and it is there after a reload');
+  assert.deepEqual(levelOf(app), saved(app), 'with the fields mTOR knows');
+  assert.deepEqual(levelOf(openApp(app.localStorage)), saved(app), 'and it is there after a reload');
   for (const bad of ['', 'x', '{"ok":false}', '{"ok":true,"why":"outOfRange"}', '{"ok":true,"level":{"vo2max":0,"day":"2030-06-16","whoopAge":30}}',
     '{"ok":true,"level":{"vo2max":40,"day":"June","whoopAge":30}}', '{"ok":true,"level":{"vo2max":40,"day":"2030-06-16"}}']) {
     app.context.window.fuelBodyAgeLevel(bad);
-    assert.deepEqual(levelOf(app), LEVEL, bad);
+    assert.deepEqual(levelOf(app), saved(app), bad);
   }
 });
 
@@ -3093,14 +3094,14 @@ test('a backup holds the level of body age, and one from before it leaves the ph
   const old = withLevel();
   await backUp(old);
   const file = await old.shared.text();
-  assert.deepEqual(JSON.parse(file).settings.ageLevel, LEVEL);
+  assert.deepEqual(JSON.parse(file).settings.ageLevel, saved(old));
   const fresh = openApp();
   await importFile(fresh, file);
-  assert.deepEqual(levelOf(fresh), LEVEL);
+  assert.deepEqual(levelOf(fresh), saved(old));
 
   const before = JSON.parse(file); delete before.settings.ageLevel;
   await importFile(fresh, JSON.stringify(before));
-  assert.deepEqual(levelOf(fresh), LEVEL, 'a backup without one');
+  assert.deepEqual(levelOf(fresh), saved(old), 'a backup without one');
   const other = JSON.parse(file); other.settings.ageLevel.vo2max = 41;
   await importFile(fresh, JSON.stringify(other));
   assert.equal(levelOf(fresh).vo2max, 41, 'a backup with its own');
@@ -3120,7 +3121,7 @@ test('erase takes the level of body age, and Undo brings it back', async () => {
   await replace(app);
   assert.equal(levelOf(app), null);
   await app.tap('undo');
-  assert.deepEqual(levelOf(app), LEVEL);
+  assert.deepEqual(levelOf(app), saved(app));
 });
 
 test('the watch is not sent the level of body age', () => {

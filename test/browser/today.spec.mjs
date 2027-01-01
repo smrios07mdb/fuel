@@ -161,12 +161,12 @@ test('in the morning the cell has the names, the drawings and the bars, and one 
   // six readings as rows of one card, each name with its unit under it, the numbers in one line down. Beside its drawing
   // the last name takes two lines, as in the picture Sergio picked from (docs/design/jan01-health-icons)
   const cells = page.locator('.hrows .hread');
-  await expect(cells).toHaveCount(6);
-  await expect(cells.locator('.nm')).toHaveText(['Heart rate variabilityms', 'Resting heart ratebpm', 'Breathing ratea minute', 'Sleep on time%', 'Stepsso far', 'Burn from your watchkcal so\u00a0far']);
+  await expect(cells).toHaveCount(7); // and Body age, last
+  await expect(cells.locator('.nm')).toHaveText(['Heart rate variabilityms', 'Resting heart ratebpm', 'Breathing ratea minute', 'Sleep on time%', 'Stepsso far', 'Burn from your watchkcal so\u00a0far', 'Body ageestimate, against real age']);
   const lines = await cells.locator('.nm').evaluateAll(all => all.map(name => {
     const range = document.createRange(); range.selectNodeContents(name.firstChild); return range.getClientRects().length;
   }));
-  expect(lines).toEqual([1, 1, 1, 1, 1, 2]);
+  expect(lines).toEqual([1, 1, 1, 1, 1, 2, 1]);
   const ends = await cells.locator('.val').evaluateAll(all => all.map(v => Math.round(v.getBoundingClientRect().height)));
   expect(Math.max(...ends)).toBeLessThan(32);
   const arrows = await cells.locator('svg.chev').evaluateAll(all => all.map(a => Math.round(a.getBoundingClientRect().right)));
@@ -328,7 +328,7 @@ test('with no usual for any row, that is said once under the heading', async ({ 
   const { page } = await openToday(context, { day: learningDay });
   await expect(page.locator('.tcells h2')).toHaveText('Health today');
   await expect(page.locator('.tcells .hbare')).toHaveText('No usual yet.');
-  await expect(page.locator('.hread')).toHaveCount(6);
+  await expect(page.locator('.hread')).toHaveCount(7); // and Body age
   await expect(page.locator('.hread .chip')).toHaveCount(0);
   // the line stands between the heading and the card, on neither
   const [head, line, card] = await Promise.all(['.hhead', '.hbare', '.hrows'].map(s => page.locator(s).boundingBox()));

@@ -154,7 +154,7 @@ Settings on the iPhone has two choices for the scores (`docs/three-cells.md`, "T
 ### Today's readings in the pack
 Today's list "Health today, against usual" goes to the watch (`docs/design/dec31-watch-readings/README.md`). The iPhone works it all out. The watch shows what it is sent and works out none of it.
 
-- `chosen`, at the top of the pack: the ids of the readings ticked in Edit on Today, in his order. The page owns it, as Edit is kept in the page's own storage, and a change there sends a new pack. With none ticked it is an empty list. No field means an iPhone app from before it: the watch then shows its two tiles.
+- `chosen`, at the top of the pack: the ids of the readings ticked in Edit on Today, in his order. The page owns it, as Edit is kept in the page's own storage, and a change there sends a new pack. With none ticked it is an empty list. No field means an iPhone app from before it: the watch then shows its two tiles. Body age has a row on Today but is never in this list: it is of the week, not of today.
 - The ids: `hrv`, `resting`, `breathing`, `steps`, `onTime`, `burn`, `wrist`, `vo2max`, `weight` and `asleep`. The watch passes over one it does not know.
 - `body.numbers`: all ten readings of `body.day`, ticked or not, each as Today gets it (`BodyScreen.Number`): `{id, value, usual, diff, tone, measured, nights, daily}`. A field that is not known is left out. With no value for any of them, such as on a phone with no readings, `numbers` itself is left out.
   - `value` and `usual` are rounded as they are shown. Heart rate variability is ms, wrist temperature degrees C, hours of sleep are seconds, weight is kg.

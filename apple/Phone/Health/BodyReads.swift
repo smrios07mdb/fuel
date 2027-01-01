@@ -51,6 +51,12 @@ import UIKit
 
     func update() { runs.update() }
 
+    /// Asks Apple Health for the birth date and reads it again. Its sheet comes only for what it has not asked yet.
+    func askBirthDate() async {
+        try? await health.ask()
+        await HealthReads(health, calendar: HealthDays.calendar()).updateBirthDate(in: BodyStore(folder: folder))
+    }
+
     /// Whether Today waits for a read, or for one that failed.
     var waits: BodyScreen.Waits? { runs.waits }
 

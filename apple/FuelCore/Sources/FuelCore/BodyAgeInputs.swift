@@ -7,6 +7,24 @@ extension BodyAge {
     struct Day: Equatable, Sendable {
         var k: String
         var sleep, onTime, steps, easy, hard, lift, resting, lean: Double?
+        /// The watch's own VO2 max and heart rate variability. The age counts neither: its VO2 max is his level.
+        var vo2max, hrv: Double?
+    }
+
+    /// The days in a window that have an input's reading.
+    static func count(_ days: [Day], _ input: Input) -> Int {
+        let reading: KeyPath<Day, Double?>? = switch input {
+        case .sleep: \.sleep
+        case .onTime: \.onTime
+        case .steps: \.steps
+        case .easy: \.easy
+        case .hard: \.hard
+        case .lift: \.lift
+        case .resting: \.resting
+        case .lean: \.lean
+        case .vo2max: nil
+        }
+        return reading.map { path in days.count { $0[keyPath: path] != nil } } ?? 0
     }
 
     /// The means over a window, for the inputs that have enough days in it. VO2 max is his level and is not here.
@@ -61,6 +79,7 @@ extension BodyAge {
             let row = rows[i]
             var day = Day(k: row.k, lean: lean[row.k])
             guard let record = known[row.k] else { return day }
+            (day.vo2max, day.hrv) = (record.vo2max, record.hrv)
             if nights[i] != nil, let night = record.night {
                 day.sleep = night.asleep / 3600 + settings.watch.sleepAddsHours
                 day.resting = hearts.mean(from: BodyScores.fellAsleep(night), to: night.wake)

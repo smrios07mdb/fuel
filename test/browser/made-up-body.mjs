@@ -354,3 +354,27 @@ export const bodyWorkout = (day, name, { limits, ...more } = {}) => {
     ...more,
   };
 };
+
+// Body age of a made-up man of exactly 40 (BodyAge.Reply): the example of docs/design/jan01-body-age. His rows add up.
+const aged = (id, half, month, target, years) => ({ id, half, month, target, years, monthYears: years, days: 182 });
+export const bodyAgeReply = (week, more = {}) => ({
+  ok: true, week, age: 37.1, real: 40, diff: -2.9, estimate: true, pace: 0.5, paceUnproven: true, monthAge: 36.7,
+  inputs: [
+    aged('sleep', 6.5, 6.67, 7, 0.6), aged('onTime', 65, 69, 70, 0.5), aged('steps', 9000, 9600, 8000, -0.2),
+    aged('easy', 180, 195, 88, -0.6), aged('hard', 20, 18, 9, 0), aged('lift', 90, 100, 40, -1.2),
+    aged('vo2max', 42, 43, 40, -0.6), aged('resting', 54, 53, 60, -0.7), aged('lean', 82, 82, 79, 0),
+  ],
+  levelYears: -0.7, hrv: { half: 58, month: 61 }, missing: [], monthMissing: [], why: [], levelDay: week, ...more,
+});
+// With no age: `why` says what stands in the way. No row has years, and none a target without a birth date.
+export const noAge = (week, why, more = {}) => {
+  const full = bodyAgeReply(week);
+  const { age, real, diff, pace, monthAge, levelYears, ...rest } = full;
+  return { ...rest, inputs: full.inputs.map(({ years, monthYears, ...n }) => n), why, ...more };
+};
+// Nine days of the watch, of the 15 an age needs.
+export const fewDays = (week, first) => noAge(week, ['missingInputs'], {
+  real: 40, leastDays: 15, firstDay: first, missing: ['sleep', 'onTime', 'steps', 'easy', 'hard', 'lift', 'resting'],
+  inputs: ['sleep', 'onTime', 'steps', 'easy', 'hard', 'lift', 'vo2max', 'resting', 'lean']
+    .map(id => ({ id, days: id === 'onTime' ? 9 : id === 'vo2max' ? 0 : 12 })),
+});

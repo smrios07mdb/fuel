@@ -56,7 +56,7 @@ extension BodyStore {
 extension HealthReads {
     /// Reads the birth date again. What was kept stays when Health is locked or fails, which says nothing about the date.
     /// It never stops the read of the body records, so nothing is thrown.
-    func updateBirthDate(in store: BodyStore) async {
+    public func updateBirthDate(in store: BodyStore) async {
         do {
             try await store.keep(BirthDate(health.birthDate()))
         } catch where health.failure(error) == .notAsked {

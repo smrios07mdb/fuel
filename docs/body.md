@@ -741,7 +741,7 @@ Sergio, Dec 25, 2026: the watch face showed an ATP nobody could explain from the
 
 ## Icons
 
-Twenty-four icons, each a piece of biology, as a nod to mTOR. They sit in a rounded square: 44 in My day, 40 where small, ink border, pink tint ground (lime for a done mTOR workout and for ATP, aqua tint for Eaten). Each is drawn in a 32 box with a 2px ink line. The ten health numbers have their own, with a thicker line in a smaller square on Today (`docs/look.md`, "Health drawings").
+Twenty-eight icons, each a piece of biology, as a nod to mTOR. They sit in a rounded square: 44 in My day, 40 where small, ink border, pink tint ground (lime for a done mTOR workout and for ATP, aqua tint for Eaten). Each is drawn in a 32 box with a 2px ink line. The ten health numbers have their own, with a thicker line in a smaller square on Today (`docs/look.md`, "Health drawings").
 
 | Icon | Is |
 | --- | --- |
@@ -761,7 +761,11 @@ Twenty-four icons, each a piece of biology, as a nod to mTOR. They sit in a roun
 | Burn | a mitochondrion at work, cut open |
 | ATP | Tor, awake |
 | Load | a muscle fibre, striped |
-| Body age | a slim DNA twist with lime end caps |
+| Body age | a slim DNA twist, a white strand and a lilac one |
+| Lifting, on Body age | a sarcomere |
+| Easy cardio | small blood vessels |
+| Hard cardio | lactate |
+| Lean mass | a muscle cut across |
 | Wrist temperature | Tor, warm |
 | VO2 max | a red blood cell with oxygen |
 | Run | kinesin in a hurry |
@@ -828,7 +832,7 @@ The table is on Settings, Apple Health. It is worked out when that page opens an
 
 One age in years, and a pace: how old his habits and readings make him, beside how old he is. It is there to take the place of Whoop Age, so it copies Whoop's rule as closely as public facts allow. It is an estimate of another app's number. It is not Whoop's own, and it is no medical test.
 
-**Built so far: the calculation.** The screen waits for Sergio's pick of its drawing. Nothing shows a body age yet, and nobody can type a Whoop Age yet. The rule is in `BodyAge.swift`, what goes into it in `BodyAgeInputs.swift`, and what the screen gets in `BodyAgeReply.swift`. Every number is in `scores.json`, under `age`. Sergio's readings, age, level and results are never in the repository.
+**Built:** the calculation, the page and its row on Today (`page/age.js`, "The page" below). The watch and the widgets show none of it. The rule is in `BodyAge.swift`, what goes into it in `BodyAgeInputs.swift`, and what the screen gets in `BodyAgeReply.swift`. Every number is in `scores.json`, under `age`. Sergio's readings, age, level and results are never in the repository.
 
 ### The rule
 
@@ -859,7 +863,7 @@ Each of nine inputs adds years to his real age or takes some off. Body age is hi
 - **Lifting** is from mTOR's own log and from strength training, core, interval training, yoga, Pilates and barre in Health. It is counted by the minute, so a session that both have counts once. The long wait before a set ticked late is left out, as for Load.
 - **Steps, cardio and lifting** count on days the watch was worn: those with a resting heart rate from Apple. A worn day with no workout is a real zero.
 - **Lean mass** is 100 less the body fat percentage of a weigh-in, or lean mass over weight when there is no body fat.
-- **The birth date** is read from Apple Health with every read, with a permission of its own. It is kept in `Body/birth.json`, with the other readings, so it is in no backup. Health does not say whether he refused it or never typed one. Then there is no age, and the reason is kept for the screen (`noBirthDate`). Before he was asked it is `birthDateNotRead`.
+- **The birth date** is read from Apple Health with every read, with a permission of its own. While Health gives none, the one typed in Settings counts (`profile.birth` in `fuel.json`). It is kept in `Body/birth.json`, with the other readings, so it is in no backup. Health does not say whether he refused it or never typed one. Then there is no age, and the reason is kept for the screen (`noBirthDate`). Before he was asked it is `birthDateNotRead`.
 
 ### The level
 
@@ -910,14 +914,25 @@ The page asks with `fuelHealth.bodyAge()` and the app answers `window.fuelBodyAg
 | `age`, `real`, `diff` | body age, real age, and the one less the other. Below zero is younger |
 | `estimate` | always `true`: the screen says the age is an estimate of Whoop Age |
 | `pace`, `paceUnproven` | the pace, and always `true`: the screen says it is unproven |
-| `inputs` | the nine, each with `half` and `month` (the two means), `target`, `years` and `monthYears`. Each is rounded by itself, so the years can differ from `diff` by a few tenths |
+| `monthAge` | the age the last 30 days alone give, with a pace |
+| `inputs` | the nine, each with `half` and `month` (the two means), `target`, `years`, `monthYears` and `days`, the days of the 6 months with a reading. For VO2 max the means and years are the watch's own |
+| `levelYears` | what his level adds beside the watch's VO2 max. The `years` of the inputs and this add up to `diff`: each is rounded down, and those nearest the next tenth go up |
+| `hrv` | heart rate variability of the 6 months and of the 30 days, which the age does not count |
 | `missing`, `monthMissing` | the inputs with too few days in the 6 months, and in the 30 days |
 | `why` | why there is no age: `noBirthDate`, `birthDateNotRead`, `noLevel`, `missingInputs`, or `reading` while the 6 months are still being read from Health |
+| `leastDays`, `firstDay` | with `missingInputs`: the days an input needs, and the first Sunday an age can come on |
 | `levelDay` | the Sunday of the Whoop Age his level is from |
 
-`fuelHealth.bodyAgeLevel(age, day)` is answered at `window.fuelBodyAgeLevel` with a `level`, or a `why`: one of those above, `badDay` or `outOfRange`.
+`fuelHealth.bodyAgeLevel(age, day)` is answered at `window.fuelBodyAgeLevel` with a `level`, or a `why`: one of those above, `badDay` or `outOfRange`. The level has `read`, the age of that week with the watch's own VO2 max, when the watch has one. `fuelHealth.bodyBirth()` asks Apple Health for the birth date and answers at `window.fuelBodyAge`.
 
-Redrawn on Jan 1, 2027 in today's look, as a page opened from a row on Today, in two versions with its icons and states: `docs/design/jan01-body-age`. Sergio picks from those pictures. The picture above is the old one.
+### The page
+
+It is twist 1 of `docs/design/jan01-body-age`: the age as an estimate, the pace, a row for each input, what would help most, and two folds. Where the drawings and the calculation differ, the calculation wins:
+
+- **The level counts his VO2 max.** So the VO2 max row is what the watch read, and "Level from your band" is the difference. A new VO2 max from the watch moves those two rows and not the age. The page says so, and never asks him to raise it.
+- **With no level there is no age.** The page then asks for the band's age with its one filled button.
+- **No input comes in slowly.** An input either has its 15 days or it has not. With too little data the page lists each one's days.
+- **The level is kept with more than the calculation needs:** the day it was typed, `read`, and the level before it, which Undo brings back.
 
 ## Not in the first build
 

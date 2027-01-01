@@ -230,6 +230,9 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         case "bodyAge":
             readBodyAge()
             return #"{"ok":true}"#
+        case "bodyBirth":
+            readBirthDate()
+            return #"{"ok":true}"#
         case "bodyAgeLevel":
             guard let age = call.age, let day = call.day else { return #"{"ok":false}"# }
             readBodyAgeLevel(age, day: day)
@@ -379,6 +382,14 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
                 (try? BodyAge.reply(folder: folder, calendar: HealthDays.calendar())) ?? .failed
             }.value
             await tell("fuelBodyAge", reply)
+        }
+    }
+
+    /// Asks for the birth date, then answers with body age, which says whether there is one now.
+    private func readBirthDate() {
+        Task {
+            await health.askBirthDate()
+            readBodyAge()
         }
     }
 

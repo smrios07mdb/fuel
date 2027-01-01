@@ -238,6 +238,16 @@ Each health number on Today has its own drawing: one part of the body, or Tor (`
 
 `BODY_ICONS` in `page/today.js` holds each drawing once, and `NUMS` says which a number has.
 
+### Body age
+
+The page and the row of Body age (`docs/design/jan01-body-age`, twist 1 of round 3 with pink, picked by Sergio on Jan 1, 2027).
+
+- On this page lime means "takes years" and pink means "adds years". A chip always says "takes" or "adds". The chip beside the age has an arrow and "younger" or "older". Within half a year it is white.
+- The large twist stands upright, white and pale violet, with six rungs. The lime ones, from the top, are the share of the years that is taken. A pink rung is in two halves, so colour is never the only sign. With no age the twist is dashed. VoiceOver skips it.
+- The row on Today and "Level from your band" have the slim twist, a white strand and a lilac one, with no lime.
+- Its other rows use the health drawings, and five of their own: a sarcomere for lifting, small blood vessels for easy cardio, lactate for hard cardio, a muscle cut across for lean mass and the slim twist.
+- Sun is not used on this page. No bar on any edge.
+
 ### Workout drawings
 
 Every kind of workout has its own drawing: Tor doing it, with a prop from biology (`docs/design/dec30-workout-icons`, set B, picked by Sergio on Dec 30, 2026). A rope of DNA for Jump rope, plates that are mitochondria for Weights, a flagellum for Swim, a virus to punch for Boxing. A kind with no drawing of its own has Tor flexing over a pulse.

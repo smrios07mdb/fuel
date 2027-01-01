@@ -142,13 +142,16 @@ const okDay=d=>isObj(d)&&list(d.entries,e=>okEntry(e)&&isId(e.id))&&opt(d.comple
 const okMorning=m=>isObj(m)&&isNum(m.at)&&opt(m.rested,x=>[1,2,3,4,5].includes(x))&&opt(m.drinks,isBool)&&opt(m.ill,isBool);
 /* The level of body age (docs/body.md): his own fixed VO2 max, which the app works out from a Whoop Age, with that age and
    its Sunday. It is a setting, so the backup file, the copy in iCloud Drive and every snapshot hold it. It is never in the code */
-const okAgeLevel=l=>isObj(l)&&isNum(l.vo2max)&&l.vo2max>0&&isNum(l.whoopAge)&&isDay(l.day);
-/* the app's answer to fuelHealth.bodyAgeLevel. Only a level is saved: with `why` in its place the one from before stays */
+const okAgeLevel=l=>isObj(l)&&isNum(l.vo2max)&&l.vo2max>0&&isNum(l.whoopAge)&&isDay(l.day)&&opt(l.read,isNum)&&opt(l.set,isDay);
+/* the app's answer to fuelHealth.bodyAgeLevel. Only a level is saved: with `why` in its place the one from before stays.
+   With it go the day it was typed, the age the watch's own VO2 max gave, and the level before it, for Undo */
 function ageLevelArrived(reply){
   let r=null;try{r=JSON.parse(reply)}catch(e){}
-  if(unopened||!r||!r.ok||!okAgeLevel(r.level))return;
-  const {vo2max,day,whoopAge}=r.level;
-  S.settings.ageLevel={vo2max,day,whoopAge};save();
+  if(unopened)return;
+  if(!r||!r.ok||!okAgeLevel(r.level))return ageRefused(r);
+  const {vo2max,day,whoopAge,read}=r.level,{before,...had}=S.settings.ageLevel||{};
+  S.settings.ageLevel={vo2max,day,whoopAge,...(isNum(read)?{read}:{}),set:today(),...(had.vo2max?{before:had}:{})};
+  save();ageLevelSet();
 }
 function okData(j){
   const d=seed(); // targets, profile, settings and meta: each known field has the type a new phone gives it
@@ -172,6 +175,7 @@ function okData(j){
     &&['targets','profile','settings','meta'].every(k=>opt(j[k],o=>isObj(o)&&Object.entries(o).every(([f,v])=>
       !d[k].hasOwnProperty(f)||hasKey(COLOUR_PICKS,f)/* any word opens, as the first choice */||(choice[f]?choice[f].includes(v):typeof d[k][f]==='number'?isNum(v):typeof v===typeof d[k][f]))))
     &&opt(j.settings,s=>opt(s.ageLevel,okAgeLevel))
+    &&opt(j.profile,p=>opt(p.birth,x=>x===''||isDay(x)))
     &&opt(j.targets,t=>opt(t.trainOn,x=>typeof x==='boolean')&&opt(t.trainKcal,isNum)&&opt(t.trainFrom,x=>TRAIN_FROM.some(a=>a[0]===x))&&opt(t.trainDays,x=>isNum(x)&&x>=1&&x<=7)&&opt(t.trainDaysOwn,x=>typeof x==='boolean')&&opt(t.trainPlan,x=>isObj(x)&&isDay(x.week)&&(x.days===null||isNum(x.days))&&opt(x.open,o=>typeof o==='boolean'))&&opt(t.atGoal,x=>AT_GOAL.some(a=>a[0]===x))&&Object.keys(PACE).every(g=>opt(t[g+'Pct'],okPace)))
     &&opt(j.goalReached,r=>isObj(r)&&['lose','bulk'].includes(r.from)&&isNum(r.kg)&&isDay(r.day)&&['seen','keep','switched'].every(f=>opt(r[f],x=>typeof x==='boolean')));
 }
@@ -336,6 +340,7 @@ function askReplace(o){
   if(unopened)return; // Import, Restore and Erase all come through here: data that did not open is never replaced
   if(!o.erase&&S.training&&!o.next.training)o.next.training=S.training; // a backup from before training leaves it in place
   if(!o.erase&&S.settings.ageLevel&&!o.next.settings.ageLevel)o.next.settings.ageLevel=S.settings.ageLevel; // and one from before the level of body age
+  if(!o.erase&&S.profile.birth&&o.next.profile.birth===undefined)o.next.profile.birth=S.profile.birth; // or before the birth date
   // after an erase the foods and meals left are not one's own but those every phone starts with, so they are named
   const table=()=>countsTable(['On this phone','After'],COUNTS.filter(([,n,rare])=>!rare||n(S)||n(o.next)).map(([l,n,,starter])=>[l,n(S),o.erase&&starter?plural(n(o.next),starter):n(o.next)]));
   sheet(o.title,`<div class="stack">${o.body||table()+(o.note?`<p class="note">${o.note}</p>`:'')+healthAfter(o)}<div class="stack" id="repfoot"></div></div>`,o.micro);
@@ -427,7 +432,8 @@ const programFields=fieldsOf('format version block name mark unit exercises rule
   volume:fieldsOf('cycleDays target low high muscles')});
 function backupData(){
   const d=seed(),out={format:BACKUP_FORMAT,version:BACKUP_VERSION,app:'mTOR',...only(S,[...Object.keys(d),'usedCorrection','goalReached','synced','weighed'])};
-  for(const k of ['meta','profile'])out[k]=only(S[k],Object.keys(d[k]));
+  out.meta=only(S.meta,Object.keys(d.meta));
+  out.profile=only(S.profile,[...Object.keys(d.profile),'birth']); // typed only when Apple Health gives none, so seed() does not name it
   out.settings=only(S.settings,[...Object.keys(d.settings),'ageLevel']); // a new phone has no level, so seed() does not name it
   out.targets=only(S.targets,[...Object.keys(d.targets),...LATER_TARGETS]);
   // half-there records count as nothing on the phone, and Import would refuse the whole file for one
@@ -442,7 +448,7 @@ function backupData(){
 function madeBackup(){
   try{
     const text=JSON.stringify(backupData()),back=readData(text);
-    if(back&&COUNTS.every(([,n])=>n(back)===n(S))&&same(back.mornings,S.mornings)&&same(back.settings.ageLevel,S.settings.ageLevel))return text; // these two have no row of counts
+    if(back&&COUNTS.every(([,n])=>n(back)===n(S))&&same(back.mornings,S.mornings)&&same(back.settings.ageLevel,S.settings.ageLevel)&&back.profile.birth===S.profile.birth)return text; // these have no row of counts
   }catch(e){}
   return null;
 }
@@ -1065,6 +1071,8 @@ const SP={
     <div class="grid2">${fld('Height (cm)','profile.heightCm',P.heightCm)}<label class="field"><span class="micro">Activity</span><select data-set="profile.activity">${[[1.2,'Sedentary'],[1.375,'Light'],[1.55,'Moderate'],[1.725,'Very active'],[1.9,'Extreme']].map(([v,l])=>`<option value="${v}" ${P.activity==v?'selected':''}>${l}</option>`).join('')}</select></label></div>
     <label class="field"><span class="micro">Weight unit</span><select data-set="settings.unit" data-str="1"><option value="lb" ${st.unit==='lb'?'selected':''}>Pounds</option><option value="kg" ${st.unit==='kg'?'selected':''}>Kilograms</option></select></label>
     <p class="note">These are used until you have Health data. Height also sets BMI.</p>
+    ${hasAge()?`<label class="field"><span class="micro">Birth date</span><input type="date" data-set="profile.birth" data-str="1" min="1900-01-01" max="${today()}" value="${esc(P.birth||'')}"></label>
+    <p class="note">For Body age, when Apple Health gives no birth date.</p>`:''}
     </div>`}],
   health:['Apple Health',()=>{if(inApp())return healthPage();const hk=Object.keys(S.health).sort().pop();return lead(hk?`Your last burn import is for ${niceDate(hk)}.`:'Apple Health is not set up yet.',['Paste from Health','data-a="paste"'],['Enter burn','data-a="healthManual"'])+`<p class="note" style="margin-bottom:16px">A web app cannot read Apple Health. Build this Shortcut once on your iPhone and run it each morning. Then tap Paste on Today. It brings in yesterday’s burn and today’s weigh-in, body fat and lean mass.</p>
     <details><summary>Shortcut steps</summary><ol>

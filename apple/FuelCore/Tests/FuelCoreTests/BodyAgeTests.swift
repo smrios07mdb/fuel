@@ -116,6 +116,8 @@ private struct Person: BodyStore.Source {
     var liftHeart = 90.0
     /// The minutes by which the watch started its record of the lifting late.
     var watchLate = 0.0
+    /// The watch's own VO2 max, after each walk. Nil for a watch that writes none.
+    var vo2max: Double?
 
     static let lifts: Set<Int> = [2, 4]
 
@@ -133,6 +135,7 @@ private struct Person: BodyStore.Source {
             guard wanted.contains(where: { $0.contains(day) }) else { continue }
             read.resting.append(.init(start: at(8), end: at(8), value: 58, source: watch))
             read.steps[at(12)] = 9000
+            if let vo2max { read.vo2max.append(.init(start: at(9), end: at(9), value: vo2max, source: watch)) }
             let weekday = calendar.component(.weekday, from: day)
             var workouts: [(Double, Double, String, String?, Double)] = [(8, walk, "Walking", nil, 120)]
             if weekday == 7 { workouts.append((10, 20, "Running", nil, 168)) }
@@ -214,18 +217,26 @@ private func change(_ folder: URL, _ file: Data) throws { try file.write(to: fol
         // On time is a little under its most: the clocks changed in March. Seven hours and the watch's ten minutes, and its heart rate asleep with one beat.
         let expected: [(BodyAge.Input, Double, Double)] = [
             (.sleep, 7.16, 0), (.onTime, 91.5, -3.5), (.steps, 9000, -0.2), (.easy, 210, -0.9), (.hard, 20, 0),
-            (.lift, 90, -1.2), (.vo2max, 44, -1.2), (.resting, 51, -1.1), (.lean, 80, -0.0),
+            (.lift, 90, -1.2), (.resting, 51, -1.1), (.lean, 80, -0.0),
         ]
         #expect(reply.inputs.map(\.id) == BodyAge.Input.allCases)
+        // This watch writes no VO2 max, so the level carries all of it, as a row of its own.
+        let vo2 = try #require(reply.inputs.first { $0.id == .vo2max })
+        #expect(vo2.half == nil && vo2.years == nil && near(reply.levelYears, -1.2, 0.101))
         for (input, value, years) in expected {
             let number = try #require(reply.inputs.first { $0.id == input })
             #expect(near(number.half, value, input == .onTime ? 0.11 : 0.01), "\(input)")
-            #expect(near(number.years, years, 0.051), "\(input)")
+            // A row may be a tenth off its own rounding, so that the rows add up.
+            #expect(near(number.years, years, 0.101), "\(input)")
             if input != .lean { #expect(near(number.month, value, input == .hard ? 5 : 11), "\(input)") }
         }
         let age = try #require(reply.age)
         #expect(near(age, 40 - 8.1, 0.15) && reply.diff == ((age - 40) * 10).rounded() / 10)
         #expect(near(reply.pace, 1, 0.15)) // 30 days are not whole weeks
+        #expect(near(reply.monthAge, age, 0.3))
+        // The rows on the screen add up to how far the age is from the real one.
+        let rows = reply.inputs.compactMap(\.years) + [try #require(reply.levelYears)]
+        #expect(near(rows.reduce(0, +), try #require(reply.diff), 0.001))
         // What the screen has to say is in the answer.
         let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)) as? [String: Any]
         #expect(json?["estimate"] as? Bool == true && json?["paceUnproven"] as? Bool == true)
@@ -319,6 +330,49 @@ private func change(_ folder: URL, _ file: Data) throws { try file.write(to: fol
         #expect(try reply(folder).why == [.noBirthDate])
     }
 
+    @Test func theWatchsVO2MaxIsShownAndTheLevelIsTheDifference() async throws {
+        var person = Person()
+        person.vo2max = 41
+        let folder = try await person.phone(person.file(level: made))
+        let found = try reply(folder)
+        let vo2 = try #require(found.inputs.first { $0.id == .vo2max })
+        #expect((vo2.half, vo2.month) == (41, 41))
+        // 41 takes 0.3 years at 40, and the level of 44 takes 1.2, so the level row takes the other 0.9.
+        #expect(near(vo2.years, -0.3, 0.101) && near(found.levelYears, -0.9, 0.101))
+        let rows = found.inputs.compactMap(\.years) + [try #require(found.levelYears)]
+        #expect(near(rows.reduce(0, +), try #require(found.diff), 0.001))
+        // The age the watch's own VO2 max gives is kept with a new level, to say what it moved.
+        let level = try #require(
+            try BodyAge.level(folder: folder, whoopAge: 33.3, day: key(-1), now: today, calendar: calendar).level)
+        #expect(near(level.read, try #require(found.age) + 0.9, 0.15))
+    }
+
+    @Test func partsAddUpToTheirTotal() {
+        #expect(BodyAge.tenths([-1.16, 0.56, 0.48, 0], adding: -0.1) == [-1.2, 0.6, 0.5, 0])
+        #expect(BodyAge.tenths([0.04, 0.04, 0.04], adding: 0.1) == [0.1, 0, 0])
+        #expect(BodyAge.tenths([-1.2, 0.3], adding: -0.9) == [-1.2, 0.3])
+        #expect(BodyAge.tenths([1, 2], adding: 2.9) == [1, 1.9])
+    }
+
+    @Test func aTypedBirthDateCountsWhileHealthGivesNone() async throws {
+        let person = Person()
+        func typed(_ birth: String) throws -> Data {
+            var file = try #require(
+                try JSONSerialization.jsonObject(with: person.file(level: made)) as? [String: Any])
+            file["profile"] = ["sex": "m", "birth": birth]
+            return try JSONSerialization.data(withJSONObject: file)
+        }
+        let folder = try await person.phone(try typed("1990-06-16"), born: BirthDate(why: .nothing))
+        let found = try reply(folder)
+        #expect(found.why.isEmpty && found.real == 40 && found.age != nil)
+        // Health's own date wins once it has one, and an empty field is none.
+        try BodyStore(folder: folder).keep(BirthDate(day: "1985-06-16"))
+        #expect(try reply(folder).real == 45)
+        try BodyStore(folder: folder).keep(BirthDate(why: .nothing))
+        try change(folder, try typed(""))
+        #expect(try reply(folder).why == [.noBirthDate])
+    }
+
     @Test func withNoLevelThereIsNoAge() async throws {
         let folder = try await Person().phone(Person().file())
         let without = try reply(folder)
@@ -342,6 +396,10 @@ private func change(_ folder: URL, _ file: Data) throws { try file.write(to: fol
         let few = try reply(try await person.phone())
         #expect(few.age == nil && few.why == [.missingInputs])
         #expect(few.missing == [.sleep, .onTime, .steps, .easy, .hard, .lift, .resting])
+        // How far it is, and the first Sunday an age can come on: 15 days are needed.
+        let days = try #require(few.inputs.first { $0.id == .resting }).days
+        #expect(few.leastDays == 15 && days > 5 && days < 15)
+        #expect(few.firstDay == "2030-06-30")
     }
 
     @Test func leanMassStandsInForBodyFat() throws {

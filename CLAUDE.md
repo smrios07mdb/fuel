@@ -26,6 +26,7 @@ Read `docs/ARCHITECTURE.md` first: the parts, where data lives, publishing and f
 | `page/train.js` | training targets, warm-ups, rest, the Train screen and its sheets |
 | `page/today.js` | Today, its drawings, ATP opened, the week view |
 | `page/readings.js` | the pages opened from Today: a health reading, Load, a workout, Sleep |
+| `page/age.js` | Body age: its row on Today and its page |
 | `page/progress.js` | Progress, its charts, the week, goal weight, training progress |
 | `page/settings.js` | Settings, goals and targets, snapshots, the backup file, the iCloud copy, programs, old data, replace |
 | `page/app.js` | `render`, and the buttons, notices, charts and sheets all screens share; then the start |
