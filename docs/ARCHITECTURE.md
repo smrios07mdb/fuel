@@ -40,7 +40,7 @@ One number on Today is worked out in both too: weight's distance from his usual,
 
 One name is worked out in both too. A workout done in mTOR is called by its program day, in the page (`trainedDay`) and in `TrainingLog.dayName`, by which a workout's page compares it.
 
-The body scores are another exception. Swift works out Sleep, ATP and Load from Apple Health (`docs/body.md`), and the watch moves ATP through the day.
+The body scores are another exception. Swift works out Sleep, ATP and Load from Apple Health (`docs/body.md`), and both the watch and the iPhone move ATP through the day, with the same code in FuelCore (`docs/watch-sync.md`, "Live ATP on the iPhone").
 
 ## The watch correction
 

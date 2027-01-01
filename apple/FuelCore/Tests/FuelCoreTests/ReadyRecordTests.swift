@@ -138,13 +138,13 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "atp-\(UUI
         #expect(box.check == nil)
         box.note(live(), now: nine, watch: build)
         box.flush(now: nine)
-        #expect(Wire.check(in: link.messages[0]) == ReadyCheck(at: nine.milliseconds, checked: nine.milliseconds))
+        #expect(Wire.check(in: link.messages[0]) == ReadyCheck(at: nine.milliseconds, checked: nine.milliseconds, shown: live().shown))
         // The same number an hour later: a new check of the same record, and nothing is sent or written for it.
         let file = folder.appending(path: ReadyOutbox.file)
         let written = try? Data(contentsOf: file)
         box.note(live(), now: nine + 3600, watch: build)
         box.flush(now: nine + 3600)
-        #expect(box.check == ReadyCheck(at: nine.milliseconds, checked: (nine + 3600).milliseconds))
+        #expect(box.check == ReadyCheck(at: nine.milliseconds, checked: (nine + 3600).milliseconds, shown: live().shown))
         #expect(link.messages.count == 1)
         #expect((try? Data(contentsOf: file)) == written)
         // With no live number nothing was checked.
@@ -152,7 +152,8 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "atp-\(UUI
         #expect(box.check?.checked == (nine + 3600).milliseconds)
         // A new number is a new record, and the check is of that one.
         box.note(live(-10), now: nine + 4200, watch: build)
-        #expect(box.check == ReadyCheck(at: (nine + 4200).milliseconds, checked: (nine + 4200).milliseconds))
+        let changed = (nine + 4200).milliseconds
+        #expect(box.check == ReadyCheck(at: changed, checked: changed, shown: live(-10).shown))
         box.clear()
         #expect(box.check == nil)
     }

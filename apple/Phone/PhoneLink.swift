@@ -16,7 +16,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     let inbox = Inbox(folder: PhoneLink.folder)
     /// Apple's scores from the watch. The page never sees them.
     let apple = AppleScores(folder: PhoneLink.folder)
-    /// Why the live ATP was what it was, for the Mac and for ATP opened, which shows the newest record.
+    /// The live ATP: the watch's records, for the Mac and for ATP opened, and the number this iPhone worked out.
     private let why = ReadyLog(folder: PhoneLink.folder)
     private static let folder = URL.applicationSupportDirectory.appending(path: "Fuel")
     private let log = Logger(subsystem: "io.github.smrios07mdb.fuel", category: "watch")
@@ -87,13 +87,28 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
 
     /// Works out the scores from the files on the phone, and sends the pack again when they are new. Call after each
     /// change to those files. Calls that come while one waits are that one. With nothing changed that the scores
-    /// come from, the last ones stand (`ScoreInputs`).
-    func refreshScores() {
+    /// come from, the last ones stand (`ScoreInputs`). `done` is called after it, on a queue of its own.
+    func refreshScores(done: (@Sendable () -> Void)? = nil) {
         lock.lock()
         defer { lock.unlock() }
-        guard !scoringWaits else { return }
-        scoringWaits = true
-        scoring.async { self.score() }
+        if !scoringWaits {
+            scoringWaits = true
+            scoring.async { self.score() }
+        }
+        if let done { scoring.async(execute: done) }
+    }
+
+    /// The scores the live ATP goes by, which are those the watch is sent. Nil on a phone that was locked all along.
+    var body: PackBody? { outbox.body ?? PackBody.kept(in: Self.folder) }
+
+    /// When the mTOR workout under way on the watch began, as the watch last said. The system keeps it.
+    var underWay: Int64? {
+        WCSession.isSupported() ? Wire.began(in: WCSession.default.receivedApplicationContext) : nil
+    }
+
+    /// Works the live ATP out again: something it goes by has changed here.
+    private func liveAgain(_ why: LiveRuns.Why) {
+        DispatchQueue.main.async { MainActor.assumeIsolated { BodyReads.shared.live.run(why) } }
     }
 
     private func score() {
@@ -109,6 +124,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
                 let new = try PackBody.next(after: last, folder: Self.folder, calendar: HealthDays.calendar())
                 guard new != last else { return widgetsDone }
                 outbox.take(new)
+                liveAgain(.scores)
                 try new.keep(in: Self.folder)
                 return widgetsDone
             } catch {
@@ -150,10 +166,17 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
 
     /// Keeps why the live ATP is what it is, and when the watch last checked it.
     private func note(_ records: [ReadyRecord], _ check: ReadyCheck?) {
+        change { try $0.take(records, check: check, connected: $1) }
+    }
+
+    /// Keeps the live ATP this iPhone worked out.
+    func keep(_ live: LiveReady?) { change { try $0.keep(live, connected: $1) } }
+
+    private func change(_ work: (_ log: ReadyLog, _ connected: Bool) throws -> Bool) {
         do {
             // Until the page has said whether Apple Health is connected, its last word to the widgets counts.
             let connected = WidgetCopy.folder.flatMap(WidgetRecord.kept(in:))?.scores == true
-            guard try why.take(records, check: check, connected: connected) else { return }
+            guard try work(why, connected) else { return }
             DispatchQueue.main.async { NotificationCenter.default.post(name: Self.noted, object: nil) }
         } catch {
             // Such as a phone not unlocked since it was started. The next change of ATP comes by itself.
@@ -178,6 +201,8 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         }
         takeApple()
         countWaiting()
+        // A workout saved on the watch may not be in this iPhone's Apple Health yet.
+        if (try? JSONDecoder().decode(Entry.self, from: data))?.kind == .workout { liveAgain(.now) }
         DispatchQueue.main.async { NotificationCenter.default.post(name: Self.arrived, object: nil) }
     }
 
@@ -186,6 +211,13 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     ) {
         if let error { log.error("the link to the watch is not up: \(error.localizedDescription, privacy: .public)") }
         outbox.again()
+        // Not known before the link is up.
+        if underWay != nil { liveAgain(.now) }
+    }
+
+    /// A workout began or ended on the watch.
+    func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        liveAgain(.now)
     }
 
     /// A watch with no pack asks for it. The system starts this app for that, also with the page closed.

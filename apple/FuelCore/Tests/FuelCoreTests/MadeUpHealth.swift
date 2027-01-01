@@ -171,6 +171,15 @@ final class MadeUpHealth: HealthRead.Health, @unchecked Sendable {
         }
     }
 
+    func burned(from start: Date, to end: Date?) async throws -> Double? {
+        try question()
+        let touching = refused ? [] : (held.totals[.active] ?? []).filter { one in
+            (one.end > start || one.start >= start) && end.map { one.end <= $0 } ?? true
+        }
+        // The same minutes from two devices count once.
+        return Dictionary(grouping: touching, by: \.source).values.map { $0.reduce(0) { $0 + $1.value } }.max()
+    }
+
     func samples(_ measure: HealthRead.Measure, from start: Date, to end: Date?, starting: Bool) async throws
         -> [BodyDays.Sample]
     {

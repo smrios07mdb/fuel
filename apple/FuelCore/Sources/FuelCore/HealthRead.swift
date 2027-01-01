@@ -25,6 +25,9 @@ public enum HealthRead {
         /// that touch the time, so it can give an interval outside it too.
         func totals(_ total: Total, in time: Range<Date>, every interval: DateComponents, only: Only<Origin>?)
             async throws -> [(start: Date, value: Double)]
+        /// Active calories in one sum, kcal, as the watch asks for them (`Watch/Body/LiveReader.swift`): of the samples
+        /// that touch the time from `start`, or with an `end` of those that are over by then. Nil with none.
+        func burned(from start: Date, to end: Date?) async throws -> Double?
         /// The samples that touch the time, oldest first. `starting`: only those that start in it.
         func samples(_ measure: Measure, from start: Date, to end: Date?, starting: Bool) async throws -> [BodyDays.Sample]
         func sleep(in time: Range<Date>) async throws -> [BodyDays.Sleep]
@@ -284,6 +287,58 @@ public struct HealthReads<Health: HealthRead.Health>: Sendable {
 
     /// Any failure of Health's own, but for a locked phone.
     private func isRefusal(_ error: any Error) -> Bool { health.failure(error).map { $0 != .locked } ?? false }
+}
+
+extension HealthReads {
+    /// The live ATP from this iPhone's Apple Health, by the watch's rule and the scores the watch is sent
+    /// (`docs/watch-sync.md`, "Live ATP on the iPhone"). `last` is what the call before gave: it is used again when Health was asked
+    /// under 5 minutes ago and it is not `atOnce`. Each read takes the whole day, as readings can come from the watch hours
+    /// late. Throws when a read fails, such as on a locked phone: a number from a part of them would be wrong.
+    /// `waiting` is the inbox, `underWay` when the workout under way on the watch began, and `folder` the one `fuel.json` is in.
+    public func live(
+        _ body: PackBody, after last: LiveDay?, in folder: URL, waiting: [String] = [], underWay: Int64? = nil,
+        atOnce: Bool, now: Date = .now
+    ) async throws -> (day: LiveDay?, live: LiveReady?) {
+        let settings = try ScoreSettings.bundled()
+        let own = try WorkoutStore.Own(onPhone: folder, waiting: waiting, underWay: underWay, now: now)
+        var day = LiveDay.going(on: last, body, now: now, calendar: calendar)
+        if let from = day.next(body, now: now, atOnce: atOnce, calendar: calendar) {
+            try await read(&day, since: from.sinceWaking, until: own.began(now: now, settings), now: now)
+        }
+        return (day, LiveReady(body, day, own: own, now: now, settings: settings, calendar: calendar))
+    }
+
+    /// As `LiveReader` asks for them on the watch.
+    private func read(_ day: inout LiveDay, since woke: Date?, until: Double?, now: Date) async throws {
+        let whole = day.midnight..<max(now, day.midnight.addingTimeInterval(60))
+        var failed: [Range<Date>] = []
+        var heart = try await totals(
+            .heart, in: [whole], every: DateComponents(minute: 1), skipped: { failed.append($0) }
+        ).map { BodyDays.Beat(at: $0.start, bpm: $0.value) }
+        for time in failed { heart += try await self.heart(day: time) }
+        var (sleep, active): ([BodyDays.Sleep]?, Double?)
+        var hrv: (samples: [BodyDays.Sample], steps: [Date: Double])?
+        if let woke, woke < now {
+            sleep = try await health.sleep(in: woke..<now).filter { $0.start >= woke && $0.stage != .inBed }
+            active = try await health.burned(from: woke, to: until.map { Date(timeIntervalSince1970: $0 / 1000) })
+            if health.has(.hrv),
+                let samples = try await unlessNotAsked({
+                    try await health.samples(.hrv, from: woke, to: nil, starting: true)
+                })
+            {
+                let steps =
+                    samples.isEmpty
+                    ? [] : try await totals(.steps, in: [whole], every: DateComponents(minute: BodyDays.stepMinutes))
+                hrv = (samples, Self.byStart(steps))
+            }
+        }
+        let workouts = try await health.workouts(from: day.midnight, to: nil).map(\.workout).map {
+            BodyDays.Trained(start: $0.start, end: $0.end, name: $0.name, source: $0.source, kind: $0.kind)
+        }
+        day.take(
+            heart: heart, from: day.midnight, sleep: sleep, workouts: workouts, hrv: hrv, active: active, now: now,
+            calendar: calendar)
+    }
 }
 
 /// The readings for the body records. `BodyStore` asks for them one month at a time.

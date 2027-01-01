@@ -4,6 +4,9 @@ import Foundation
 /// since 1970. It rides on messages the watch sends anyway (`docs/watch-sync.md`, "Why ATP is what it is").
 public struct ReadyCheck: Codable, Equatable, Sendable {
     public var at, checked: Int64
+    /// As in the record, at `checked`: what the watch shows, and the newest heart rate. Nil from an older watch app.
+    public var shown: Double?
+    public var read: Int64?
 }
 
 /// Why the live ATP is what it is, at one moment (`docs/watch-sync.md`, "Why ATP is what it is"). The watch makes one each
@@ -37,6 +40,10 @@ public struct ReadyRecord: Codable, Equatable, Sendable {
     public var phone: String?
     /// When the watch last said that this is still its number. The phone adds it. Nil from an older watch app.
     public var checked: Int64?
+    /// The number before it is rounded to whole tens, as the watch shows it. Nil from an older watch app.
+    public var shown: Double?
+    /// The time of the newest heart rate behind it, milliseconds since 1970: a time, never the reading.
+    public var read: Int64?
 
     public init(_ live: LiveReady, at: Date = .now, watch: String = AppInfo.build) {
         (self.at, day) = (at.milliseconds, live.day)
@@ -44,7 +51,11 @@ public struct ReadyRecord: Codable, Equatable, Sendable {
         (activity, vitals, sleep) = (Part(live.activity), Part(live.vitals), Part(live.sleep))
         late = live.late > 0 ? (live.late * 10).rounded() : nil
         self.watch = watch
+        (shown, read) = (live.shown, live.newest.map { Int64($0) })
     }
+
+    /// When it was last known to be the number.
+    var worked: Int64 { max(at, checked ?? at) }
 
     /// Whether the numbers he sees are the same, by the same build. The parts move all day and are no change by themselves.
     func shows(the other: ReadyRecord?) -> Bool {
@@ -130,7 +141,9 @@ public final class ReadyOutbox {
         if let last = face.last?.at, last != kept.face { (kept.face, changed) = (last, true) }
         if changed { save() }
         // With no live number there was nothing to check.
-        if let mine, let last = kept.last, mine.shows(the: last) { check = ReadyCheck(at: last.at, checked: now.milliseconds) }
+        if let mine, let last = kept.last, mine.shows(the: last) {
+            check = ReadyCheck(at: last.at, checked: now.milliseconds, shown: mine.shown, read: mine.read)
+        }
     }
 
     /// Sends all that waits as one message. The next one waits until the phone has this one: with the phone away they
@@ -175,8 +188,10 @@ public final class ReadyLog: @unchecked Sendable {
         /// Nothing from before this comes in any more: it may still have been on its way when all was cleared.
         var cleared: Int64?
         var records: [ReadyRecord] = []
+        /// The number this iPhone worked out itself, the newest only. Its `at` is when, and its `watch` is empty.
+        var mine: ReadyRecord?
 
-        mutating func clear(_ now: Int64) { (cleared, records) = (now, []) }
+        mutating func clear(_ now: Int64) { (cleared, records, mine) = (now, [], nil) }
     }
 
     private let url: URL
@@ -189,9 +204,26 @@ public final class ReadyLog: @unchecked Sendable {
 
     /// The newest record in the file in `folder`, the one `fuel.json` is in. Nil with none, with Apple Health not connected,
     /// and with a file that cannot be read.
-    static func newest(in folder: URL) -> ReadyRecord? {
+    static func newest(in folder: URL) -> ReadyRecord? { both(in: folder).watch }
+
+    /// The same, with the one this iPhone worked out.
+    static func both(in folder: URL) -> (watch: ReadyRecord?, mine: ReadyRecord?) {
         let data = (try? Files.read(folder.appending(path: file))).flatMap { $0 }
-        return data.flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }?.records.last
+        let kept = data.flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }
+        return (kept?.records.last, kept?.mine)
+    }
+
+    /// Keeps the number this iPhone has just worked out, in place of its last one. Nil is that there is none now, as once
+    /// the next night is read. Says whether anything changed. `connected` is as in `take`.
+    @discardableResult
+    public func keep(
+        _ live: LiveReady?, connected: Bool, now: Date = .now, phone: String = AppInfo.build
+    ) throws -> Bool {
+        try change(now) { kept in
+            guard !(kept.off ?? !connected) else { return }
+            kept.mine = live.map { ReadyRecord($0, at: now, watch: "") }
+            kept.mine?.phone = phone
+        }
     }
 
     /// Adds what the watch sent, and says whether that changed anything. `connected` stands in for the page's word on Apple
@@ -212,7 +244,11 @@ public final class ReadyLog: @unchecked Sendable {
             kept.records.sort { $0.at < $1.at }
             if let check, let i = kept.records.lastIndex(where: { $0.at == check.at }) {
                 let checked = min(check.checked, now.milliseconds)
-                if checked > kept.records[i].checked ?? check.at { kept.records[i].checked = checked }
+                if checked > kept.records[i].checked ?? check.at {
+                    kept.records[i].checked = checked
+                    // Nil from an older watch app, which says nothing newer about these.
+                    if check.shown != nil { (kept.records[i].shown, kept.records[i].read) = (check.shown, check.read) }
+                }
             }
         }
     }
@@ -252,7 +288,9 @@ public final class ReadyLog: @unchecked Sendable {
         var new = old
         if let owed { new.clear(owed) }
         edit(&new)
-        new.records.removeAll { $0.at < now.milliseconds - Int64(Self.days) * 86_400_000 }
+        let oldest = now.milliseconds - Int64(Self.days) * 86_400_000
+        new.records.removeAll { $0.at < oldest }
+        if let mine = new.mine, mine.at < oldest { new.mine = nil }
         if new != old {
             // Open from the first unlock after a start, unlike `Body`: only so can the Mac read it from a locked phone.
             try Files.writeApart(
