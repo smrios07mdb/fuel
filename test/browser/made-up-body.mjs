@@ -43,12 +43,19 @@ export const emptyDay = k => ({
   ok: true, k, readings: false, workouts: [], parts: [], numbers: bodyDay(k).numbers.map(({ id }) => ({ id })),
 });
 
-// The 7 days up to day `k` as ATP opened gets them (BodyScreen.swift), and the newest record of the watch's live ATP,
-// made at `at`, in milliseconds. A null ATP is a day with none.
+// The 7 days up to day `k` as ATP opened gets them (BodyScreen.swift). A null ATP is a day with none.
 export const atpDays = (k, ready = [58, 66, 44, 31, 64, 77, 72], title = 'ATP dipped after two hard days and was back by Tuesday.') => ({
   title, marks: ready.map((value, i) => ({ k: addDays(k, i - 6), ...(value != null && { ready: value, band: band(value) }) })),
 });
-export const liveRecord = (k, at, more = {}) => ({ at, day: k, value: 50, band: 'Steady', activity: 'Lowering', vitals: 'Neutral', sleep: 'Raising', ...more });
+// The live ATP that counts, as the app hands it over (`liveNow`, LiveNumber.swift): `shown` on day `k`, worked out at `at`,
+// in milliseconds. Its word is the one FuelCore gives its range.
+export const liveNow = (k, at, shown = 64, more = {}) => {
+  const ten = Math.round(shown / 10);
+  return {
+    from: 'iphone', day: k, value: ten * 10, shown, band: ten >= 8 ? 'Charged' : ten >= 5 ? 'Steady' : ten >= 2 ? 'Low' : 'Empty',
+    at, read: at - 300_000, activity: 'Lowering', vitals: 'Neutral', sleep: 'Raising', ...more,
+  };
+};
 
 // The week view, as apple/FuelCore/Sources/FuelCore/BodyWeek.swift hands it to the page.
 const addDays = (k, n) => {

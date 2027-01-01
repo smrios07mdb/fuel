@@ -289,12 +289,16 @@ button.why:active{background:var(--press);box-shadow:-10px 0 0 var(--press),10px
 .legend i.lifted{width:7px;height:7px;background:var(--ink)}
 .wkchart+.legend{margin-top:8px}
 
-/* ATP opened: the watch's live number with its parts, then the last 7 days with a Tor a day */
-.lnum{display:flex;align-items:center;gap:12px;margin:4px 0 0}
-.lnum b{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-big);line-height:1.05;font-variant-numeric:tabular-nums}
-.lsub{margin:4px 0 8px;line-height:1.35;color:var(--muted)}
+/* ATP opened: what moves the live number, then the last 7 days with a Tor a day */
 .lmark{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;padding:8px 0;border-top:2px solid var(--violet-tint);line-height:1.35}
 .lmark .chip{flex:none}
+/* the morning's number beside a live one: a line under Today's three cells, and the head of its card on ATP opened. Its dot
+   has Tor's colour of the morning, and a line in the colour of the text round it */
+.mornrow{grid-column:1/-1;position:relative;margin:12px 0 0;font-size:var(--f-text);line-height:1.35}
+.mdot{display:inline-block;width:10px;height:10px;margin-right:6px;border:1.5px solid currentColor;border-radius:50%;vertical-align:1px}
+.bcard h2.mornhead{display:flex;align-items:center}
+.mornhead .mdot{flex:none;width:14px;height:14px;margin-right:8px;border-width:2px}
+.mwhat{margin-top:14px;padding-top:12px;border-top:2px solid var(--violet-tint)}
 .atpweek{margin-top:8px}
 .atpweek svg{overflow:visible}
 .chart.atpweek text{font-size:var(--f-text);fill:var(--muted)}

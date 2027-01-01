@@ -2,7 +2,7 @@
 // one shell with the way back, and the same place on Today after it. All data here is made up.
 import { readFileSync } from 'node:fs';
 import { test, expect, bodyPhone, tab } from './phone.mjs';
-import { atpDays, bodyDay, emptyDay, liveRecord } from './made-up-body.mjs';
+import { atpDays, bodyDay, emptyDay, liveNow } from './made-up-body.mjs';
 
 const TODAY = '2030-01-15', DATE = 'Tue, Jan 15';
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
@@ -248,9 +248,9 @@ test('the arrows sit where they are drawn, and no row breaks a word', async ({ c
   await shot(page, 'page-hrv', false);
 });
 
-// ATP opened (build task 8): the watch's live number, the last 7 days and the arrows on the four bars.
+// ATP opened: Tor with the live number, what moves it, the morning's card, the last 7 days and the arrows on the bars.
 const clock = (date, hour, minute) => new Date(2030, 0, date, hour, minute).getTime();
-const atp = (live, more) => k => bodyDay(k, { week: atpDays(k), ...(live && { live }), ...more });
+const atp = (live, more) => k => bodyDay(k, { week: atpDays(k), ...(live && { liveNow: live }), ...more });
 const liveCard = page => page.locator('.livecard');
 const openAtp = async (context, day) => {
   const phone = await openToday(context, { day });
@@ -271,12 +271,14 @@ const small = page => page.locator('#app').evaluate(root => {
 
 test('ATP opened shows the live number and the last 7 days, and fits every width', async ({ context }) => {
   test.setTimeout(90_000);
-  const { page } = await openAtp(context, atp(liveRecord(TODAY, clock(15, 11, 40))));
-  await expect(liveCard(page)).toContainText('Right now');
-  await expect(liveCard(page)).toContainText('Your watch had this at 11:40 AM.');
+  const { page } = await openAtp(context, atp(liveNow(TODAY, clock(15, 11, 40))));
+  await expect(page.locator('.readyhero')).toContainText('Right now');
+  await expect(page.locator('.readyhero')).toContainText('As of 11:40 AM.');
+  await expect(liveCard(page)).toContainText('What moves it');
+  await expect(page.locator('.mornhead')).toHaveText('72, Go');
   await expect(page.locator('.atpweek')).toHaveCount(1);
   await shot(page, 'atp-fresh');
-  for (const [width, height] of [[360, 780], [375, 667], [390, 844], [430, 932], [744, 1133], [1133, 744]]) {
+  for (const [width, height] of [[320, 568], [360, 780], [375, 667], [390, 844], [430, 932], [744, 1133], [1133, 744]]) {
     await page.setViewportSize({ width, height });
     // measured in one step, after the page has drawn itself again at the new width
     const sizes = await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -309,25 +311,17 @@ test('each bar on ATP opens its reading, and the week view comes back to ATP', a
   expect(await place(page)).toBe(at);
 });
 
-test('a number that changed hours ago is right now when the watch just checked it', async ({ context }) => {
-  const { page } = await openAtp(context, atp(liveRecord(TODAY, clock(15, 9, 40), { checked: clock(15, 11, 40) })));
-  await expect(liveCard(page)).toContainText('Right now');
-  await expect(liveCard(page)).toContainText('Your watch had this at 11:40 AM.');
-  expect(await sideways(page)).toBeLessThanOrEqual(0);
-  expect(await small(page)).toEqual([]);
-  await shot(page, 'atp-checked');
-});
-
 for (const [what, live, more, says] of [
-  ['from earlier today', liveRecord(TODAY, clock(15, 9, 40), { value: 60, band: 'Steady' }), {}, 'It was 60, Steady, at 9:40 AM.'],
-  ['from an earlier day', liveRecord('2030-01-14', clock(14, 21, 20), { value: 60 }), {}, 'Nothing from today yet.'],
+  ['old', liveNow(TODAY, clock(15, 9, 40)), {}, 'It was 64 at 9:40 AM.'],
+  ['of another day', liveNow('2030-01-14', clock(14, 21, 20)), {}, 'No live number yet.'],
   ['missing', null, {}, 'No live number yet.'],
   ['missing with no ATP', null, { ready: undefined, band: undefined, why: 'noSleep', week: atpDays(TODAY, [58, 66, 44, 31, 64, 77, null], 'No ATP today. The six days before are below.') }, 'No live number today.'],
 ]) {
   test(`ATP opened says so when the live number is ${what}`, async ({ context }) => {
     const { page } = await openAtp(context, atp(live, more));
-    await expect(liveCard(page)).toContainText(says);
-    await expect(liveCard(page)).not.toContainText('Right now');
+    await expect(page.locator('#app')).toContainText(says);
+    await expect(page.locator('#app')).not.toContainText('Right now\u00a0As of');
+    await expect(page.locator('#app')).not.toContainText('What moves it');
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     expect(await small(page)).toEqual([]);
     await shot(page, `atp-${what.replaceAll(' ', '-')}`);

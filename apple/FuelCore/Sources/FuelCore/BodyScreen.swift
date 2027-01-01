@@ -110,7 +110,7 @@ public enum BodyScreen {
         /// read again each time.
         public var live: Live?
         /// Only for today: the live number that counts, this iPhone's own or the watch's. It is read again each time too.
-        /// No screen shows it yet.
+        /// Today and ATP opened show it (`page/today.js`).
         public var liveNow: LiveNumber?
         /// True while the readings are read again after an update. The scores are then the last ones: from when, in
         /// milliseconds, and their day when it is not `k`. With nothing to show `readings` is false.
