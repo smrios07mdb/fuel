@@ -58,6 +58,11 @@ final class MadeUpHealth: HealthRead.Health, @unchecked Sendable {
 
     init(_ calendar: Calendar) { self.calendar = calendar }
 
+    /// What Health has as his birth date, or why it gives none.
+    var birth: Result<DateComponents?, Broken> = .success(nil)
+
+    func birthDate() async throws -> DateComponents? { try birth.get() }
+
     var held: Held {
         get { lock.withLock { _held } }
         set { lock.withLock { _held = newValue } }

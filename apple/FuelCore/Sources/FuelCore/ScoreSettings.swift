@@ -457,6 +457,7 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
     public var week: Week
     public var habits: Habits
     public var moved: Moved
+    public var age: BodyAge.Settings
 
     public static func bundled() throws -> ScoreSettings {
         guard let url = Bundle.module.url(forResource: "scores", withExtension: "json") else {
