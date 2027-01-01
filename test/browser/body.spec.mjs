@@ -97,6 +97,25 @@ test('under 7 nights ATP says it is learning your usual', async ({ context }) =>
   }
 });
 
+// docs/three-cells.md, "The charts of Sleep and Load": no day is marked over its aim here
+test('the week view’s Load bars and their key have Load’s colour, in a week and a month', async ({ context }) => {
+  const phone = await openBody(context);
+  const { page } = phone;
+  await page.evaluate(() => { S.settings.loadColour = 'jade'; render(); });
+  const jade = 'rgb(0, 184, 148)', bars = page.locator('.wkchart > svg > rect:not(.lifted)');
+  const fills = () => bars.evaluateAll(all => all.map(b => getComputedStyle(b).fill));
+  await app(page).getByRole('button', { name: /^Last 7 days/ }).click();
+  await phone.answerWeek(bodyWeek(TODAY));
+  await expect(bars).not.toHaveCount(0);
+  expect(new Set(await fills())).toEqual(new Set([jade]));
+  await expect(page.locator('.legend i.sq')).toHaveCSS('background-color', jade);
+  await page.screenshot({ path: test.info().outputPath('week-load.png') });
+  await button(page, 'Month').click();
+  await phone.answerWeek(bodyMonth(TODAY));
+  await expect(page.locator('.wkchart circle.dot')).not.toHaveCount(0);
+  expect(new Set(await fills())).toEqual(new Set([jade]));
+});
+
 test('the week view fits the phone, and its marks keep apart', async ({ context }) => {
   const phone = await openBody(context);
   const { page } = phone;

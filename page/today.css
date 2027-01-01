@@ -137,7 +137,11 @@ button.ccol:active{transform:translate(3px,3px)}
 .rchart .area{fill:var(--pink-tint);stroke:none}
 .rchart polyline.usual{stroke:var(--muted);stroke-width:1.5}
 .rchart text.m{fill:var(--muted)}
-.rchart rect.over,.legend i.over{fill:var(--coral);background:var(--coral)}
+/* the charts of a score are in its colour (docs/three-cells.md, "The charts of Sleep and Load"): --load is Load's
+   chosen colour, from the page, and red is a day over its aim. Sleep's are blue at every score */
+.rchart.ofload rect.bar{fill:var(--load)}
+.rchart.ofload rect.over,.legend i.over{fill:var(--red);background:var(--red)}
+.rchart.ofsleep rect.bar{fill:var(--sleep-blue)}
 /* the Load page: the Load cell and the aim on the chosen card, the day by the hour, and each workout's share */
 .loadhero{display:flex;align-items:center;gap:18px;margin-bottom:16px}
 .loadhero>div{position:relative;min-width:0}
@@ -146,7 +150,8 @@ button.ccol:active{transform:translate(3px,3px)}
 .loadhero p:first-child{margin-top:0}
 .daycurve rect.aim{fill:var(--lime);stroke:none;opacity:.55}
 .legend i.aimkey{background:var(--lime)}
-.daycurve path.area{fill:var(--pink-tint)}
+.daycurve path.area{fill:var(--load-pale)}
+.daycurve circle.dot{fill:var(--shown)}
 .daycurve polyline.usual{stroke:var(--muted);stroke-width:1.5}
 .stage{display:flex;height:22px;margin-top:12px;background:var(--card);border:var(--line);border-radius:10px;overflow:hidden}
 .stage i{display:block;flex:none;border-right:var(--line)}
@@ -177,7 +182,7 @@ button.ccol:active{transform:translate(3px,3px)}
 .spart p{margin:4px 0 0;color:var(--muted);line-height:1.4}
 .spart+.spart{margin-top:12px}
 .pts{height:16px;margin-top:6px;border:var(--line);border-radius:8px;background:var(--card);overflow:hidden}
-.pts i{display:block;height:100%;background:var(--pink);border-right:var(--line)}
+.pts i{display:block;height:100%;background:var(--sleep-blue);border-right:var(--line)}
 .stage.night{height:26px;margin:10px 0}
 .stage.night i{flex:0 1 auto}
 .stage.night i:last-child{border-right:0}
@@ -261,7 +266,7 @@ button.why:active{background:var(--press);box-shadow:-10px 0 0 var(--press),10px
 .bcard .note{margin-top:8px}
 .loadbar{position:relative;height:18px;margin-top:10px;border:var(--line);border-radius:var(--r-pill);background:var(--card);overflow:hidden}
 .loadbar i{position:absolute;top:0;bottom:0;left:0}
-.loadbar .sofar{background:var(--pink);border-right:var(--line)}
+.loadbar .sofar{background:var(--shown);border-right:var(--line)}
 .loadbar .aim{border-left:var(--dash);border-right:var(--dash)}
 
 /* the week view: Ready as dots over Load as bars, then what helps and what hurts */
@@ -271,13 +276,13 @@ button.why:active{background:var(--press);box-shadow:-10px 0 0 var(--press),10px
 .wkchart text.v{fill:var(--ink)}
 .wkchart text.b{fill:var(--ink);font-weight:500}
 .wkchart text.n{fill:var(--ink);font-family:var(--display);font-weight:800;font-size:var(--f-text)}
-.wkchart rect{fill:var(--pink)}
+.wkchart rect{fill:var(--load)}
 .wkchart .lifted{fill:var(--ink)}
 .wkchart .dot{stroke:var(--ink);fill:var(--card)}
 .wkchart .dot.lime,.legend .lime{fill:var(--lime);background:var(--lime)}
 .wkchart .dot.orange,.legend .orange{fill:var(--orange);background:var(--orange)}
 .wkchart .dot.red,.legend .red{fill:var(--red);background:var(--red)}
-.legend i.sq{width:12px;height:12px}
+.legend i.sq{width:12px;height:12px;background:var(--load)}
 .legend i.round{width:12px;height:12px;border-radius:var(--r-pill)}
 .legend i.lifted{width:7px;height:7px;background:var(--ink)}
 .wkchart+.legend{margin-top:8px}

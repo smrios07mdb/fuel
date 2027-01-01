@@ -250,6 +250,12 @@ const loadLines=(()=>{
 })();
 // where a Load stands by its aim, as it shows: under, inside or over
 const loadWhere=(v,aim)=>v<aim[0]?'under':v>aim[1]?'over':'inside';
+const loadOwn=(colour=cellPick.load)=>CELL_LOADS[colour]||CELL_LOADS.grape; // the token of the colour chosen for Load
+// the colour of one day's Load, on its cell and in a chart: Load's own inside or under the aim, red over it, lilac with no aim
+const loadTone=(load,aim,colour)=>!aim?'lilac':loadWhere(load,aim)==='over'?'red':loadOwn(colour);
+/* what a chart of Load takes its colours from (page/today.css), as the zones of a workout do: the chosen colour and its
+   pale one. shown: the loadTone of the day, for a chart with a part that shows that one day's Load */
+const loadInk=shown=>`style="--load:var(--${loadOwn()});--load-pale:var(--${loadOwn()}-pale)${shown?`;--shown:var(--${shown})`:''}"`;
 // what a cell is painted in. colour: its flat colour, or null with no score
 function cellPaint(colour,card){
   const c=CELL_CARDS[card]||CELL_CARDS.night;
@@ -287,8 +293,8 @@ function sleepShapes(v,card=cellPick.card,line=2){
 /* load: the number as it shows, or null. aim: [from, to] or null. The plates say it too: collars with no aim, small ones
    under it, large ones inside, and over it one more a side on a bar that bends. No score has no lines and no fill */
 function loadShapes(load,aim,{card=cellPick.card,colour=cellPick.load,line=2}={}){
-  const where=load==null||!aim?null:loadWhere(load,aim),own=CELL_LOADS[colour]||CELL_LOADS.grape;
-  const p=cellPaint(load==null?null:where==='over'?'red':where?own:'lilac',card),B=LOAD_BAR,ink=`style="fill:var(--${p.ink})"`;
+  const where=load==null||!aim?null:loadWhere(load,aim),own=loadOwn(colour);
+  const p=cellPaint(load==null?null:loadTone(load,aim,colour),card),B=LOAD_BAR,ink=`style="fill:var(--${p.ink})"`;
   const under=where==='under'?CELL_FOOT-(CELL_FOOT-LOAD_LINES.low)*Math.min(load/aim[0],1):null; // at the foot with no Load, at the lower lines as it reaches the aim
   const bend=where==='over'?B.bend:0,barAt=x=>bend?B.y+bend*(1-2*(1-Math.abs(x-28)/26.4)**2):B.y;
   const size=where==null?[2.4,5.2]:where==='under'?[3.6,8]:[4.4,B.tall];
@@ -846,8 +852,10 @@ function loadCard(b,now){
     :load<b.loadFrom?(now?'You are under the range so far.':'The day ended under the range.')
     :load>b.loadTo?(now?'You are over the range, so take the rest of the day easy.':'The day ended over the range.')
     :now?'You are inside the range.':'The day ended inside the range.';
+  // the part done has the colour of the day's Load cell. With no aim marks here, it is the cell's with no aim
+  const ink=load==null?'':' '+loadInk(loadTone(+one(load),has?[b.loadFrom||0,b.loadTo]:null));
   return `<div class="card bcard"><div class="micro">${now?'Today':'That day'}</div><h2>${title}</h2>
-    <div class="loadbar" aria-hidden="true">${load==null?'':`<i class="sofar" style="width:${at(load)}%"></i>`}${has?`<i class="aim" style="left:${at(b.loadFrom)}%;width:${r1(at(b.loadTo)-at(b.loadFrom))}%"></i>`:''}</div>
+    <div class="loadbar"${ink} aria-hidden="true">${load==null?'':`<i class="sofar" style="width:${at(load)}%"></i>`}${has?`<i class="aim" style="left:${at(b.loadFrom)}%;width:${r1(at(b.loadTo)-at(b.loadFrom))}%"></i>`:''}</div>
     <div class="micro ends"><span>0</span><span>${load==null?'':one(load)+(now?' so far':'')}</span><span>${LOAD_TOP}</span></div>
     ${where?`<p class="note">${where}</p>`:''}</div>`;
 }
@@ -928,7 +936,7 @@ function weekChart(r){
   const said=m=>[m.ready==null?`no ${SCORE}`:`${SCORE} ${r0(m.ready)}, ${esc(String(m.band||'').toLowerCase())}`,m.load==null?'no Load':'Load '+one(m.load),m.lift&&'lift'].filter(Boolean).join(' · ');
   if(!wide)charts.weekchart=ms.map((m,i)=>({x:x(i),y:y(m.ready==null?0:m.ready),none:m.ready==null,tip:`${day(m)}<br><span>${said(m)}</span>`}));
   const label=wide?ms.map(m=>day(m)+': '+said(m)).join('. '):`${SCORE} as dots and Load as bars, ${r.span==='half'?'a mark a week for 26 weeks':'a mark a day for 30 days'}. ${r.title}`;
-  return `<div class="chart wkchart"${wide?'':' id="weekchart"'}><svg role="img" aria-label="${esc(label)}" viewBox="0 0 ${W} ${H}">${text(0,grow>1?14:8,SCORE,'','start')}${text(0,LT-24,'Load','','start')}
+  return `<div class="chart wkchart"${wide?'':' id="weekchart"'} ${loadInk()}><svg role="img" aria-label="${esc(label)}" viewBox="0 0 ${W} ${H}">${text(0,grow>1?14:8,SCORE,'','start')}${text(0,LT-24,'Load','','start')}
     ${bars}${topped.map(i=>put(i,top(ms[i].load)-5,one(ms[i].load),'v')).join('')}<line class="base" x1="0" x2="${W}" y1="${B}" y2="${B}"/>${line}${dots}${
     named.map(i=>wide?text(x(i),y(ms[i].ready)-17,r0(ms[i].ready),'n'):put(i,y(ms[i].ready)+(i===low?17:-9),r0(ms[i].ready),'b')).join('')}${axis}
     ${wide?'':`<line class="cross" y1="${RT}" y2="${B}" style="display:none"/><circle class="mark crossdot" r="5" style="display:none"/>`}</svg>${wide?'':'<div class="tip"></div>'}</div>`;
@@ -958,7 +966,7 @@ function vBodyWeek(){
   const key=(cls,t)=>`<span><i class="${cls}"></i>${t}</span>`;
   const any=r.marks.some(m=>m.ready!=null||m.load!=null),lift=span==='month'&&r.marks.some(m=>m.lift);
   return head+`<div class="card bcard">${fig(4)}<div class="micro">Load and ${SCORE}</div><h2>${esc(r.title)}</h2>${any?weekChart(r)
-    +`<div class="legend">${key('sq','Load')}${key('round lime','go')}${key('round orange','ease off')}${key('round red','rest')}${lift?key('lifted','lift'):''}</div>`
+    +`<div class="legend" ${loadInk()}>${key('sq','Load')}${key('round lime','go')}${key('round orange','ease off')}${key('round red','rest')}${lift?key('lifted','lift'):''}</div>`
     +(span==='week'?'':`<p class="note">${span==='month'?'One mark a day.':'One mark for each 7 days, their mean.'} Touch the chart for values.</p>`):''}</div>`+habitCards(r.habits);
 }
 

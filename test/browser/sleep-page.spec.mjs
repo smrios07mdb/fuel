@@ -73,6 +73,23 @@ test('a full night: the Sleep cell, what cost most, the points that add up, the 
   await shot(page, 'full-night');
 });
 
+// docs/three-cells.md, "The charts of Sleep and Load": blue under a cell of any colour
+for (const [night, score, cell] of [['good', 80, 'rgb(143, 177, 255)'], ['medium', 62, 'rgb(255, 138, 31)'], ['bad', 28, 'rgb(255, 59, 82)']]) {
+  test(`the charts of Sleep are blue on a ${night} night`, async ({ context }) => {
+    const blue = 'rgb(143, 177, 255)';
+    const { page } = await open(context, sleepDay(TODAY, { sleep: score }));
+    await expect(page.locator('.sleephero .lit')).toHaveCSS('fill', cell);
+    const bars = page.locator('.rchart rect.bar'), fills = () => bars.evaluateAll(all => all.map(b => getComputedStyle(b).fill));
+    expect(await fills()).toEqual(Array(7).fill(blue));
+    await adds(page).locator('summary').click();
+    await expect(page.locator('.pts i')).toHaveCSS('background-color', blue);
+    await shot(page, `charts-${night}`);
+    await page.getByRole('button', { name: 'Month', exact: true }).click();
+    await expect(bars).toHaveCount(30);
+    expect(await fills()).toEqual(Array(30).fill(blue));
+  });
+}
+
 // docs/design/dec29-sleep-causes, section 1, pictures 01, 02 and 07: "What cost you most", the closed row under it
 // and the heart line, on a bad, an ordinary and a good night.
 const cost = page => page.locator('.bcard', { has: page.locator('.micro', { hasText: /^What cost you most$/ }) });
