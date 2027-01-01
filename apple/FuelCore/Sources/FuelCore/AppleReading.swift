@@ -22,6 +22,8 @@ public struct AppleReading: Equatable, Sendable {
     /// Last night's, 0 to 100.
     public var sleepScore: Int?
     public var answers = AppleAnswers()
+    /// The parts seen on the picture, also one that cannot be read, such as one under Health's tab bar.
+    public var there: Set<ApplePart> = []
 
     /// Nil when the score cannot be read. `lines` are the lines of text on the picture, in any order.
     public init?(_ lines: [[PictureWord]]) {
@@ -32,7 +34,11 @@ public struct AppleReading: Equatable, Sendable {
         guard let score = Self.number("readiness", in: top, Entry.appleScores, agrees: Self.agrees) else { return nil }
         self.score = score
         sleepScore = Self.number("sleep", in: top, Entry.sleepScores) { _, _ in true }
-        if let first = headings.first { answers = Self.parts(lines.filter { $0.middle >= first.middle }) }
+        if let first = headings.first {
+            let under = lines.filter { $0.middle >= first.middle }
+            there = Set(under.compactMap(Self.named))
+            answers = Self.parts(under, bar: Self.bar(lines) ?? .infinity)
+        }
     }
 
     private struct Line {
@@ -161,8 +167,14 @@ public struct AppleReading: Equatable, Sendable {
 
     /// The part a line names, with what else is on the line. "Sleep score has been" is a sentence and names none.
     private static func title(_ line: Line) -> (part: ApplePart, rest: String)? {
-        for (part, title) in titles where line.text.hasPrefix(title) {
-            let rest = line.text.dropFirst(title.count)
+        var said = line.words.map(\.text)
+        // The round check mark before a name is read as a sign or a letter, alone or joined to the name. The arrow after
+        // the name can be read as a letter too.
+        if said.count > 1, said[0].count == 1 { said.removeFirst() }
+        if said.count > 1, said[said.count - 1].count == 1 { said.removeLast() }
+        let text = said.joined(separator: " ").drop { !$0.isLetter }
+        for (part, title) in titles where text.hasPrefix(title) {
+            let rest = text.dropFirst(title.count)
             guard rest.first?.isLetter != true else { continue }
             // Such as the arrow of a row that opens.
             let words = rest.drop { !$0.isLetter }
@@ -172,35 +184,69 @@ public struct AppleReading: Equatable, Sendable {
         return nil
     }
 
-    /// `lines` start at the first heading, from the top down.
-    private static func parts(_ lines: [Line]) -> AppleAnswers {
+    /// The part a line is about: by its name, or by how its sentence begins.
+    private static func named(_ line: Line) -> ApplePart? {
+        let begins: [(ApplePart, String)] = [
+            (.fitness, "your activity"), (.vitals, "overnight vitals"), (.sleep, "recent sleep score"),
+        ]
+        return title(line)?.part ?? begins.first { line.text.lowercased().hasPrefix($0.1) }?.0
+    }
+
+    // MARK: Health's tab bar
+
+    private static let tabs: Set = ["Insights", "Longevity", "Browse"]
+    /// The bar starts this far above the tops of its words, in widths of the picture.
+    private static let overTabs = 0.11
+
+    /// Where the tab bar that floats over the foot of the page starts. Nil without two of its words side by side. What is
+    /// under it is covered in part or whole, so nothing from there down is read.
+    private static func bar(_ lines: [Line]) -> Double? {
+        let words = lines.flatMap(\.words).filter { tabs.contains($0.text) }
+        let beside = words.filter { one in
+            words.contains {
+                $0.text != one.text && abs($0.middle - one.middle) < one.height
+                    && abs($0.x - one.x) > max($0.width, one.width) + one.height
+            }
+        }
+        return beside.map(\.y).min().map { $0 - overTabs }
+    }
+
+    /// `lines` start at the first heading, from the top down. `bar` is where the tab bar starts.
+    private static func parts(_ lines: [Line], bar: Double) -> AppleAnswers {
         struct Found {
             var mark: AppleMarks.Mark, text: String
+            /// The foot of its last line, and how high that line is.
+            var foot, height: Double
         }
         var found: [ApplePart: [Found]] = [:]
         var mark: AppleMarks.Mark?
-        var open: (part: ApplePart, foot: Double)?
-        for line in inReadingOrder(lines) {
+        var open: ApplePart?
+        // A tab's name alone is never part of a line, also when the other two were not read.
+        for line in inReadingOrder(lines.filter { $0.foot <= bar && !tabs.contains($0.text) }) {
             if let heading = line.heading {
                 (mark, open) = (heading, nil)
             } else if let mark, let title = title(line) {
-                found[title.part, default: []].append(Found(mark: mark, text: title.rest))
-                open = (title.part, line.foot)
-            } else if let now = open {
+                let one = Found(mark: mark, text: title.rest, foot: line.foot, height: line.height)
+                found[title.part, default: []].append(one)
+                open = title.part
+            } else if let part = open, var now = found[part]?.last {
                 // What stands far under a part is not about it.
                 guard line.top - now.foot < 2 * line.height else {
                     open = nil
                     continue
                 }
-                found[now.part]![found[now.part]!.count - 1].text += " " + line.text
-                open = (now.part, max(now.foot, line.foot))
+                now.text += " " + line.text
+                (now.foot, now.height) = (max(now.foot, line.foot), line.height)
+                found[part]![found[part]!.count - 1] = now
             }
         }
         var answers = AppleAnswers()
         // One that is there twice, such as under both headings, says nothing for sure.
         for (part, all) in found where all.count == 1 {
             answers.tap(all[0].mark, of: part)
-            if let word = word(all[0].text, of: part) { answers.pick(word, of: part) }
+            // With the bar this close, more of the line can be under it.
+            let covered = bar - all[0].foot < 2 * all[0].height
+            if let word = word(all[0].text, of: part, covered: covered) { answers.pick(word, of: part) }
         }
         return answers
     }
@@ -244,9 +290,9 @@ public struct AppleReading: Equatable, Sendable {
         }
     }
 
-    /// Nil with no line, or one that the foot of the picture cut off before its word was whole. A line that is not known
-    /// is Other.
-    private static func word(_ text: String, of part: ApplePart) -> String? {
+    /// Nil with no line, or one that the foot of the picture or the tab bar cut off before its word was whole. A line
+    /// that is not known is Other, unless the tab bar may cover the rest of it.
+    private static func word(_ text: String, of part: ApplePart, covered: Bool) -> String? {
         let said = text.lowercased().split { !$0.isLetter }.joined(separator: " ")
         guard !said.isEmpty else { return nil }
         let (words, starts) = known(part)
@@ -256,6 +302,6 @@ public struct AppleReading: Equatable, Sendable {
         }
         if found.count == 1, said.firstMatch(of: /\b(not|no longer)\b/) == nil { return found[0].id }
         let whole = starts.flatMap { start in words.flatMap(\.says).map { start + $0 } }
-        return found.isEmpty && whole.contains { $0.hasPrefix(said) } ? nil : "other"
+        return found.isEmpty && (covered || whole.contains { $0.hasPrefix(said) }) ? nil : "other"
     }
 }
