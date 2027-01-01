@@ -23,6 +23,7 @@ private let body: PackBody = {
     (body.sleep, body.load) = (.init(day: today, value: 78), .init(day: today, value: 1))
     var live = PackBody.Live()
     (live.wake, live.resting, live.top, live.loadAtWake) = (Double(ms(6.5)), 55, 180, 0)
+    live.points = effortPoints(1)
     (live.load, live.recentLoad, live.active, live.recentActive) = (11, 11, 600, 600)
     (live.sleep, live.recentSleep) = (82, 82)
     live.heartByHour = Array(repeating: .init(mean: 60, spread: 5), count: 24)

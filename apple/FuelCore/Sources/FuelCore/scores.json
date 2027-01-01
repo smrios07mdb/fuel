@@ -120,6 +120,7 @@
     "curveScale": 4.0,
     "curvePoints": 13,
     "top": 21,
+    "quickStart": { "from": 0.2, "full": 0.3, "top": 4.0, "points": 2, "blend": 6 },
     "effortLowFraction": 0.25,
     "effortHighFraction": 1,
     "leastHeartShare": 0.5,

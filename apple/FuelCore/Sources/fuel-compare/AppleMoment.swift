@@ -108,7 +108,7 @@ struct AppleMoment {
         let dates = (-settings.live.usual.days...0).map { BodyDays.add($0, to: midnight, clock) }
         let keys = dates.map { HealthDays.key($0, clock) }
         var rows = keys.map { known[$0] ?? BodyScores.Row(k: $0) }
-        rows[rows.count - 1].load = nil
+        (rows[rows.count - 1].load, rows[rows.count - 1].effortPoints) = (nil, nil)
         daysNotInFile = keys.dropLast().count { known[$0] == nil }
         let days = keys.dropLast().map { records[$0] ?? BodyDays.Day(k: $0) } + [day]
         let log = TrainingLog(
@@ -122,10 +122,8 @@ struct AppleMoment {
 
         var body = PackBody(day: score.day)
         body.ready = .init(day: score.day, value: ready)
-        if let resting = live.resting, let top = live.top,
-            let load = BodyScores.load(ofLast: days, dates, log, resting: resting, top: top, settings)
-        {
-            body.load = .init(day: score.day, value: load)
+        if let resting = live.resting, let top = live.top {
+            live.points = BodyScores.points(ofLast: days, dates, log, resting: resting, top: top, settings)
         }
         // Sleep comes later, by the weights it is asked for.
         (live.sleep, live.recentSleep) = (nil, nil)

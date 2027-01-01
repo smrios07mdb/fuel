@@ -218,8 +218,9 @@ public enum BodyLoad {
             let walks = (max(0, end - window)...end).flatMap { i in
                 rows[i].workouts.compactMap { effort.walk($0) }
             }
-            if let each = BodyDays.middle(walks) {
-                let more = BodyScores.squeeze(effort.points(dayEffort) + each * 30, settings.load)
+            if let points = BodyDays.middle(walks.map(\.points)), let soft = BodyDays.middle(walks.map(\.soft)) {
+                let more = BodyScores.dayLoad(
+                    effort.points(dayEffort) + points * 30, soft: effort.soft(dayEffort) + soft * 30, settings.load)
                 reply.walk = shown(more - effort.load(dayEffort))
             }
         }
@@ -255,17 +256,19 @@ public enum BodyLoad {
         var dates: [Date]
         var settings: ScoreSettings.Load
         private var worked: [Int]
+        private var eased: [Int]
         private var lifting: [Int]
 
         struct Minute {
             var at: Int
-            var heart: Double
+            var heart, soft: Double
             var lift: Bool
         }
 
         init(minutes: BodyScores.Minutes, dates: [Date], settings: ScoreSettings.Load) {
             (self.minutes, self.dates, self.settings) = (minutes, dates, settings)
-            (worked, lifting) = (minutes.worked.keys.sorted(), minutes.lifting.sorted())
+            (worked, eased, lifting) = (
+                minutes.worked.keys.sorted(), minutes.soft.keys.sorted(), minutes.lifting.sorted())
         }
 
         func start(_ i: Int) -> Int { BodyScores.minute(dates[i].timeIntervalSince1970 * 1000) }
@@ -291,8 +294,10 @@ public enum BodyLoad {
             let range = range(i)
             let heart = slice(worked, range)
             let lift = slice(lifting, range)
-            return Set(heart).union(lift).sorted().map {
-                Minute(at: $0, heart: minutes.worked[$0] ?? 0, lift: minutes.lifting.contains($0))
+            return Set(heart).union(lift).union(slice(eased, range)).sorted().map {
+                Minute(
+                    at: $0, heart: minutes.worked[$0] ?? 0, soft: minutes.soft[$0] ?? 0,
+                    lift: minutes.lifting.contains($0))
             }
         }
 
@@ -302,44 +307,70 @@ public enum BodyLoad {
             return heart + Double(day.count { $0.lift }) * settings.pointsPerLiftingMinute
         }
 
-        func load(_ day: [Minute]) -> Double { BodyScores.squeeze(points(day), settings) }
+        /// The same of the soft points, which lifting adds to as well.
+        func soft(_ day: [Minute]) -> Double {
+            let soft = day.reduce(0) { $0 + $1.soft }
+            return soft + Double(day.count { $0.lift }) * settings.pointsPerLiftingMinute
+        }
+
+        func load(_ day: [Minute]) -> Double { BodyScores.dayLoad(points(day), soft: soft(day), settings) }
+
+        /// What each part of a day's minutes did toward its Load: its part of the effort points, by how much their curve
+        /// makes the Load, and of the soft points, by how much the quick start does. On any but a light day that is the
+        /// effort points alone.
+        func made(_ parts: [[Minute]], of day: [Minute]) -> [Double] {
+            let (all, early) = (points(day), soft(day))
+            let curves = BodyScores.curves(all, soft: early, settings)
+            let blend = settings.quickStart.blend
+            let (slow, quick) = (pow(curves.slow, blend), pow(curves.quick, blend))
+            guard slow + quick > 0 else { return parts.map { _ in 0 } }
+            return parts.map { part in
+                (all > 0 ? slow / (slow + quick) * points(part) / all : 0)
+                    + (early > 0 ? quick / (slow + quick) * soft(part) / early : 0)
+            }
+        }
 
         /// Load up to each of these minutes from the day's midnight, in order.
         func line(_ i: Int, at times: [Int]) -> [Point] {
             let day = day(i)
             let first = start(i)
             var next = 0
-            var (heart, lifted) = (0.0, 0)
+            var (heart, soft, lifted) = (0.0, 0.0, 0)
             return times.map { time in
                 while next < day.count, day[next].at < first + time {
                     heart += day[next].heart
+                    soft += day[next].soft
                     lifted += day[next].lift ? 1 : 0
                     next += 1
                 }
-                return Point(
-                    at: time,
-                    load: BodyScores.squeeze(heart + Double(lifted) * settings.pointsPerLiftingMinute, settings))
+                let lift = Double(lifted) * settings.pointsPerLiftingMinute
+                return Point(at: time, load: BodyScores.dayLoad(heart + lift, soft: soft + lift, settings))
             }
         }
 
         /// The first minute by whose end the Load is `done`.
         func firstMinute(_ day: [Minute], _ done: (Double) -> Bool) -> Int? {
-            var (heart, lifted) = (0.0, 0)
+            var (heart, soft, lifted) = (0.0, 0.0, 0)
             for minute in day {
                 heart += minute.heart
+                soft += minute.soft
                 lifted += minute.lift ? 1 : 0
-                let points = heart + Double(lifted) * settings.pointsPerLiftingMinute
-                if done(BodyScores.squeeze(points, settings)) { return minute.at }
+                let lift = Double(lifted) * settings.pointsPerLiftingMinute
+                if done(BodyScores.dayLoad(heart + lift, soft: soft + lift, settings)) { return minute.at }
             }
             return nil
         }
 
-        /// The points a minute of a walk earned, or nil for another workout.
-        func walk(_ workout: BodyScores.Workout) -> Double? {
+        /// The points and soft points a minute of a walk earned, or nil for another workout.
+        func walk(_ workout: BodyScores.Workout) -> (points: Double, soft: Double)? {
             guard workout.name == "Walking", let from = workout.start, let to = workout.end else { return nil }
             let range = BodyScores.minutes(from: from, to: to)
             guard !range.isEmpty else { return nil }
-            return range.reduce(0) { $0 + (minutes.worked[$1] ?? 0) } / Double(range.count)
+            let count = Double(range.count)
+            return (
+                range.reduce(0) { $0 + (minutes.worked[$1] ?? 0) } / count,
+                range.reduce(0) { $0 + (minutes.soft[$1] ?? 0) } / count
+            )
         }
     }
 
@@ -350,7 +381,7 @@ public enum BodyLoad {
         var rest = 100
         /// True when the rest is over nothing and rounds to 0.
         var restTrace: Bool?
-        /// The day's effort points.
+        /// The day's effort points and soft points. Over nothing when anything made its Load.
         var total = 0.0
     }
 
@@ -467,18 +498,18 @@ public enum BodyLoad {
 
         let minutes = effort.day(i)
         var result = Sessions()
-        result.total = effort.points(minutes)
-        let points = own.map { own in effort.points(minutes.filter { own.contains($0.at) }) }
-        let rest = effort.points(minutes.filter { !taken.contains($0.at) })
-        let shares = result.total > 0 ? percents(points + [rest]) : [Int](repeating: 0, count: groups.count + 1)
+        result.total = effort.points(minutes) + effort.soft(minutes)
+        let parts = own.map { own in minutes.filter { own.contains($0.at) } }
+        let made = effort.made(parts + [minutes.filter { !taken.contains($0.at) }], of: minutes)
+        let shares = percents(made)
         result.rest = shares[groups.count]
-        result.restTrace = rest > 0 && result.rest == 0 ? true : nil
+        result.restTrace = made[groups.count] > 0 && result.rest == 0 ? true : nil
         for (n, group) in groups.enumerated() {
             let named = named(group).workout
             let session = Session(
                 name: named.name, kind: named.kind, start: named.start!, end: named.end!, fuel: named.fuel,
                 sets: named.sets, load: named.load, minutes: covered[n].isEmpty ? nil : covered[n].count,
-                share: shares[n], trace: points[n] > 0 && shares[n] == 0 ? true : nil)
+                share: shares[n], trace: made[n] > 0 && shares[n] == 0 ? true : nil)
             result.parts.append(session)
             result.minutes.append((own[n], session))
         }

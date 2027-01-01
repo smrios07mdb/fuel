@@ -85,7 +85,7 @@ private struct Made {
         -> LiveReady?
     {
         var body = body ?? self.body
-        body.load = .init(day: today, value: load(hour))
+        body.live?.points = effortPoints(load(hour))
         return LiveReady(body, day(hour), now: at(hour), settings: rules, calendar: clock)
     }
 
@@ -492,7 +492,7 @@ private func withWorkouts(_ made: Made, _ workouts: [BodyDays.Trained]) -> Made 
     @Test func aWorkoutUnderWayWaitsUntilItIsSaved() {
         func live(_ own: WorkoutStore.Own, _ hour: Double) -> LiveReady? {
             var body = lifting.body
-            body.load = .init(day: today, value: lifting.load(hour))
+            body.live?.points = effortPoints(lifting.load(hour))
             return LiveReady(body, lifting.day(hour), own: own, now: at(hour), settings: settings, calendar: calendar)
         }
         let before = LiveWhy.next(nil, live(.init(), 16.5)!, settings.live, now: at(16.5))
@@ -615,7 +615,7 @@ private func withWorkouts(_ made: Made, _ workouts: [BodyDays.Trained]) -> Made 
     @Test func theStartNamesThePartThatLeads() {
         var hard = lifting.body
         hard.live?.recentLoad = 20
-        hard.load = .init(day: today, value: 0)
+        hard.live?.points = 0
         let live = LiveReady(hard, lifting.day(6.5), now: at(6.5), settings: settings, calendar: calendar)!
         #expect(live.activity.mark == .lowering)
         #expect(LiveWhy.start(live, settings.live)?.words == "Hard days behind you. Activity leads")

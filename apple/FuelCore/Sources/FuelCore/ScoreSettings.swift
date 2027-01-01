@@ -349,6 +349,14 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var longestSessionMinutes: Int
         /// Load is `curveScale * ln(1 + points / curvePoints)`, and never over `top`.
         public var curveScale, curvePoints, top: Double
+        /// The day's Load only, never a workout's (`BodyScores.dayLoad`).
+        public var quickStart: QuickStart
+
+        /// A second curve, `top * (1 - e^(-soft / points))`, joined to the first as `(M^blend + Q^blend)^(1/blend)`. A
+        /// minute's soft points are its points, from none at `from` of the way up to all of them at `full`.
+        public struct QuickStart: Codable, Equatable, Sendable {
+            public var from, full, top, points, blend: Double
+        }
         public var effortLowFraction, effortHighFraction: Double
         /// Heart rate sets a workout's Load when at least this share of its minutes has one. Under it the effort score
         /// does, if there is one: the watch may have come off after a minute.

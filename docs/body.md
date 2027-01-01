@@ -46,7 +46,7 @@ These are mTOR's own rules. They are starting points, to be tuned on Sergio's ow
 | --- | --- | --- |
 | Sleep | 0 to 100% | Hours asleep out of hours needed make the score: 100 for all of them, falling evenly to 0 at 45% of them. The other two only take away: falling asleep far from the usual time up to 30% of it, and time awake in the night up to 20%. |
 | ATP | 0 to 100% | Last night alone against his usual, about the last 21 nights with recent ones counting more: heart rate variability 70%, resting heart rate asleep 15% (lower is better), Sleep 10%, breathing rate 5% (any move away from usual counts against). No number without enough heart rate variability readings. |
-| Load | 0 to 21, one decimal | Each minute of heart rate is placed between resting and top heart rate. Minutes under a quarter of the way count nothing; harder minutes count far more than easy ones. Minutes of lifting add to it, because heart rate undercounts lifting. The day's total goes through a logarithm onto 0 to 21, the curve and scale of Whoop's strain: Load climbs fast on an easy day and slowly on a hard one. |
+| Load | 0 to 21, one decimal | Each minute of heart rate is placed between resting and top heart rate. Minutes under a quarter of the way count nothing; harder minutes count far more than easy ones. Minutes of lifting add to it, because heart rate undercounts lifting. The day's total goes through a logarithm onto 0 to 21, the curve and scale of Whoop's strain: Load climbs fast on an easy day and slowly on a hard one. The day's Load also has a quick start, so the first brisk minutes count for more ("Load", below). |
 
 - Hours needed start at 7:10. The Load of the day before and part of last night's shortfall add to them, and naps take off.
 - A night belongs to the day Sergio woke up. Sleep under 2 hours in the daytime is a nap and is left out.
@@ -68,7 +68,7 @@ Sergio chose on Dec 23, 2026 that a usual night says Go and that Rest shows on a
 
 - A night where every reading is usual scores 68, so it says Go.
 - Go from 57 and Rest under 37 are a starting point. They are not Whoop's cut-offs: on made-up years Go shows on about 7 days in 10. Set both again from his own spread of ATP once 90 watch nights are in. Both are in `scores.json`.
-- Usual Load and its spread come from the 30 days before. The spread counts as at least 2, and no range is narrower than 2. Rest always leaves room for a Load of 6: an easy half hour walk is about 4.5 by itself, and the rest is for moving about the house. It was 5 until Dec 29, 2026, when that walk was 3.4. The ends are rounded to halves. With under 7 days of Load there is a band and no range.
+- Usual Load and its spread come from the 30 days before. The spread counts as at least 2, and no range is narrower than 2. Rest always leaves room for a Load of 6: an easy half hour walk is about 5 by itself, and the rest is for moving about the house. It was 5 until Dec 29, 2026, when that walk was 3.4. The ends are rounded to halves. With under 7 days of Load there is a band and no range.
 
 ### How they are worked out
 
@@ -190,7 +190,7 @@ The live number is worked out by itself and need not start at the morning ATP. T
 
 | Part | What it is made of, added up and held to -1 to +1 |
 | --- | --- |
-| Activity | Today's Load and active calories since he woke, as a share of his usual whole day: `-(share / 2.5)^2`. So a usual day ends at -0.16, and 2.5 usual days are the worst. The last 7 days against usual: within 20% is steady and counts 0, and 80% over is -1, under +1 |
+| Activity | Today's Load, without its quick start, and active calories since he woke, as a share of his usual whole day: `-(share / 2.5)^2`. So a usual day ends at -0.16, and 2.5 usual days are the worst. The last 7 days against usual: within 20% is steady and counts 0, and 80% over is -1, under +1 |
 | Vitals | The worst reading in the next table sets it. Only with none of them off does the best one raise it |
 | Sleep | Last night's Sleep against his usual: 44 points under is -1, 33 over is +1 (see "Sleep in the pack" below). The last 7 nights the same way, at 0.3 of the weight. A nap adds 0.3 for each hour asleep |
 
@@ -220,9 +220,9 @@ The live number is worked out by itself and need not start at the morning ATP. T
 - The number has no memory of its own: it is worked out from the whole day so far each time. The same readings always give the same number, however often it was refreshed.
 - **The usuals of this number** cover the 49 days before today and need 7 of them. A night under 4 hours of sleep is in none of the night's usuals, and its day is in none of the usuals for vitals by day. The usual bedtime and hours awake have their own window ("Up past his usual"). The morning ATP keeps its own windows.
 - **The last 7 days** count for less the older they are: each for 0.7 of the one after it. So a hard day lowers the next day most and eases over days. It needs 3 of the 7.
-- Today's Load counts 0.6 and active calories 0.4, each as a share of his usual whole day. When one is not known the other counts alone. The recent days are weighted the same way. His usual Load counts as at least 5 here, and his usual active calories as at least 200.
+- Every Load here is the day's effort points on the curve, without the quick start ("Load", below). Today's Load counts 0.6 and active calories 0.4, each as a share of his usual whole day. When one is not known the other counts alone. The recent days are weighted the same way. His usual Load counts as at least 5 here, and his usual active calories as at least 200.
 - **Activity falls when a workout is saved**, as Apple's does, and does not ease the same day. While a workout runs in mTOR, its minutes and calories wait. For a workout in another app the watch cannot tell, so those count as they come.
-- Load is worked out by the rule under "Load", from the watch's own heart rate and workouts. Sets ticked late and effort scores are known on the phone only. So when the phone's Load of today is higher, that one counts.
+- Load is worked out by the rule under "Load", from the watch's own heart rate and workouts. Sets ticked late and effort scores are known on the phone only. So the phone sends today's effort points, and when they are higher, they count.
 - Effort from before he woke, such as dancing past midnight, is left out of today: the night's readings show it already.
 - A workout finished in mTOR counts from the watch's own files at once, also when Apple Health does not get it. When Health has it too, it counts once.
 - **Heart rate variability by day** is RMSSD since he woke, without workouts, the hour after each, naps, and readings with more than 20 steps around them. Around means in the same 5 minutes or the 5 before. Each reading is set against his usual by day for that hour of the clock, in spreads. The number is the middle one of the last 5 of the last 6 hours, and it needs 3. It is never set against the night's usual: the two are not on one level. It weighs nothing since Dec 30, 2026, and the usuals are still sent, so a fit can bring it back.
@@ -395,13 +395,27 @@ Sergio chose the numbers below on Dec 29, 2026, after a study of his days with b
 - A strength workout over 3 hours, by any app, was never ended, so its minutes do not count. Only the parts that mTOR's ticks show do. A lift with no length to trust, no heart rate and no effort score has no Load, which is not zero.
 - The number of sets does not change Load. Sets with no time, such as ones brought from an older tracker, show in the day and add nothing.
 - Heart rate is one mean a minute from Apple Health, whichever devices wrote it. So a minute that the watch and Whoop both measured counts once, at the mean of the two.
-- The day's points become `4.0 × ln(1 + points / 13)`, held to 21. By themselves, an easy half hour walk is about 4.5, a moderate hour about 10, an hour of lifting with no heart rate about 10, and a hard hour about 16. Easy is 35% of the way from resting to top heart rate, moderate 50% and hard 80%. It takes about 2,460 points to reach 21.
-- Every day is worked out from its readings each time, none is kept. So a change of the rule changes past days too, and usual Load is always on the same scale as today's. The change of Dec 29, 2026 did that with no setting: every past day, the usual and each aim moved with it.
+- A day's or a workout's points become `4.0 × ln(1 + points / 13)`, held to 21. A day's Load adds a quick start to it, below. By themselves, an easy half hour walk is about 4.5, a moderate hour about 10, an hour of lifting with no heart rate about 10, and a hard hour about 16. Easy is 35% of the way from resting to top heart rate, moderate 50% and hard 80%. It takes about 2,460 points to reach 21.
+- Every day is worked out from its readings each time, none is kept. So a change of the rule changes past days too, and usual Load is always on the same scale as today's. The change of Dec 29, 2026 did that with no setting: every past day, the usual and each aim moved with it. So did the quick start of Jan 1, 2027. Nothing logged changes.
 - Other numbers read the Load and were not fitted again then: the hours needed ("Sleep"), a hard day of 13 or more and an easy one of 2 under usual (the week view and "What moved"), the least usual Load of 5 in the live number, and the 0.5 for an effort score with nothing to compare it with.
 - Readings up to 10 minutes apart are joined by a straight line, because outside a workout the watch looks every few minutes.
 - A day's Load has the minutes from its midnight to the next. A workout that runs past midnight is measured to its end, with the next day's heart rate, so its day has one Load on every page. Its own Load has all of its minutes.
 - A day with no heart rate, effort or lifting time has no Load. It is not zero.
 - Nor has a workout with no heart rate, no effort score and no lifting time of its own.
+
+**The quick start of a day's Load.** Sergio, Jan 1, 2027: Load "is going too slow at first when compared to whoop". Whoop's strain climbs fast through the first brisk minutes of a day and slowly after. The curve above takes far longer to get there. So the day's Load, and only it, is made of two curves:
+
+- `M = 4.0 × ln(1 + points / 13)`, the curve above.
+- `Q = 4.0 × (1 - e^(-soft / 2))`. Soft points are what a minute earns by the rule above, but it starts to count 20% of the way from resting to top heart rate, rises evenly, and counts in full from 30%.
+  - Only time awake counts: not the night's sleep, nor a nap.
+  - A lifting minute adds its 2.4. A minute that counts by an effort score counts in full.
+- The day's Load is `(M^6 + Q^6)^(1/6)`, held to 21. That is about the larger of the two: `Q` early in a day, `M` from then on.
+  - `Q` is never over 4. From a Load of 6 it adds 0.1 at most.
+  - Minutes under 20% count nothing, so a quiet day stays near 0.
+- The numbers are fitted to one band's day strain and workout strain, not to its strain by the hour. So how the line climbs through a day is not checked against Whoop. They are `load.quickStart` in `scores.json`.
+- A workout's own Load has no quick start, also on its page and in lists. So a short walk can be lower by itself than what the day shows.
+- The Load by the hour, the usual, the aim, the week view and the widgets all go by the day's Load. The watch shows the iPhone's.
+- **ATP works from the day's effort points, without the quick start.** Today's Load and the usual Load inside the live number are `M` alone. So the live number reads as it did before, and falls no faster. Sergio chose this on Jan 1, 2027.
 
 ## Where the readings are kept
 
@@ -585,12 +599,12 @@ With no limits, more than half of the pages would claim something. `BodyMovedTes
 
 `BodyLoad.swift` in FuelCore works out the page behind the Load cell (`docs/today-pages.md`). The page asks with `bodyLoad(day)` and is answered at `window.fuelBodyLoad`. The page draws it (`docs/today-pages.md`, "Task 6, as built"). The number, the ATP word and the aim on the page are Today's own.
 
-- **The day's line** is the Load up to each hour, from the same minutes and the same rule as the Load itself. Its last point is the day's Load. For a day that is not over it ends at the last read of Health, or at the last minute that counts if that is later.
+- **The day's line** is the Load up to each hour, from the same minutes and the same rule as the Load itself, quick start too. It never falls. Its last point is the day's Load. For a day that is not over it ends at the last read of Health, or at the last minute that counts if that is later.
 - **A usual day** is the mean, hour by hour, of the full days with a Load among the 30 before. It ends at the usual itself. Like the usual, it needs 7 of them.
-- **Shares** are of the day's effort points, never one Load divided by another. Two records are one session when both are lifting or have one name, and they share half or more of the shorter one. It is named after mTOR's own and then the longest. Any other two that overlap stay apart, and a minute they share goes to the shorter one. Of lifting only the minutes Load trusts count, so not the wait before a late tick. A lift over 3 hours with no set times has no length, and what it did is in the rest of the day. A workout that runs past midnight gives the next day its minutes. The rest of the day is what is left, and the whole percents add up to 100. A day with no points has none.
+- **Shares** are of what made the day's Load, never one Load divided by another. Two records are one session when both are lifting or have one name, and they share half or more of the shorter one. It is named after mTOR's own and then the longest. Any other two that overlap stay apart, and a minute they share goes to the shorter one. Of lifting only the minutes Load trusts count, so not the wait before a late tick. A lift over 3 hours with no set times has no length, and what it did is in the rest of the day. A workout that runs past midnight gives the next day its minutes. The rest of the day is what is left, and the whole percents add up to 100. A day with no points and no soft points has none. The parts add up to 100: each gets its part of the effort points, weighted by `M^6`, and of the soft points, weighted by `Q^6` ("Load"). On any but a light day that is its part of the effort points.
 - **Reached and passed** are the first minute by whose end the Load got to the low end of the aim, and the first that took it over the top. Each says which session was under way.
 - **Why the aim.** One spread is the standard deviation of the days the usual is the mean of, and at least 2. The page is told when that floor holds it, and when the aim is not what the plain rule of the band gives: Rest leaves room up to 5 and an aim is at least 2 wide.
-- **The walk.** An easy 30 minute walk is 30 minutes at the middle points a minute of the walks of the last 30 days and today. It adds what the rule says those points add to the day's. Only for a day that is not over.
+- **The walk.** An easy 30 minute walk is 30 minutes at the middle points and soft points a minute of the walks of the last 30 days and today. It adds what the rule says those add to the day's. Only for a day that is not over.
 - **Week, month and 6 months.** A day over that day's aim is marked. 6 months are 26 means of the full days of 7, each of 3 or more. The last 7 full days are set against the usual, and the last 30 against the 30 before.
 - **After an update** the page follows Today's numbers. The history comes only when it gives that same Load and aim.
 

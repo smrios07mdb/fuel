@@ -155,7 +155,7 @@ public struct LiveReady: Equatable, Sendable {
         newest = kept?.day.heart?.minute.last.map { midnight.timeIntervalSince1970 * 1000 + Double($0) * 60_000 }
         self.day = today
         morning = start.ready.rounded()
-        activity = Self.activity(day, body, usual, midnight, until: underWay, settings)
+        activity = Self.activity(day, usual, midnight, until: underWay, settings)
         vitals = Self.vitals(day, usual, midnight, now: nowMs, rules)
         let night = body?.sleep.flatMap { $0.day == today ? $0.value : nil }
         sleep = Self.sleep(night, naps: day.naps, usual, rules)
@@ -204,22 +204,21 @@ public struct LiveReady: Equatable, Sendable {
     /// Today only ever takes off, and more as the day goes on. The recent days go either way. `until` is when the workout
     /// under way began: Apple's score falls once one is saved, so its minutes wait for that.
     private static func activity(
-        _ day: BodyDays.Day, _ body: PackBody?, _ usual: PackBody.Live, _ midnight: Date, until: Double?,
+        _ day: BodyDays.Day, _ usual: PackBody.Live, _ midnight: Date, until: Double?,
         _ settings: ScoreSettings
     ) -> Part {
         let rules = settings.live.activity
-        // The phone also knows late ticks and effort scores. Load only grows, so the higher one is the newer.
+        // The day's effort points on the Load curve, without the quick start of the Load he sees.
+        // The phone also knows late ticks and effort scores. Points only grow, so the higher ones are the newer.
         // Only what came since he woke counts: the night's readings show the rest.
         let own = usual.wake.flatMap { wake -> Double? in
             guard let resting = usual.resting, let top = usual.top else { return nil }
-            return BodyScores.load(
+            return BodyScores.points(
                 ofLast: [part(of: day, midnight, from: wake, to: until ?? .infinity)], [midnight], resting: resting,
                 top: top, settings)
         }
-        let sent = body?.load.flatMap {
-            $0.day == day.k && usual.wake != nil
-                ? BodyScores.load($0.value, without: usual.loadAtWake ?? 0, settings.load) : nil
-        }
+        let sent = usual.wake == nil ? nil : usual.points.map { max(0, $0 - (usual.pointsAtWake ?? 0)) }
+        let since = [own, sent].compactMap { $0 }.max().map { BodyScores.squeeze($0, settings.load) }
         /// Load and active calories as one share of his usual day. One that is not known leaves its weight to the other.
         func share(_ load: Double?, _ active: Double?) -> Double? {
             var (sum, weight) = (0.0, 0.0)
@@ -242,7 +241,7 @@ public struct LiveReady: Equatable, Sendable {
             : away.map { -LiveInputs.side($0, spare: rules.recentSpare, full: rules.recentFull) }
         return Part(
             [
-                "today": share([own, sent].compactMap { $0 }.max(), day.active).map {
+                "today": share(since, day.active).map {
                     -min(pow($0 / rules.worstAtUsuals, rules.growth), 1)
                 },
                 "recent": recent,
@@ -505,6 +504,7 @@ public struct LiveReady: Equatable, Sendable {
         }
         var live = PackBody.Live()
         live.wake = today.wake
+        live.points = today.effortPoints
 
         let range = BodyScores.heartRange(
             records.count - 1, records, highest: records.map { $0.heart?.bpm.max() }, age: log.age, settings)
@@ -519,8 +519,9 @@ public struct LiveReady: Equatable, Sendable {
                 TrainingLog.Session(start: $0.start, end: min($0.end, wake), watch: $0.watch)
             }
             let part = part(of: records[records.count - 1], midnight, to: wake)
-            live.loadAtWake = BodyScores.load(
+            live.pointsAtWake = BodyScores.points(
                 ofLast: records.dropLast() + [part], dates, early, resting: range.resting, top: range.top, settings)
+            live.loadAtWake = live.pointsAtWake.map { BodyScores.squeeze($0, settings.load) }
         }
 
         let (rules, least) = (settings.live, settings.live.usual.leastNights)
@@ -539,7 +540,9 @@ public struct LiveReady: Equatable, Sendable {
             guard known.count >= rules.recent.leastDays else { return nil }
             return shown(known.reduce(0) { $0 + $1.value * $1.weight } / known.reduce(0) { $0 + $1.weight })
         }
-        (live.load, live.recentLoad) = (usual(past.map { rows[$0].load }), recent { rows[$0].load })
+        // Without the quick start, as today's is.
+        func effort(_ i: Int) -> Double? { rows[i].effortPoints.map { BodyScores.squeeze($0, settings.load) } }
+        (live.load, live.recentLoad) = (usual(past.map(effort)), recent(effort))
         (live.active, live.recentActive) = (usual(past.map { records[$0].active }), recent { records[$0].active })
         // Every watch app counts how far Sleep is from these two in the points of an older, flatter Sleep. So they are sent
         // as near to last night's as they would have been then. With no night only the two are compared.

@@ -63,6 +63,8 @@ public enum BodyScores {
         public var workouts: [Workout] = []
         /// What each reading added to Ready or took from it, in points, against a night where it was usual.
         public var points: [String: Double]?
+        /// The day's points of effort, without the quick start of `load`. The live ATP goes by these (`LiveReady`).
+        public var effortPoints: Double?
         /// The usual each of them was set against, as Ready weighs it.
         public var usuals: [String: Double]?
         /// Which way heart rate variability has gone over the last week. Nil with too few nights to say.
@@ -84,6 +86,8 @@ public enum BodyScores {
     struct Minutes {
         /// The points of each minute that earned any, from heart rate or an effort score.
         var worked: [Int: Double] = [:]
+        /// The soft points of each minute that earned any, for the quick start of a day's Load. Lifting is not in them.
+        var soft: [Int: Double] = [:]
         /// Each minute since 1970 that has a heart rate, short gaps joined: the rate, and its part of the way from
         /// resting to top.
         var beats: [Int: (bpm: Double, fraction: Double)] = [:]
@@ -233,7 +237,7 @@ public enum BodyScores {
             rows[i].restingDaily = asleep == nil && day.resting != nil ? true : nil
             (rows[i].breathing, rows[i].wrist, rows[i].oxygen) = (day.breathing, day.wrist, day.oxygen)
         }
-        var minutes = addLoad(to: &rows, records, starts, end: end, log, settings)
+        var minutes = addLoad(to: &rows, records, starts, end: end, log, asleepIn: days, settings)
         minutes.starts = Dictionary(uniqueKeysWithValues: zip(records.map(\.k), starts))
         if rows.count > wanted {
             end = starts[wanted]
@@ -710,14 +714,29 @@ public enum BodyScores {
     /// Points on 0 to `top`, 21, by a logarithm: Load climbs fast on small days and slowly after, close to the strain of
     /// the band Sergio wore before.
     static func squeeze(_ points: Double, _ settings: ScoreSettings.Load) -> Double {
-        min((settings.curveScale * log(1 + points / settings.curvePoints) * 10).rounded() / 10, settings.top)
+        shown(curves(points, soft: 0, settings).slow, settings)
     }
 
-    /// What is left of a Load once the part of the day that made `early` is taken out: the points are, and what is left
-    /// goes back on the scale.
-    static func load(_ load: Double, without early: Double, _ settings: ScoreSettings.Load) -> Double {
-        func points(_ load: Double) -> Double { (exp(load / settings.curveScale) - 1) * settings.curvePoints }
-        return squeeze(max(0, points(load) - points(early)), settings)
+    /// A day's Load, which starts faster than a workout's: the curve of `squeeze` joined to a quick one of the soft
+    /// points, so that it is about the larger of the two (`docs/body.md`, "Load").
+    static func dayLoad(_ points: Double, soft: Double, _ settings: ScoreSettings.Load) -> Double {
+        let (slow, quick) = curves(points, soft: soft, settings)
+        guard quick > 0 else { return shown(slow, settings) }
+        let blend = settings.quickStart.blend
+        return shown(pow(pow(slow, blend) + pow(quick, blend), 1 / blend), settings)
+    }
+
+    /// The two curves of a day's Load, before they are joined and rounded.
+    static func curves(_ points: Double, soft: Double, _ settings: ScoreSettings.Load) -> (slow: Double, quick: Double) {
+        let quick = settings.quickStart
+        return (
+            settings.curveScale * log(1 + points / settings.curvePoints),
+            quick.top * (1 - exp(-soft / quick.points))
+        )
+    }
+
+    private static func shown(_ load: Double, _ settings: ScoreSettings.Load) -> Double {
+        min((load * 10).rounded() / 10, settings.top)
     }
 
     /// The resting and top heart rate that the Load of day `i` is measured between. `highest` is the top one of each day.
@@ -738,9 +757,9 @@ public enum BodyScores {
         )
     }
 
-    /// The Load of the last day, between heart rates worked out before. The watch gives that day alone. The days before
-    /// it tell only how effort scores compare with heart rate.
-    package static func load(
+    /// The effort points of the last day, between heart rates worked out before. The watch gives that day alone. The
+    /// days before it tell only how effort scores compare with heart rate.
+    package static func points(
         ofLast days: [BodyDays.Day], _ dates: [Date], _ log: TrainingLog = TrainingLog(), resting: Double, top: Double,
         _ all: ScoreSettings
     ) -> Double? {
@@ -750,20 +769,30 @@ public enum BodyScores {
         var rows = days.map { Row(k: $0.k) }
         let (starts, end) = bounds(days, dates)
         addLoad(to: &rows, days, starts, end: end, log, restingOfLast: resting, all)
-        return rows[rows.count - 1].load
+        return rows[rows.count - 1].effortPoints
     }
 
     /// Everything is kept as points for a minute since 1970, so two records of one workout count its minutes once.
     @discardableResult
     private static func addLoad(
         to rows: inout [Row], _ records: [BodyDays.Day], _ dates: [Date], end: Date, _ log: TrainingLog,
-        restingOfLast: Double? = nil, _ all: ScoreSettings
+        asleepIn: [BodyDays.Day] = [], restingOfLast: Double? = nil, _ all: ScoreSettings
     ) -> Minutes {
         let settings = all.load
         func minutes(_ workout: BodyDays.Workout) -> Range<Int> { Self.minutes(from: workout.start, to: workout.end) }
         var found = Minutes()
 
+        // The quick start counts no minute of a night or a nap.
+        var asleep: Set<Int> = []
+        for day in asleepIn {
+            let night = day.night.map { [($0.bed, $0.wake)] } ?? []
+            for (from, to) in night + day.naps.map({ ($0.start, $0.end) }) {
+                asleep.formUnion(Self.minutes(from: from, to: to))
+            }
+        }
+
         var beaten: [Int: Double] = [:]
+        var eased: [Int: Double] = [:]
         // Also the minutes too easy to earn points.
         var measured: Set<Int> = []
         let highest = records.map { $0.heart?.bpm.max() }
@@ -780,6 +809,11 @@ public enum BodyScores {
                 let fraction = min(1, (bpm - resting) / (top - resting))
                 found.beats[midnight + at] = (bpm, fraction)
                 if fraction >= settings.leastFraction { beaten[midnight + at] = points(fraction, settings) }
+                let quick = settings.quickStart
+                let part = (fraction - quick.from) / (quick.full - quick.from)
+                if part > 0, !asleep.contains(midnight + at) {
+                    eased[midnight + at] = min(1, part) * points(fraction, settings)
+                }
             }
             let beats = Array(zip(heart.minute, heart.bpm))
             for (n, (at, bpm)) in beats.enumerated() {
@@ -843,6 +877,8 @@ public enum BodyScores {
             }
         }
         let worked = beaten.merging(estimated) { $1 }.merging(rated) { $1 }
+        // An effort score's minutes count in full.
+        let soft = eased.merging(estimated) { $1 }.merging(rated) { $1 }
 
         // Kept as minutes too, so one session with two records counts once. A record far too long was never ended, so its
         // length says nothing, whichever app made it.
@@ -932,6 +968,8 @@ public enum BodyScores {
         }
         var (heartPoints, lifted) = ([Double](repeating: 0, count: ends.count), [Int](repeating: 0, count: ends.count))
         eachDay(Array(worked.keys)) { heartPoints[$0] += worked[$1] ?? 0 }
+        var softPoints = [Double](repeating: 0, count: ends.count)
+        eachDay(Array(soft.keys)) { softPoints[$0] += soft[$1] ?? 0 }
         eachDay(Array(lifting)) { day, _ in lifted[day] += 1 }
 
         let logged = Dictionary(grouping: log.sets, by: \.day)
@@ -966,9 +1004,11 @@ public enum BodyScores {
             guard day.heart != nil || lifted[i] > 0 || day.workouts.contains(where: { byEffort($0) != nil }) else {
                 continue
             }
-            rows[i].load = squeeze(heartPoints[i] + Double(lifted[i]) * settings.pointsPerLiftingMinute, settings)
+            let lift = Double(lifted[i]) * settings.pointsPerLiftingMinute
+            rows[i].effortPoints = heartPoints[i] + lift
+            rows[i].load = dayLoad(heartPoints[i] + lift, soft: softPoints[i] + lift, settings)
         }
-        (found.worked, found.lifting) = (worked, lifting)
+        (found.worked, found.soft, found.lifting) = (worked, soft, lifting)
         return found
     }
 

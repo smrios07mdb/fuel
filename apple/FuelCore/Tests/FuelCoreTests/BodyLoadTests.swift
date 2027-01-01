@@ -124,6 +124,36 @@ private let mixed: Made = {
         #expect(line.dropLast().allSatisfy { $0.at % 60 == 0 })
     }
 
+    @Test func aLightWalkMakesTheDaysLoadAndHasItsShare() throws {
+        // 85 is 24% of the way from 55 to 180: too easy for effort points, and enough for the quick start.
+        let made = Made { n, day in
+            guard n == 0 else { return }
+            day.heart = heart([(9, 30, 85)])
+            day.workouts = [workout(0, from: 9, minutes: 30, "Walking")]
+        }
+        let page = made.page()
+        let line = try #require(page.line)
+        #expect(page.load! > 0.5 && line.last?.load == page.load && line[9].load == 0 && line[10].load == page.load)
+        #expect(zip(line, line.dropFirst()).allSatisfy { $0.load <= $1.load })
+        #expect(page.load == made.screen().load)
+        let session = try #require(page.sessions?.first)
+        // Its own Load has no quick start.
+        #expect(session.load == 0 && session.share == 100 && page.rest == 0)
+    }
+
+    @Test func thePartsOfALightDayAddUpWithWhatEachDidToItsLoad() throws {
+        let made = Made { n, day in
+            guard n == 0 else { return }
+            day.heart = heart([(9, 10, 105), (15, 20, 85)])
+            day.workouts = [workout(0, from: 9, minutes: 10, "Walking")]
+        }
+        let page = made.page()
+        let walk = try #require(page.sessions?.first)
+        #expect(walk.share + page.rest! == 100)
+        // The easy minutes after it are part of the Load, so the walk is not all of it.
+        #expect(walk.share > 50 && walk.share < 100 && page.rest! > 0)
+    }
+
     @Test func aDayThatIsNotOverStopsAtTheLastReadOfHealth() throws {
         let made = Made { n, day in if n == 0 { pictured(&day) } }
         // The evening has not happened yet at 2:10 PM.
