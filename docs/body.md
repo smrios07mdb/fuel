@@ -837,18 +837,19 @@ Each of nine inputs adds years to his real age or takes some off. Body age is hi
 
 | Input | Target for a man (a woman) | Worse than the target | Better than the target |
 | --- | --- | --- | --- |
-| Hours asleep | 7 | 1.12 years for each hour short | 0.26 off for the first hour more. Nothing over 9 hours |
-| Sleep on time | 70 of 100 | 0.10 a point | 0.16 off a point |
-| Steps a day | 8,000, from age 60 falling to 5,600 at 75 | 0.39 for each 1,000 | 0.19 off for each 1,000, up to 4,000 more |
-| Easy cardio, minutes a week | 100 at 25, falling to 70 at 75 | 0.07 for each 10 minutes | the same off, up to 600 minutes |
-| Hard cardio, minutes a week | 10 at 25, falling to 7 at 75 | 0.11 with none | 0.09 off for each 10 minutes from 20 to 75 |
-| Lifting, minutes a week | 40 | 1.50 with none | 1.43 × the natural log of how many times the target, up to 120 minutes: 1.57 off |
-| VO2 max | Whoop's table: 40 at 40 (34) | 0.30 a point (0.26) | the same off |
+| Hours asleep | 7 | 1.12 years for each hour short | 0.24 off for the first hour more. Nothing over 9 hours |
+| Sleep on time | 70 of 100 | 0.14 a point | 0.15 off a point |
+| Steps a day | 8,000, from age 60 falling to 5,600 at 75 | 0.43 for each 1,000 | 0.18 off for each 1,000, up to 4,000 more |
+| Easy cardio, minutes a week | 100 at 25, falling to 70 at 75 | 0.08 for each 10 minutes | the same off, up to 600 minutes |
+| Hard cardio, minutes a week | 10 at 25, falling to 7 at 75 | 0.13 with none | 0.09 off for each 10 minutes from 20 to 75 |
+| Lifting, minutes a week | 40 | 1.50 with none | 1.46 × the natural log of how many times the target, up to 120 minutes: 1.60 off |
+| VO2 max | Whoop's table: 40 at 40 (34) | 0.28 a point (0.26) | the same off |
 | Resting heart rate | 60 (64) | 0.12 a beat | the same off |
-| Lean mass, percent of weight | 80 at 30, falling to 75 at 80 (67 to 62) | 0.10 a point | 0.02 off a point from 3 points over, 0.2 at most |
+| Lean mass, percent of weight | 80 at 30, falling to 75 at 80 (67 to 62) | 0.10 a point | nothing |
 
-- **The age** is from the means of the 6 months (182 days) up to the last Saturday. It changes on Sundays, as Whoop's does, and holds through the week. Until Health is read on a new Sunday, the week before stands.
-- **The pace** is 1 + 1.3 × (the years of the last 30 days − the years of the 6 months), from -1 to 3. At 1 he ages a year in a year.
+- **The age** is from the means of the 6 months: the 180 days that end on the Sunday the week starts, with that Sunday in them, as at Whoop. It changes on Sundays. Until Health is read on a new Sunday, the week before stands.
+- **The Sunday itself** gives its night at once. Its steps, cardio and lifting join with the first read after the day is over, as a part of a day would pull the mean down. So on Monday the numbers can still move a little. Then they hold through the week.
+- **The pace** is 0.5 + 0.35 × (the years of the last 30 days − the years of the 6 months), from -1 to 3. The 30 days end on the same Sunday. At 1 he ages a year in a year. A month just like the 6 months gives 0.5, and the pace is 1 when the 30 days are 1.4 years worse.
 - **Enough days.** An input needs 15 days in a window, and lean mass one. A day with no reading is in no mean. It is never a zero.
 - **What is missing is named, never guessed** (`missing`, `monthMissing`). Without sleep, steps, workouts or resting heart rate there is no age. Lean mass is the exception: without a scale it counts as on target, and is still named. With an input missing in the 30 days there is no pace.
 
@@ -864,10 +865,12 @@ Each of nine inputs adds years to his real age or takes some off. Body age is hi
 
 ### The level
 
-Whoop does not say which VO2 max it uses, and it is not the watch's. So body age has one fixed VO2 max, his level, in place of a reading. It is worked out from a real Whoop Age and its date: it is the VO2 max at which the rule gives that age, from the watch's own readings of the 6 months before that Sunday.
+Whoop does not say which VO2 max it uses, and it is not the watch's. So body age has one fixed VO2 max, his level, in place of a reading. It is worked out from a real Whoop Age and its date: it is the VO2 max at which the rule gives that age, from the watch's own readings of the 6 months up to that Sunday.
 
 - It is the setting `settings.ageLevel`, `{ vo2max, day, whoopAge }`, in the page's own data. So the backup file, the daily copy in iCloud Drive and every snapshot hold it. A backup from before it leaves the phone's level in place.
 - Without one there is no age (`noLevel`). The watch's VO2 max does not stand in for it: each point that it differs from Whoop's would move the age by 0.3 year.
+- **The Whoop Age and its day are what count.** At every answer the app works the VO2 max out again from them, by the rule it has now. So the age of that week is always the one he typed, also after an update that changes a number of the rule or the days of a window. He types nothing again. The saved `vo2max` is not rewritten.
+- The saved `vo2max` stands in only when that week cannot be worked out: its readings are not on the phone, or not read yet, or give a VO2 max outside the limits below. If a rule changed since it was saved, the age can then be off until he types a new Whoop Age.
 - A new Whoop Age sets it again at any time. `fuelHealth.bodyAgeLevel(age, day)` asks for it, and the page saves the answer. An age that gives a VO2 max under 15 or over 90 is taken as a typing mistake, and the level stays.
 - The watch is sent neither the level nor the age, so iPhone and watch apps of different versions work together as before.
 
@@ -878,28 +881,29 @@ Made up: a man of 40, all over 6 months.
 | Input | His | Years |
 | --- | --- | --- |
 | Hours asleep | 6:30 | +0.6 |
-| Sleep on time | 65 | +0.5 |
+| Sleep on time | 65 | +0.7 |
 | Steps | 9,000 | −0.2 |
-| Easy cardio | 180 minutes a week | −0.6 |
+| Easy cardio | 180 minutes a week | −0.7 |
 | Hard cardio | 20 minutes a week | 0 |
 | Lifting | 90 minutes a week | −1.2 |
-| VO2 max, his level | 44 | −1.2 |
+| VO2 max, his level | 44 | −1.1 |
 | Resting heart rate | 54 | −0.7 |
 | Lean mass | 82% | 0 |
 
-Body age 37.1, which is 2.9 years younger. With the last 30 days half a year better than the 6 months, his pace is 0.35.
+Body age 37.4, which is 2.6 years younger. With the last 30 days half a year better than the 6 months, his pace is 0.3.
 
 ### Sources
 
 - Whoop's own white paper on Whoop Age and its help pages: the nine inputs, the targets, the VO2 max table, 6 months for the age, 30 days for the pace and its scale, and that a year is 10 times the natural log of the risk ratio.
 - The studies Whoop names, for the first shape of each curve.
-- 43 public examples of a value and its years, from 7 sources. The curves are fitted to them. Nine pairs kept out of the fit missed by 0.05 year on average.
+- 43 public examples of a value and its years, from 7 sources. The first fit of the curves was to them.
+- The weekly averages and years of one band, for the second fit: most curves, the days of the two windows, no bonus for lean mass, and the pace. It was checked on a year left out of it. The data is not in the repository. These stay from the first fit: sleep under 7 hours, hard cardio over 20 minutes, no lifting, lean mass under its target, VO2 max for a woman, and every target and limit.
 
 ### What is not proven
 
 - **The age is an estimate.** With the level set, and while his habits are steady, it is meant to be within about half a year of Whoop's. If Whoop changes what it uses, it can be off by a year or two until the level is set again.
-- **The pace is unproven.** Its 1.3 is from one public example. Whoop's own words would make it 2. The screen has to say so (`paceUnproven`).
-- The curves rest on a few public examples each, and no one outside Whoop knows the real ones.
+- **The pace is unproven.** Its 0.5 and 0.35 are fitted to one band. Whoop's own words would make it 1 + 2 × the difference, which does not fit that band. Nobody knows whether the start of 0.5 holds for others. The screen has to say so (`paceUnproven`).
+- The curves rest on public examples and one band, a man's, and no one outside Whoop knows the real ones.
 
 ### What the body age screen is given
 
