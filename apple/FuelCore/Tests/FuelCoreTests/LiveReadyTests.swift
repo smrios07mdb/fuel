@@ -877,7 +877,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
     @Test(arguments: [
         (95.0, 3.0, BodyFace.Live.charged, BodyFace.Band.go, Tor.Eyes.open, true, "Load aim"),
         (80, 0, .steady, .go, .open, false, "Load aim"), (64, 0, .low, .easeOff, .half, false, "Morning aim"),
-        (60, -3, .empty, .rest, .shut, false, "Morning aim"),
+        (60, -3, .empty, .rest, .down, false, "Morning aim"),
     ])
     func eachRangeHasItsLook(
         sleep: Double, hrv: Double, range: BodyFace.Live, band: BodyFace.Band, eyes: Tor.Eyes, spark: Bool, aim: String
