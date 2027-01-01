@@ -87,9 +87,11 @@ public struct PackBody: Codable, Equatable, Sendable {
         public var wake: Double?
         /// The heart rates that Load is measured between today.
         public var resting, top: Double?
-        /// What today's Load was when he woke. It is in the night's readings already.
+        /// Today's effort points so far, and what they were when he woke: those are in the night's readings already.
+        public var points, pointsAtWake: Double?
+        /// `pointsAtWake` on the Load curve. Only older watch apps count it.
         public var loadAtWake: Double?
-        /// His usual Load and Sleep, and their means over the last days before `day`.
+        /// His usual Load and Sleep, and their means over the last days before `day`. Neither Load has the quick start.
         public var load, sleep, recentLoad, recentSleep: Double?
         /// The same of active calories, kcal.
         public var active, recentActive: Double?

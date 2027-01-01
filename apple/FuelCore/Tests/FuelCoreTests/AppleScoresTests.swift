@@ -276,6 +276,7 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
         body.load = .init(day: today, value: 9)
         var usual = PackBody.Live()
         (usual.wake, usual.load, usual.recentLoad) = (noon.timeIntervalSince1970 * 1000 - 4 * 3_600_000, 9, 12)
+        usual.points = effortPoints(9)
         body.live = usual
         let live = LiveReady(body, nil, now: noon, settings: try .bundled(), calendar: calendar)
         let both = try #require(AppleOurs(live, body, day: today))

@@ -32,6 +32,7 @@ private struct Place {
         var live = PackBody.Live()
         (live.wake, live.resting, live.top) = (at(wake).timeIntervalSince1970 * 1000, 55, 180)
         (live.load, live.recentLoad, live.active, live.recentActive) = (11, 11, 600, 600)
+        live.points = effortPoints(8)
         (live.sleep, live.recentSleep) = (82, 82)
         live.heartByHour = Array(repeating: .init(mean: 60, spread: 5), count: 24)
         (live.hoursAwake, live.bedtime, live.zone) = (15.5, -120, zone.identifier)
@@ -281,9 +282,9 @@ private func withFolder(_ body: (URL) throws -> Void) throws {
             try #require(LiveReady(body, day, now: now, settings: settings, calendar: there))
         }
         var sent = home.body
-        sent.load = .init(day: home.today, value: 18)
+        sent.live?.points = effortPoints(18)
         var none = home.body
-        none.load = nil
+        none.live?.points = nil
         let with = try live(sent), without = try live(none)
         #expect(with.sleep.readings["nap"] != nil)
         #expect((with.vitals.readings["dayHeart"] ?? 0) < 0)

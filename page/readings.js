@@ -472,8 +472,8 @@ function loadDayChart(b,data,now){
     +(usual.length?`<text class="o" x="${W}" y="${p(under)}" text-anchor="end">${usually}</text>`:'')+ticks+`</svg></div>`
     +(aim||usual.length?`<div class="legend" aria-hidden="true">${aim?key('aimkey',now?'today’s aim':'that day’s aim'):''}${usual.length?key('uline','a usual day'):''}</div>`:'');
 }
-/* each workout's share of the day's effort, and the rest of the day's. A share is of the effort points: Loads do not
-   add up, and the note says so with the Loads the workouts have alone */
+/* each workout's share of the day's effort, and the rest of the day's. A share is of what made the day's Load
+   (docs/body.md): Loads do not add up, and the note says so with the Loads the workouts have alone */
 function madeCard(k,b,data,now){
   const kicker=`What made ${one(b.load)}`,list=data.sessions,rest=data.rest;
   if(!list)return rcard(kicker,`Nothing was hard enough to count${now?' yet':''}.`);
@@ -495,7 +495,7 @@ function madeCard(k,b,data,now){
 /* what the shares are, for "How Load is worked out" */
 function sharesSaid(k,list){
   const alone=list.filter(w=>w.load!=null).slice(0,2).map(w=>`${esc(inWords(k,w))} alone is ${one(w.load)}`);
-  return `The percentages are shares of the day’s effort.${alone.length?` Loads do not add up: ${alone.join(' and ')}. Each extra hard minute moves the number less.`:''}`;
+  return `The percentages are shares of the day’s effort. The rest of the day is all your time outside workouts.${alone.length?` Loads do not add up: ${alone.join(' and ')}. Each extra hard minute moves the number less. A workout’s own Load has no faster start.`:''}`;
 }
 /* why the aim is what it is: the usual, one spread and what the ATP word does with them */
 function whyAimCard(b,data,now){
@@ -554,7 +554,7 @@ function vLoad(k,from,now){
   const top=loadHero(b,has?data:null,now),drawn=has&&b.load!=null&&data.line&&data.line.length>1;
   // while tonight counts a usual Load and not today's own, the fold gives the card's minutes and not this Load's
   const t=now&&b.why!=='nightAhead'&&b.tonight,usually=t&&t.usualLoad&&t.fromLoad>0;
-  const how=howRow('Load',`Load is how hard your heart worked ${now?'today':'that day'}, 0 to ${LOAD_TOP}. Hard minutes count far more than easy ones, and lifting adds to it.`,
+  const how=howRow('Load',`Load is how hard your heart worked ${now?'today':'that day'}, 0 to ${LOAD_TOP}. Hard minutes count far more than easy ones, and lifting adds to it. A day’s Load also climbs faster through its first brisk minutes.`,
     drawn&&!b.updating&&data.sessions&&sharesSaid(k,data.sessions),drawn&&(usually?`Until the day ends, tonight’s sleep need counts at least a usual Load: ${plural(t.fromLoad,'minute')}.`
       :data.sleepMinutes&&`A Load of ${one(b.load)} adds ${plural(data.sleepMinutes,'minute')} to the sleep you need that night.`));
   if(b.updating){ // the last numbers: no advice from them

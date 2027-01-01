@@ -42,6 +42,11 @@ private func workout(
         fuel: fuel)
 }
 
+/// The Load of a day's effort points without the quick start, as a workout's own Load is worked out.
+private func slowly(_ row: BodyScores.Row) -> Double? {
+    row.effortPoints.map { BodyScores.squeeze($0, settings.load) }
+}
+
 /// Day 0 after `change`, with `nights` even days before it.
 private func judged(
     nights: Int = 40, log: TrainingLog = TrainingLog(age: 40), _ settings: ScoreSettings = settings,
@@ -425,14 +430,17 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
         // 60 minutes of 0.5 * 0.64 * e^(4 * 0.5) are 141.9 points.
         #expect(load { $0.heart = beats(from: 12, minutes: 60, bpm: 120) }.load == 9.9)
         // 30 minutes of 0.35 * 0.64 * e^(4 * 0.35) are 27.3 points.
-        #expect(load { $0.heart = beats(from: 12, minutes: 30, bpm: 102) }.load == 4.5)
+        let walk = load { $0.heart = beats(from: 12, minutes: 30, bpm: 102) }
+        // The quick start adds a little to a day that is only this walk.
+        #expect(slowly(walk) == 4.5 && walk.load == 4.8)
     }
 
     /// Day 0 with an hour at 102 bpm and this resting value of its own, after 40 days with the ones `before` gives.
     private func walked(own: Double?, _ before: (Int) -> Double?) -> Double? {
-        judged(before: { $1.resting = before($0) }) {
-            ($0.resting, $0.heart) = (own, beats(from: 12, minutes: 60, bpm: 102))
-        }.load
+        slowly(
+            judged(before: { $1.resting = before($0) }) {
+                ($0.resting, $0.heart) = (own, beats(from: 12, minutes: 60, bpm: 102))
+            })
     }
 
     @Test func restingIsTheMeanOfTheDaysBeforeAndNeverTheDaysOwnFirst() {
@@ -477,13 +485,14 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
         let sent = try #require(LiveReady.usuals(rows, days, log, settings: settings, calendar: calendar))
         #expect(sent.resting == 60 && sent.top == 180)
         #expect(rows.last?.load == 6.6)
-        #expect(BodyScores.load(ofLast: [last], [today], log, resting: 60, top: 180, settings) == 6.6)
+        let points = try #require(BodyScores.points(ofLast: [last], [today], log, resting: 60, top: 180, settings))
+        #expect(points == rows.last?.effortPoints && sent.points == points && BodyScores.squeeze(points, settings.load) == 6.6)
     }
 
     @Test func aMinuteUnderAQuarterOfTheWayEarnsNothing() {
         // The floor stays: 89 is just under a quarter of the way from 60 to 180, and 90 is on it.
-        #expect(load { $0.heart = beats(from: 12, minutes: 60, bpm: 89) }.load == 0)
-        #expect(load { $0.heart = beats(from: 12, minutes: 60, bpm: 90) }.load! > 0)
+        #expect(load { $0.heart = beats(from: 12, minutes: 60, bpm: 89) }.effortPoints == 0)
+        #expect(load { $0.heart = beats(from: 12, minutes: 60, bpm: 90) }.effortPoints! > 0)
     }
 
     @Test func liftingAloneCountsItsMinutesFromEitherSource() {
@@ -582,7 +591,7 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
         }
         // The same times not from the watch keep the pause rule.
         // The 6 minutes from the first tick to the end: 14.4 points are 3.0.
-        #expect(load(watched(to: 18, ticks: ticks, watch: false)) { _ in }.load! <= 3)
+        #expect(slowly(load(watched(to: 18, ticks: ticks, watch: false)) { _ in })! <= 3)
     }
 
     @Test func aWatchSessionStillLeavesOutOtherLongPauses() {
@@ -592,7 +601,7 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
         // Every set ticked on the phone hours later: the end is that tick, not the watch's.
         #expect(load(watched(to: 19.501, ticks: [19.5, 19.501])) { _ in }.load == nil)
         // Longer than any session: it was never ended.
-        #expect(load(watched(to: 21, ticks: [20.9])) { _ in }.load! <= 3)
+        #expect(slowly(load(watched(to: 21, ticks: [20.9])) { _ in })! <= 3)
     }
 
     @Test func aLongWaitAfterTheFirstSetCountsWhenTheRestAreTickedTogether() {
@@ -649,9 +658,11 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
     @Test func effortCountsForAWorkoutWithNoHeartRate() {
         let hard = load { $0.workouts = [workout(0, from: 12, minutes: 60, effort: 8)] }
         let walk = load { $0.workouts = [workout(0, from: 12, minutes: 30, "Walking", effort: 2)] }
-        #expect(hard.load! > 7 && walk.load! < 4 && walk.load! > 0)
+        #expect(hard.load! > 7 && slowly(walk)! < 4 && slowly(walk)! > 0)
+        // The walk by itself has no quick start. The day does.
+        #expect(walk.load! > slowly(walk)!)
         #expect(walk.workouts == [
-            .init(name: "Walking", load: walk.load, sets: nil, effort: 2, start: ms(0, 12), end: ms(0, 12.5))
+            .init(name: "Walking", load: slowly(walk), sets: nil, effort: 2, start: ms(0, 12), end: ms(0, 12.5))
         ])
     }
 
@@ -765,7 +776,8 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
     }
 
     @Test func aRestDayIsZeroAndADayWithNoReadingsIsNotKnown() {
-        #expect(load { $0.heart = beats(from: 0, minutes: 1440, bpm: 88) }.load == 0)
+        // 83 is just under a fifth of the way from 60 to 180, where the quick start begins.
+        #expect(load { $0.heart = beats(from: 0, minutes: 1440, bpm: 83) }.load == 0)
         #expect(load { _ in }.load == nil)
         #expect(load { $0.workouts = [workout(0, from: 12, minutes: 60)] }.load == nil)
     }
@@ -884,6 +896,84 @@ private struct MadeUp {
             record.resting = low + 6
             return record
         }
+    }
+}
+
+/// The quick start of a day's Load (`docs/body.md`, "Load"). Resting is 60 and the top 180: 84 is a fifth of the way.
+@Suite struct QuickStartTests {
+    private func walk(_ minutes: Int, _ bpm: Double, at hour: Double = 12) -> BodyScores.Row {
+        load { $0.heart = beats(from: hour, minutes: minutes, bpm: bpm) }
+    }
+
+    @Test func aQuietDayStaysNearZero() {
+        let quiet = load { $0.heart = beats(from: 7, minutes: 900, bpm: 80) }
+        #expect(quiet.load == 0 && quiet.effortPoints == 0)
+        // A few minutes just over a fifth of the way are almost nothing.
+        #expect(walk(3, 86).load! < 0.5)
+    }
+
+    @Test func aFewBriskMinutesReachThreeToFour() {
+        for row in [walk(5, 102), walk(5, 114), walk(10, 102)] {
+            #expect(row.load! >= 3 && row.load! <= 4.2 && slowly(row)! < row.load!)
+        }
+    }
+
+    @Test func aHardDayChangesLittle() {
+        for row in [walk(60, 156), walk(45, 144), load { $0.heart = beats(from: 12, minutes: 150, bpm: 132) }] {
+            #expect(row.load! >= slowly(row)! && row.load! - slowly(row)! <= 0.1)
+        }
+    }
+
+    @Test func twentyOneIsStillTheEnd() {
+        #expect(walk(900, 176, at: 6).load == 21)
+    }
+
+    @Test func aMinuteCountsEvenlyFromAFifthToThreeTenths() {
+        // Half of the way up: half of its points. 90 is a quarter of the way.
+        let points = BodyScores.points(0.25, settings.load) * 10
+        let expected = BodyScores.dayLoad(points, soft: points / 2, settings.load)
+        #expect(walk(10, 90).load == expected && walk(10, 90).effortPoints == points)
+    }
+
+    @Test func minutesOfANightOrANapCountOnlyWithoutTheQuickStart() {
+        let awake = walk(10, 96, at: 12)
+        // The night ends at 7 AM.
+        let asleep = walk(10, 96, at: 2)
+        #expect(asleep.load == slowly(asleep) && awake.load! > asleep.load!)
+        let napped = load {
+            $0.heart = beats(from: 13, minutes: 10, bpm: 96)
+            $0.naps = [.init(start: ms(0, 12.9), end: ms(0, 13.5), asleep: 1800)]
+        }
+        #expect(napped.load == asleep.load)
+    }
+
+    @Test func thePackSendsTheDaysLoadAndThePhonesOwn() throws {
+        let row = walk(5, 114)
+        let body = try #require(PackBody.make([row], settings: settings))
+        #expect(body.load?.value == row.load)
+    }
+
+    @Test func theLiveNumbersUsualHasNoQuickStart() throws {
+        let days = (-40...0).map { n -> BodyDays.Day in
+            var day = usualDay(n)
+            (day.resting, day.heart) = (60, beats(from: 12, minutes: 5, bpm: 114))
+            return day
+        }
+        let rows = BodyScores.rows(
+            days, TrainingLog(age: 40), from: date(-30), through: today, settings: settings, calendar: calendar)
+        let sent = try #require(
+            LiveReady.usuals(rows, days, TrainingLog(age: 40), settings: settings, calendar: calendar))
+        let row = try #require(rows.first)
+        // The usual of the Load he sees is the higher one.
+        #expect(sent.load == slowly(row) && sent.load! + 1 < row.load!)
+    }
+
+    @Test func aWorkoutsOwnLoadHasNoQuickStart() {
+        let row = load {
+            $0.heart = beats(from: 12, minutes: 10, bpm: 102)
+            $0.workouts = [workout(0, from: 12, minutes: 10, "Walking")]
+        }
+        #expect(row.workouts[0].load == slowly(row) && row.load! > row.workouts[0].load!)
     }
 }
 

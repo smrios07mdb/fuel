@@ -13,6 +13,8 @@ private let midnight = Date(timeIntervalSince1970: 1_893_456_000)
 private let today = "2030-01-01"
 
 private func at(_ hour: Double) -> Date { midnight + hour * 3600 }
+/// The effort points behind a Load on the curve without the quick start.
+func effortPoints(_ load: Double) -> Double { 13 * (exp(load / 4) - 1) }
 private func ms(_ hour: Double) -> Double { at(hour).timeIntervalSince1970 * 1000 }
 
 /// The morning and the usuals from the phone, everything at its usual: awake at 7, Load 9 and 500 active kcal a day, heart
@@ -281,8 +283,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         let calories = { soFar(day(nil, active: $0)) { $0.load = nil } }
         #expect(near(calories(0), 0) && near(calories(250), -0.04) && near(calories(500), -0.16))
         #expect(near(calories(1000), -0.64) && near(calories(1250), -1) && near(calories(5000), -1))
-        var body = morning()
-        body.load = .init(day: "2030-01-01", value: 18)
+        var body = morning { $0.points = effortPoints(18) }
         // Load at twice and calories at half of usual: 0.6 of the one and 0.4 of the other.
         #expect(near(live(body, day(nil, active: 250))?.activity.readings["today"], -0.3136))
         // Alone, either has the whole weight.
@@ -329,16 +330,29 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         #expect(WorkoutStore.Own(underWay: ms(19)).began(now: at(18), settings) == nil)
     }
 
+    @Test func theQuickStartOfTheDaysLoadTakesNothingFromIt() {
+        // 5 brisk minutes, which the Load he sees counts for more (`docs/body.md`, "Load").
+        let points = BodyScores.points(0.48, settings.load) * 5
+        let plain = BodyScores.squeeze(points, settings.load)
+        let seen = BodyScores.dayLoad(points, soft: points, settings.load)
+        #expect(seen > plain + 1)
+        var body = morning { $0.points = points }
+        body.load = .init(day: today, value: seen)
+        #expect(near(live(body, nil)?.activity.readings["today"], -pow(plain / 9 / 2.5, 2)))
+    }
+
     @Test func thePhonesLoadCountsWhenItIsHigher() {
         var body = morning()
         let small = day(pottering(to: 21))
         let own = live(body, small)!.activity.number
-        body.load = .init(day: today, value: 9)
+        body.live?.points = effortPoints(9)
         #expect(near(live(body, small)?.activity.number, -0.16) && near(live(body, nil)?.activity.number, -0.16))
-        body.load = .init(day: "2029-12-31", value: 18)
-        #expect(live(body, small)?.activity.number == own && live(body, nil)?.activity.number == 0)
-        body.load = .init(day: today, value: 0.1)
+        body.live?.points = effortPoints(0.1)
         #expect(live(body, small)?.activity.number == own)
+        // The Load he sees has the quick start. It is never counted.
+        body.live?.points = nil
+        body.load = .init(day: today, value: 18)
+        #expect(live(body, small)?.activity.number == own && live(body, nil)?.activity.number == 0)
     }
 }
 
@@ -712,16 +726,12 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
     @Test func effortAfterMidnightIsInTheMorningNumberAlready() {
         let night = (0..<120).map { BodyDays.Beat(at: midnight + Double($0) * 60, bpm: 140) }
         let danced = day(night + pottering(to: 21), workouts: [trained(0, 2, "Dance")])
-        var body = morning { $0.loadAtWake = 15 }
-        body.load = .init(day: today, value: 15)
+        var body = morning { ($0.points, $0.pointsAtWake) = (effortPoints(15), effortPoints(15)) }
         #expect(live(body, day(night, workouts: [trained(0, 2, "Dance")], to: 7), at: 7)?.activity.number == 0)
         #expect(live(body, danced)?.activity == live(morning(), day(pottering(to: 21)))?.activity)
-        // The phone's later Load costs what it would have after a quiet night.
-        let rules = settings.load
-        let points = 13 * (exp(15 / 4.0) - 1) + 13 * (exp(9 / 4.0) - 1)
-        body.load?.value = BodyScores.squeeze(points, rules)
-        #expect(abs(BodyScores.load(body.load!.value, without: 15, rules) - 9) <= 0.3)
-        #expect(BodyScores.load(9, without: 0, rules) == 9 && BodyScores.load(9, without: 10, rules) == 0)
+        // The phone's later points cost what they would have after a quiet night.
+        body.live?.points = effortPoints(15) + effortPoints(9)
+        #expect(near(live(body, nil)?.activity.number, -0.16))
     }
 }
 
@@ -943,6 +953,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
             return row
         }
         change(&rows)
+        for n in rows.indices { rows[n].effortPoints = rows[n].load.map(effortPoints) }
         return rows
     }
 
@@ -1019,7 +1030,9 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         (rows[10].load, rows[10].sleep, rows[10].hrv) = (21, 0, 900)
         (rows[40].asleep, rows[40].sleep, rows[40].hrv) = (3.9 * 3600, 10, 5)
         func usuals() -> PackBody.Live? {
-            LiveReady.usuals(rows, [], TrainingLog(age: 40), settings: settings, calendar: calendar)
+            var counted = rows
+            for n in counted.indices { counted[n].effortPoints = counted[n].load.map(effortPoints) }
+            return LiveReady.usuals(counted, [], TrainingLog(age: 40), settings: settings, calendar: calendar)
         }
         let live = try #require(usuals())
         #expect(live.load == 5 && live.sleep == 80 && live.night?.hrv == .init(value: 60, mean: 60, spread: 0))
@@ -1097,9 +1110,9 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         let phone = BodyScores.rows(
             days, TrainingLog(age: 40), from: midnight, through: midnight, settings: settings, calendar: calendar)[0]
         let live = LiveReady.usuals(rows, days, TrainingLog(age: 40), settings: settings, calendar: calendar)!
-        let own = BodyScores.load(
+        let own = BodyScores.points(
             ofLast: [watch.day], [midnight], resting: live.resting!, top: live.top!, settings)
-        #expect(own != nil && own == phone.load)
+        #expect(own != nil && own == phone.effortPoints)
     }
     @Test func thePhoneSendsTheLoadHeWokeWith() {
         let rows = rows()
