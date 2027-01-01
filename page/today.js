@@ -292,7 +292,7 @@ function cellPaint(colour,card){
     :{fill:'white',edge:'ink',ink:'ink',cap:'white',capEdge:'ink',none:true};
   return {fill:colour,edge:c.line,ink:'ink',cap:'white',capEdge:'ink',near:!!(c.near&&c.near.includes(colour))}; // the cap is white, so its line stays ink
 }
-const cellFill=(y,high,colour,cls='')=>`<rect${cls} x="-10" y="${at2(y)}" width="76" height="${high}" style="fill:var(--${colour})"/>`;
+const cellFill=(y,high,colour,cls='')=>`<rect${cls} x="-10" y="${at2(y)}" width="76" height="${high}" style="fill:var(--${colour});stroke:none"/>`; // a chart's line on a rect would cross Tor
 /* the body, cut to its outline. pale and level: Load under its aim and a medium Sleep are pale, and have their colour from
    level down */
 function cellBody(d,p,line,pale,level=-10){

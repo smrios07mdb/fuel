@@ -229,12 +229,16 @@ test('Tor in the charts is lime, half full or melted, with no arms, and so are t
   const tors = root => page.locator(`${root} g.tor`).evaluateAll(all => all.map(g => [getComputedStyle(g.querySelector('.lit, .blob')).fill, !!g.querySelector('.lit')]));
   const week = [LIME, LIME, LIME, RED, LIME, LIME, LIME].map((c, i) => [rgb(c), i === 2]); // the third day is half full
   expect(await tors('.atpweek')).toEqual(week);
+  // neither colour of the half full one has a line of its own: the chart's line on a rect would cross his middle
+  const lines = root => page.locator(`${root} g.tor rect`).evaluateAll(all => all.map(r => getComputedStyle(r).stroke));
+  expect(await lines('.atpweek')).toEqual(['none', 'none']);
   await expect(page.locator('.atpweek .arms')).toHaveCount(0);
   expect((await page.locator('.atpweek g.tor').first().boundingBox()).width).toBeCloseTo(26, 0);
   await page.getByRole('button', { name: 'Week, month and 6 months' }).click();
   await expect.poll(() => phone.spans.at(-1)).toBe('week');
   await phone.answerWeek(bodyWeek(TODAY));
   expect(await tors('.wkchart')).toEqual(week);
+  expect(await lines('.wkchart')).toEqual(['none', 'none']);
   await expect(page.locator('.wkchart .arms')).toHaveCount(0);
   // the key: lime, half a dot with white above, and red
   const keys = () => page.locator('.legend i.round').evaluateAll(all => all.map(i => getComputedStyle(i)).map(c => c.backgroundImage === 'none' ? c.backgroundColor : c.backgroundImage));

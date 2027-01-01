@@ -54,8 +54,8 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
             public var spreads, leastPoints: Double
         }
 
-        /// Where the Sleep cell changes colour (`docs/three-cells.md`, "Sleep"): blue from `good` up, orange from
-        /// `medium` up, red under it. From `sparks` up a good night has two sparks. They are in no score.
+        /// Where the Sleep cell changes colour (`docs/three-cells.md`, "Sleep"): blue from `good` up, half full of
+        /// blue from `medium` up, red under it. From `sparks` up a good night has two sparks. They are in no score.
         public struct Steps: Codable, Equatable, Sendable {
             public var good, medium, sparks: Double
 
