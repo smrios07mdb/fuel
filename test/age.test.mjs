@@ -266,6 +266,16 @@ test('the headline speaks of habits and readings when the level is larger than e
   assert.match(words(app.screen()), /[a-z.] Lifting takes off the most: 1\.2 years\./);
 });
 
+test('a headline with two names speaks of habits and readings when the level takes more than the second', async () => {
+  const inputs = bodyAgeReply(WEEK).inputs.map(n => (n.id === 'resting' ? { ...n, years: -1 } : n));
+  const app = await open(bodyAgeReply(WEEK, { inputs, levelYears: -1.1 }));
+  assert.match(words(app.screen()), /Of your habits and readings, lifting and resting heart rate take off the most\./);
+  for (const levelYears of [-1, -0.9, 1.1]) {
+    app.answer(bodyAgeReply(WEEK, { inputs, levelYears }));
+    assert.match(words(app.screen()), /[a-z.] Lifting and resting heart rate take off the most\./);
+  }
+});
+
 test('“Level set” is said only when the level was saved', () => {
   const storage = memoryStorage(), app = phone(storage), said = () => words(app.run("$('#toast').innerHTML"));
   const restore = fillUp(storage);
