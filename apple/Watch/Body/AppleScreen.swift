@@ -56,16 +56,16 @@ struct AppleScreen: View {
 
     private var entry: some View {
         // The sleep score or Undo is always under the three parts, so the foot fades to say there is more. At the top
-        // of the list the fade is all under the Sleep row, in both looks.
+        // of the list the fade is under the words of the Sleep row, on one line or two, in both looks.
         let fade: CGFloat = 6
         return VStack(spacing: 0) {
             AppleBack(name: "Body", action: close)
                 // The part that can be tapped reaches a little over the box, which takes no taps.
-                .padding(.bottom, -12)
+                .padding(.bottom, -14)
                 .zIndex(1)
             // Back from a list it is built anew, at the top: the number and the three rows all show there.
             ScrollView {
-                VStack(spacing: 3) {
+                VStack(spacing: 2) {
                     box
                     ForEach(ApplePart.allCases, id: \.self) { part in row(part) }
                     if first { sleepField }
@@ -101,7 +101,7 @@ struct AppleScreen: View {
         .lineLimit(1)
         .padding(.leading, 12).padding(.trailing, 20)
         .frame(maxWidth: .infinity)
-        .frame(height: 46)
+        .frame(height: 42)
         .background(on ? .lime : look.card, in: shape)
         .overlay(shape.strokeBorder(edge(mine), lineWidth: width(mine)))
         .overlay(alignment: .trailing) {
@@ -129,7 +129,8 @@ struct AppleScreen: View {
     private func edge(_ mine: Bool) -> Color { mine && look == .black ? .lime : look.line }
     private func width(_ mine: Bool) -> CGFloat { look == .light ? 2 : mine ? 3 : 1 }
 
-    /// One of the three parts: its word, with its heading as an arrow and a colour. A tap opens its list.
+    /// One of the three parts: its word, with its heading as an arrow and a colour. A tap opens its list. A word too
+    /// long to stand beside the part's name goes under it.
     private func row(_ part: ApplePart) -> some View {
         let mark = answers.mark(part), said = answers.said(part)
         let set = mark != nil || answers.word(part) != nil
@@ -142,12 +143,23 @@ struct AppleScreen: View {
         return Button {
             picking = part
         } label: {
+            let name = Text(part.name).font(Type.sans(14))
+                .foregroundStyle(fill != nil ? .inkOnColour : look.muted)
+            let word = Text(said).font(Type.sans(14, set ? .bold : .regular))
+                .foregroundStyle(fill != nil ? .ink : set ? look.text : look.muted)
             HStack(spacing: 5) {
-                Text(part.name).font(Type.sans(14))
-                    .foregroundStyle(fill != nil ? .inkOnColour : look.muted)
-                Spacer(minLength: 0)
-                Text(said).font(Type.sans(14, set ? .bold : .regular))
-                    .foregroundStyle(fill != nil ? .ink : set ? look.text : look.muted)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 5) {
+                        name
+                        Spacer(minLength: 0)
+                        word
+                    }
+                    VStack(alignment: .leading, spacing: -2) {
+                        name
+                        word
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 if heading != nil {
                     Image(systemName: mark == .raising ? "arrow.up" : "arrow.down")
                         .font(.system(size: 14, weight: .bold)).foregroundStyle(Color.ink)
@@ -326,9 +338,12 @@ private struct ApplePartList: View {
     private func line(_ name: String, picked: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             card(fill: nil, picked: picked) {
-                HStack(spacing: 5) {
+                // No gap beside the spacer's own: "Higher than usual" in bold needs the room beside the checkmark.
+                HStack(spacing: 0) {
+                    // Two lines on a watch narrower than the Ultra, where the longest words do not fit on one.
                     Text(name).font(Type.sans(16, picked ? .bold : .medium)).foregroundStyle(look.text)
-                    Spacer(minLength: 0)
+                        .lineLimit(2)
+                    Spacer(minLength: 5)
                     if picked {
                         Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(look.text)
                     }

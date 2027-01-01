@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import FuelCore
+@testable import fuel_compare
 
 // Apple's score beside ours: saving, undo, the way to the phone, the average and the file. Every number is made up.
 
@@ -110,12 +111,16 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
         }
     }
 
-    @Test func eachPartHasApplesWordsFromBestToWorstThenOther() {
+    @Test func eachPartHasApplesWordsThenOther() {
         #expect(ApplePart.allCases.map(\.name) == ["Fitness", "Vitals", "Sleep"])
-        #expect(ApplePart.fitness.words.map(\.name) == ["Reduced", "Steady", "Increased", "Other"])
+        #expect(ApplePart.fitness.words.map(\.name) == ["Lower than usual", "Steady", "Higher than usual", "Other"])
+        // They mean what Reduced and Increased meant, so a score saved with those reads the same.
+        #expect(ApplePart.fitness.words.map(\.id) == ["reduced", "steady", "increased", "other"])
         #expect(ApplePart.vitals.words.map(\.name) == ["Favorable", "Typical", "Slightly Off", "Notably Off", "Other"])
-        #expect(ApplePart.sleep.words.map(\.name) == ["Very High", "High", "OK", "Low", "Very Low", "Other"])
-        #expect(ApplePart.sleep.words.map(\.id) == ["veryHigh", "high", "ok", "low", "veryLow", "other"])
+        #expect(ApplePart.sleep.words.map(\.name) == ["Higher than usual", "About usual", "Lower than usual", "Other"])
+        #expect(ApplePart.sleep.words.map(\.id) == ["aboveUsual", "aboutUsual", "belowUsual", "other"])
+        // A level is not a comparison: none of the old Sleep ids comes back.
+        #expect(Set(ApplePart.sleep.words.map(\.id)).isDisjoint(with: ["veryHigh", "high", "ok", "low", "veryLow"]))
     }
 
     @Test func aWordAndAHeadingAreApart() {
@@ -128,12 +133,12 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
         #expect(answers.said(.fitness) == "Steady" && answers.mark(.fitness) == .lowering)
         answers.tap(.raising, of: .fitness)
         #expect(answers.said(.fitness) == "Steady" && answers.mark(.fitness) == .raising)
-        answers.pick("ok", of: .sleep)
-        #expect(answers.mark(.sleep) == nil && answers.said(.sleep) == "OK")
+        answers.pick("aboutUsual", of: .sleep)
+        #expect(answers.mark(.sleep) == nil && answers.said(.sleep) == "About usual")
         // Again takes each away.
         answers.tap(.raising, of: .fitness)
         answers.pick("steady", of: .fitness)
-        answers.pick("ok", of: .sleep)
+        answers.pick("aboutUsual", of: .sleep)
         #expect(answers == AppleAnswers())
         // A part is its own.
         answers.pick("typical", of: .vitals)
@@ -177,6 +182,23 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
             #expect(kept.marks == .init(activity: .raising, sleep: .notShown) && kept.words == nil)
             let file = try #require(try AppleShare.make(folder: pair.phoneFolder, now: noon, calendar: calendar))
             #expect(file.scores == [kept])
+        }
+    }
+
+    /// A watch app from before Jan 1, 2027 sends Sleep as a level, and a newer one sends how it compares with usual. The
+    /// phone, the file and `fuel-compare` take each as it is.
+    @Test func theOldWordsAndTheNewOnesAreBothKeptAsTheyCame() throws {
+        try withPair { pair in
+            let old = Entry.apple(
+                6, words: .init(activity: "increased", sleep: "high"), ours: nil, at: noon, timeZone: utc, id: "w1")
+            let new = Entry.apple(
+                6, words: .init(activity: "increased", sleep: "aboveUsual"), ours: nil, at: noon + 60, timeZone: utc,
+                id: "w2")
+            for entry in [old, new] { try pair.inbox.receive(entry.data()) }
+            try pair.scores.take(from: pair.inbox, now: noon + 120)
+            #expect(try pair.scores.scores() == [old, new])
+            let file = try #require(try AppleShare.make(folder: pair.phoneFolder, now: noon, calendar: calendar))
+            #expect(try AppleFile(file.data()).scores.map(\.words) == [old.words, new.words])
         }
     }
 
