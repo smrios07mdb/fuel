@@ -180,13 +180,14 @@ function ageHrv(a){
 const lowerName=name=>name[1]===name[1].toLowerCase()?name[0].toLowerCase()+name.slice(1):name; // VO2 max keeps its capitals
 const bySize=list=>[...list].sort((a,b)=>(isNum(b.years)?Math.abs(b.years):-1)-(isNum(a.years)?Math.abs(a.years):-1));
 /* level: what the level from his band adds. Its row is in the list but is no habit, so the line says what it speaks of
-   when the level is the larger */
+   when the level is the larger, or when it takes more than the second one named */
 function ageLead(rows,level){
   const [a,b]=rows.filter(n=>isNum(n.years)),name=n=>AGE_ROWS[n.id].name;
   if(!a||!a.years)return level?'Every habit and reading is on its target.':'Every one is on its target.';
-  const line=a.years<0&&b&&b.years<0&&a.years-b.years>-.5?`${name(a)} and ${lowerName(name(b))} take off the most.`
+  const two=a.years<0&&b&&b.years<0&&a.years-b.years>-.5;
+  const line=two?`${name(a)} and ${lowerName(name(b))} take off the most.`
     :`${name(a)} ${a.years<0?'takes off':'adds'} the most: ${Math.abs(a.years).toFixed(1)} years.`;
-  return Math.abs(level||0)>Math.abs(a.years)?'Of your habits and readings, '+lowerName(line):line;
+  return Math.abs(level||0)>Math.abs(a.years)||two&&level<b.years?'Of your habits and readings, '+lowerName(line):line;
 }
 function ageMoves(a){
   const rows=bySize(a.inputs),counted=rows.filter(n=>isNum(n.years)),rest=rows.filter(n=>!isNum(n.years));
