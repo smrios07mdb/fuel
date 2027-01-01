@@ -179,8 +179,8 @@ if (want('6')) {
 
 /* ---------- clearer eyes ---------- */
 if (want('7')) {
-  const eyes = async clear => { const figs = []; for (const c of [1, 2, 3]) figs.push([NAMES[c], await made(c, "strip('night', mSleep('medium', 96) + mTor('medium', 96, { arms: false }) + SPLIT + mSleep('medium', 57) + mTor('medium', 57, { arms: false }) + SPLIT + mTor('good', 26, { arms: false, n: '', line: 1.8 }) + mTor('medium', 26, { arms: false, n: '', line: 1.8 }) + mTor('bad', 26, { arms: false, n: '', line: 1.8 }))", { clear })]); figs.push(['One color', await made(3, "strip('lock', levels(57, { one: true }), 'tight')", { clear })]); return figs; };
-  await sheet('7-clearer-eyes', 'Clearer eyes for medium', 'The half-open eye gets a lid line, wider than the eye. At 96 and 57 wide, then Tor at 26 as good, medium and bad, then the three levels in one color.', [
+  const eyes = async clear => { const figs = []; for (const c of [1, 2, 3]) figs.push([NAMES[c], await made(c, "strip('night', mSleep('medium', 96) + mTor('medium', 96, { arms: false }) + SPLIT + mSleep('medium', 57) + mTor('medium', 57, { arms: false }) + SPLIT + mTor('good', 26, { arms: false, n: '', line: 1.8 }) + mTor('medium', 26, { arms: false, n: '', line: 1.8 }) + mTor('bad', 26, { arms: false, n: '', line: 1.8 }))", { clear })]); figs.push(['One color, choices 1 and 2', await made(2, "strip('lock', levels(57, { one: true }), 'tight')", { clear })]); figs.push(['One color, choice 3', await made(3, "strip('lock', levels(57, { one: true }), 'tight')", { clear })]); return figs; };
+  await sheet('7-clearer-eyes', 'Clearer eyes for medium', 'The half-open eye gets a lid line, wider than the eye. At 96 and 57 wide, then Tor at 26 as good, medium and bad. The two panels on the right are the three levels in one color.', [
     { head: 'The eyes as they are', figs: await eyes(false) },
     { head: 'With a lid line', figs: await eyes(true) },
   ]);

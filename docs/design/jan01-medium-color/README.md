@@ -43,7 +43,7 @@ Two colors with two meanings should be 30 or more apart in CIE Lab. That is the 
 
 What the numbers say:
 
-- **Orange is far from everything.** That is what a softer color gives up. Every faded color is nearer to good than orange is: 31 to 55, where orange has 80 and 116.
+- **Orange is far from everything.** That is what a softer color gives up. Every faded color that keeps its cell's own hue is nearer to good than orange is: 31 to 55, where orange has 80 and 116. Choice 2's Sleep is the exception, at 97, since a green Sleep is far from a blue one.
 - **A pale blue has no room.** Sleep's blue is already a light color. Blue and white are only 51 apart, so no pale blue can be 30 from both. At 31 from blue it is 20 from a white cell with no score, and 11 from the Soft light card.
 - **Only muddy colors pass every test in Sleep's own blue or Tor's own lime**: an olive and a slate. Sergio ruled those out on Dec 30, 2026: "Most of the black, brown, cocoa, etc are terrible colors for these. I want something fun and pretty".
 - **One light green passes every test.** `#C9FD99` was found by a search over light greens between lime and Spring green. It is 38 from lime, 97 from blue, and 30 or more from each card, each Load color and each pale Load.
@@ -136,7 +136,7 @@ Each card is a medium day with Load under its aim. Load is pale then, with its c
 The medium eye is a half circle, 5.2 wide in the box of 56. At 26 wide it is just over 2 px. With less color to lean on, it gets a lid line: a straight ink line across its top, 7.6 long and 1.9 thick, on Tor and on Sleep.
 
 - At 26 wide the medium eyes become two short dashes, where good has two dots and bad two thin curves.
-- In one color it is the only sign of medium in choices 1 and 2, and the lid line makes it plainer.
+- In one color it is the only sign of medium in choices 1 and 2, and the lid line makes it plainer. The picture has a panel for them and one for choice 3, which has its dimmer upper part as well.
 - **Recommended with any choice.** The arms stay as they are: hands on his hips is already unlike flexing and hanging.
 
 ## 8. The live number
@@ -149,7 +149,7 @@ The live number has four ranges (`docs/body.md`, "The four ranges of the live nu
 | --- | --- | --- | --- |
 | Charged | 75 to 100 | lime, eyes open, two sparks | the same |
 | Steady | 45 to 74 | lime, eyes open | the same |
-| Low | 15 to 44 | orange on the iPhone, sun on the watch, eyes half shut | faded green, eyes half shut with the lid line |
+| Low | 15 to 44 | orange, on the iPhone and on the watch, eyes half shut. Only the band word beside him on the watch face is sun | faded green, eyes half shut with the lid line. The band word is faded green too |
 | Empty | 0 to 14 | red, eyes shut | the same |
 
 Charged and Steady are still told apart by the sparks alone, as today.
@@ -167,7 +167,7 @@ With choice 2. Nothing else in the app uses the orange of the cells.
 | The dots of a month and of 6 months | orange | faded green |
 | The key under those charts, "ease off" | an orange dot | a faded green dot |
 | The band word on the watch face's rectangle, "Ease off" | sun text on a dark face, not orange | faded green text. Go stays lime and Rest stays coral |
-| The live number in Low, on the watch | sun | faded green |
+| The live number in Low, on the watch | Tor is orange, as on the iPhone. The band word beside him is sun (the row above) | Tor and the word are faded green |
 | The dot beside "This morning 48", once the live number is on the iPhone (`docs/design/jan01-live-atp-iphone`) | orange | faded green |
 | The example in Settings, under "Colors" | shows a good day | no change |
 | The Lock Screen, a tinted Home Screen and a tinted watch face | one color | no change, but for the lid line |
@@ -183,7 +183,7 @@ The faded green is 15.8 to 1 under ink, and 18.0 to 1 as text on black. It is 1.
 - It is what Sergio asked for: a faded lime and green, with the eyes and the arms, and only red kept.
 - It passes every distance test. Choices 1 and 3 each fail on the Soft light card and beside Load's pale tints.
 - It is one color with one meaning. A faded green cell says medium on Sleep and on Tor, as orange does today.
-- It is the smallest build: one value changes, and no drawing code.
+- It is the smallest build. The color is one value. The lid line is a small drawing change, in the page and in the one eye function the iPhone widgets and the watch share.
 
 What it gives up, said plainly:
 
@@ -195,8 +195,8 @@ What it gives up, said plainly:
 
 Each is one pull request. They wait for Sergio's pick. These are written for choice 2.
 
-1. **Rules first.** In `docs/three-cells.md`: the tables of "What he picked", "Sleep", "Tor's arms" and "Every colour, in one place" say faded green `#C9FD99` for medium, in place of orange, and "The finish and the colours" gets the lid line. The same words in `docs/today-health.md`, `docs/look.md`, `docs/widgets.md`, `docs/widget-cells.md` and `docs/body.md`, where the band word and the live number's Low go from sun to faded green.
-2. **The color in FuelCore.** In `Face/CellLook.swift`, the medium color becomes faded green under a name of its own, and `orange` goes. `BodyFace.Band.colour` in `apple/Watch/Look/Look.swift` takes it for Ease off, in place of sun. The lid line in the half-open eyes of `Face/Tor.swift` and `Face/Mito.swift`. FuelCore's tests of the cell colors run on the new value.
+1. **Rules first.** In `docs/three-cells.md`: every place that says orange for medium says faded green `#C9FD99`. That is the tables of "What he picked", "Sleep", "Tor's arms" and "Every colour, in one place", and the words of "The pages behind the cells", "The charts of Sleep and Load" and "The two choices", and "The finish and the colours" gets the lid line. The same words in `docs/today-health.md`, `docs/look.md`, `docs/widgets.md`, `docs/widget-cells.md` and `docs/body.md`, where the band word and the live number's Low go from sun to faded green.
+2. **The color in FuelCore, and the eyes.** In `Face/CellLook.swift`, the medium color becomes faded green under a name of its own, and `orange` goes. `BodyFace.Band.colour` in `apple/Watch/Look/Look.swift` takes it for Ease off, in place of sun. The lid line goes in the half-open case of the eye function in `apple/Widget/TorPart.swift`, which draws the eyes of Tor and, through `CellParts.swift`, of Sleep. `Face/Tor.swift` and `Face/Mito.swift` only say which eyes a cell has, and do not change. FuelCore's tests of the cell colors run on the new value.
 3. **The page.** In `page/style.css` the token `--orange` becomes a token named for what it says, with the new value. `SLEEP_LOOK` and `TOR_LOOK` in `page/today.js`, the dots and the key in `page/today.css`, and the half-open eye in `torShapes` and `cellEyes` follow. `docs/three-cells/source/barbell.py` gets the new named value, since `test/today.test.mjs` holds the page's tokens to it, and the browser test of `docs/look.md` holds the new token.
 4. **Pictures of the built screens.** `bash docs/widgets/source/render.sh` and `bash docs/three-cells/source/built.sh` draw the widgets and the cells again. Then one look at the watch itself, in Black and Light.
 
