@@ -53,13 +53,13 @@ public struct AppleReading: Equatable, Sendable {
 
     // MARK: The two cards
 
-    /// Apple's words for the four ranges of Readiness (`docs/body.md`, "What Apple says its readiness score counts"). One
-    /// that says another range than the number means that the number was misread.
+    /// Apple's words for the four ranges of Readiness (`docs/body.md`, "What Apple says its readiness score counts"). The
+    /// card must have exactly one, and the number must be in its range: with none there is nothing to check it against.
     private static let ranges = [("recover", 0...1), ("pace yourself", 2...4), ("ready", 5...7), ("go for it", 8...10)]
 
     private static func agrees(_ score: Int, _ card: String) -> Bool {
         let said = ranges.filter { card.firstMatch(of: try! Regex("\\b\($0.0)\\b")) != nil }
-        return said.allSatisfy { $0.1.contains(score) }
+        return said.count == 1 && said[0].1.contains(score)
     }
 
     /// The names of cards among the lines. One starts a line, after no more than an icon that was read as a sign, or stands
@@ -109,6 +109,9 @@ public struct AppleReading: Equatable, Sendable {
             .map { (place($0, among: names, foot: foot), $0.y + $0.height) }
     }
 
+    /// How much higher than all other lines on its card a score is. It was 1.34 times and more on the made-up pictures.
+    private static let large = 1.3
+
     /// The number on the card with this name. Nil when there is none, or more than one that it could be.
     private static func number(
         _ name: String, in lines: [Line], _ range: ClosedRange<Int>, agrees: (Int, String) -> Bool
@@ -137,6 +140,10 @@ public struct AppleReading: Equatable, Sendable {
             // The score is the largest by far. A date or the ends of a scale are small.
             numbers.sort { $0.word.height > $1.word.height }
             guard let first = numbers.first else { continue }
+            // With the score itself missed, a date or "last 6 days" can be all that is left. Words on one line have the
+            // height of that line, so only the other lines tell how high small text is.
+            let others = lines.filter { !$0.words.contains(first.word) }.flatMap(\.words).filter(card.contains)
+            guard first.word.height >= large * (others + [own]).map(\.height).max()! else { continue }
             if numbers.count > 1, numbers[1].word.height * 1.4 > first.word.height { return nil }
             guard let value = first.value, range.contains(value), agrees(value, said.joined(separator: " ")) else {
                 return nil
@@ -211,41 +218,44 @@ public struct AppleReading: Equatable, Sendable {
         return rows.flatMap { $0.sorted { $0.words[0].x < $1.words[0].x } }
     }
 
-    /// What each of Apple's words looks like in its line, and the lines seen so far (`docs/body.md`, "Apple's words").
-    private static func known(_ part: ApplePart) -> (words: [(id: String, says: String)], lines: [String]) {
+    /// What each of Apple's words looks like in its line, and how a line can start before it (`docs/body.md`, "Apple's
+    /// words").
+    private static func known(_ part: ApplePart) -> (words: [(id: String, says: [String])], starts: [String]) {
         switch part {
         case .fitness:
             (
-                [("reduced", "lower ?than usual"), ("steady", "steady"), ("increased", "higher ?than usual")],
-                [
-                    "your activity has been lower than usual over the past few days",
-                    "your activity has been steady over the past week",
-                ]
+                [("reduced", ["lower than usual"]), ("steady", ["steady"]), ("increased", ["higher than usual"])],
+                ["your activity has been "]
             )
         case .vitals:
             (
                 [
-                    ("favorable", "favorable"), ("typical", "typical"), ("slightlyOff", "slightly ?off"),
-                    ("notablyOff", "notably ?off"),
-                ], ["overnight"]
+                    ("favorable", ["favorable"]), ("typical", ["typical"]), ("slightlyOff", ["slightly off"]),
+                    ("notablyOff", ["notably off"]),
+                ], ["overnight ", "overnight vitals were "]
             )
         case .sleep:
             (
                 [
-                    ("aboveUsual", "higher ?than usual"), ("aboutUsual", "about ?(as )?usual"),
-                    ("belowUsual", "lower ?than usual"),
-                ], ["recent sleep score average has been higher than usual"]
+                    ("aboveUsual", ["higher than usual"]), ("aboutUsual", ["about usual", "about as usual"]),
+                    ("belowUsual", ["lower than usual"]),
+                ], ["recent sleep score average has been "]
             )
         }
     }
 
-    /// Nil with no line, or one that the foot of the picture cut off. A line that is not known is Other.
+    /// Nil with no line, or one that the foot of the picture cut off before its word was whole. A line that is not known
+    /// is Other.
     private static func word(_ text: String, of part: ApplePart) -> String? {
         let said = text.lowercased().split { !$0.isLetter }.joined(separator: " ")
         guard !said.isEmpty else { return nil }
-        let (words, lines) = known(part)
-        let found = words.filter { said.firstMatch(of: try! Regex("\\b\($0.says)\\b")) != nil }
+        let (words, starts) = known(part)
+        // Vision sometimes leaves out a space.
+        let found = words.filter { word in
+            word.says.contains { said.firstMatch(of: try! Regex("\\b\($0.replacing(" ", with: " ?"))\\b")) != nil }
+        }
         if found.count == 1, said.firstMatch(of: /\b(not|no longer)\b/) == nil { return found[0].id }
-        return found.isEmpty && lines.contains { $0.hasPrefix(said) } ? nil : "other"
+        let whole = starts.flatMap { start in words.flatMap(\.says).map { start + $0 } }
+        return found.isEmpty && whole.contains { $0.hasPrefix(said) } ? nil : "other"
     }
 }

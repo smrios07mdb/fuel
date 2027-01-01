@@ -67,6 +67,28 @@ private func part(_ title: String, _ said: String, _ part: ApplePart) -> (AppleM
         #expect(AppleReading([]) == nil && AppleReading(Array(cards()[..<6])) == nil && AppleReading(list) == nil)
     }
 
+    /// The large digit was missed, and a small number is all that is left on the card.
+    @Test func aSmallNumberIsNeverTheScore() {
+        func without(_ large: String) -> [[PictureWord]] { cards().filter { $0[0].text != large } }
+        for small in ["Jan 6", "last 6 days", "6"] {
+            for height in [0.03, 0.05, 0.06] {
+                #expect(AppleReading(without("7") + [line(small, 0.56, 0.52, height)]) == nil, "\(small)")
+                let read = AppleReading(without("68") + [line(small, 0.08, 0.52, height)])
+                #expect(read?.score == 7 && read?.sleepScore == nil, "\(small)")
+            }
+        }
+        // The card's name can be read as lower than the small words under it.
+        let low = without("7").map { $0.map { $0.text == "Readiness" ? line("Readiness", $0.x, $0.y, 0.036)[0] : $0 } }
+        #expect(AppleReading(low + [line("Jan 6", 0.56, 0.52)]) == nil)
+        // A date under the page's own title takes nothing away from the card.
+        #expect(AppleReading(cards() + [line("Jan 6", 0.42, 0.18, 0.04)])?.score == 7)
+    }
+
+    @Test func aNumberNeedsExactlyOneOfApplesWords() {
+        #expect(AppleReading(cards("1", "")) == nil && AppleReading(cards("7", "Reody")) == nil)
+        #expect(AppleReading(cards() + [line("Recover", 0.56, 0.52, 0.04)]) == nil)
+    }
+
     @Test func aSleepScoreThatCannotBeReadIsLeftOut() {
         for bad in ["--", "168", "6h"] {
             let read = AppleReading(cards(sleep: bad))
@@ -90,6 +112,18 @@ private func part(_ title: String, _ said: String, _ part: ApplePart) -> (AppleM
         // Under both headings is no answer.
         let twice = AppleReading(cards() + list + [line("Lowering Your Score", 0.04, 1.4), line("Vitals", 0.07, 1.5)])
         #expect(twice?.answers.mark(.vitals) == nil && twice?.answers.mark(.fitness) == .raising)
+    }
+
+    @Test func aLineThatIsCutOffHasNoWord() {
+        for said in ["lower", "lower than", "higher than", "higher th", "stead"] {
+            #expect(part("Fitness", "Your activity has been " + said, .fitness) == (.lowering, nil), "\(said)")
+        }
+        for said in ["Overnight vitals", "Overnight vitals were", "Overnight vitals were slightly", "Overnight notably", "Overnight vitals were fav"] {
+            #expect(part("Vitals", said, .vitals) == (.lowering, nil), "\(said)")
+        }
+        for said in ["lower than", "about", "about as", "higher than"] {
+            #expect(part("Sleep Score", "Recent sleep score average has been " + said, .sleep) == (.lowering, nil), "\(said)")
+        }
     }
 
     @Test func eachWordAndOther() {

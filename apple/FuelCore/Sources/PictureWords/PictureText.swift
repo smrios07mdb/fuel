@@ -23,16 +23,19 @@ public enum PictureText {
         let lines = try await look(nil, 1)
         if let reading = AppleReading(lines) { return reading }
         // Vision often passes over a digit that stands alone, and finds it with less around it. So the card is looked
-        // at again in a few ways, and every one that finds a score must find the same.
+        // at again in a few ways, and every one that finds a score must find the same. Vision gives the same words another
+        // height when it looks closer, and the height tells the score from small numbers. So the look under the card's name
+        // takes that name from the closer look before it, not from the first one.
         var found: [AppleReading] = []
         for card in AppleReading.cards(lines) {
-            for top in [card.place.top - 0.03, card.under] {
-                for scale in [1, 0.7, 0.5] {
+            for scale in [1, 0.7, 0.5] {
+                var known = lines
+                for top in [card.place.top - 0.03, card.under] {
                     var box = card.place
                     box.top = max(top, 0)
                     let again = try await look(box, scale)
-                    let rest = lines.map { $0.filter { !box.contains($0) } }
-                    if let reading = AppleReading(rest + again) { found.append(reading) }
+                    known = known.map { $0.filter { !box.contains($0) } } + again
+                    if let reading = AppleReading(known) { found.append(reading) }
                 }
             }
         }

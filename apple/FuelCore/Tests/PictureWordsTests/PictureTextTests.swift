@@ -66,7 +66,17 @@ private let onGitHub = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] != 
         cut.page.height = 385
         var none = Case(name: "no score", score: nil)
         none.page.readiness = nil
-        return [dark, large, both, cut, none]
+        // The large number is not there, and a small one is.
+        var small = Case(name: "only a small number", score: nil)
+        (small.page.readiness, small.page.notes) = (("", "Ready"), ("Jan 6", "last 6 days"))
+        var asleep = Case(name: "only a small sleep number", score: 7, sleep: nil, answers: all)
+        (asleep.page.sleep, asleep.page.notes) = (("", "OK"), ("Jan 6", "last 6 days"))
+        // Each line of the list stops before its word is whole.
+        var short = Case(name: "cut lines", score: 7)
+        short.page.raising = []
+        short.page.lowering = [.init(title: "Sleep Score", line: "Recent sleep score average has been lower than")]
+        short.answers.tap(.lowering, of: .sleep)
+        return [dark, large, both, cut, none, small, asleep, short]
     }()
 
     /// Gives back whether the score was missed.

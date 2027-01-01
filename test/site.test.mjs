@@ -534,6 +534,7 @@ test('each file runs the parts it can break, and one that nobody thought of runs
   assert.equal(parts('apple/project.yml'), 'carry archive phone watch');
   for (const file of ['Watch.entitlements', 'Widget.entitlements', 'Watch-Info.plist']) assert.equal(parts(`apple/Config/${file}`), 'tests carry archive phone watch', file);
   assert.equal(parts('apple/FuelCore/Tests/FuelCoreTests/SyncTests.swift', 'apple/install.sh'), 'tests install');
+  assert.equal(parts('apple/FuelCore/Tests/PictureWordsTests/MadeUpPage.swift'), 'tests phone', 'the iPhone steps draw it too');
   assert.equal(parts('fonts/a.woff2', 'README.md', 'test/app.test.mjs', '.github/workflows/test.yml'), 'carry');
   assert.equal(parts('test/apple/open.mjs'), 'phone watch');
   assert.equal(parts('test/one-page.mjs'), 'phone watch');

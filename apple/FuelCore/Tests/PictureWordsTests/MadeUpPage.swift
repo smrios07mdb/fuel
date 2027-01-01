@@ -16,6 +16,8 @@ import SwiftUI
 
     var sleep: (String, String)? = ("68", "OK")
     var readiness: (String, String)? = ("7", "Ready")
+    /// A small line under the word on each card.
+    var notes: (sleep: String, readiness: String)?
     var raising = MadeUpPage.raising
     var lowering: [Row] = []
     var dark = false
@@ -26,7 +28,7 @@ import SwiftUI
     /// How much of the page a picture has, from the top, in points.
     var height = 874.0
 
-    private func card(_ name: String, _ said: (String, String)?) -> some View {
+    private func card(_ name: String, _ said: (String, String)?, _ note: String?) -> some View {
         let number = Text(said?.0 ?? "").font(.system(size: 44 * size, weight: .semibold, design: .rounded))
         let word = Text(said?.1 ?? "").font(.system(size: 17 * size, weight: .medium)).foregroundStyle(.secondary)
         return Group {
@@ -42,6 +44,7 @@ import SwiftUI
                     Label(name, systemImage: "bed.double.fill").font(.system(size: 15 * size, weight: .semibold))
                     number
                     word
+                    if let note { Text(note).font(.system(size: 15 * size)) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -76,8 +79,8 @@ import SwiftUI
             .font(.system(size: 16, weight: .semibold)).padding(.horizontal, 24)
             Text("Readiness").font(.system(size: 17, weight: .semibold)).frame(maxWidth: .infinity)
             let cards = Group {
-                if sleep != nil { card("Sleep", sleep) }
-                if readiness != nil { card("Readiness", readiness) }
+                if sleep != nil { card("Sleep", sleep, notes?.sleep) }
+                if readiness != nil { card("Readiness", readiness, notes?.readiness) }
             }
             if stacked { VStack(spacing: 10) { cards } } else { HStack(spacing: 12) { cards } }
             if !raising.isEmpty { list("Raising Your Score", raising) }
