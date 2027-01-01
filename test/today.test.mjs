@@ -654,8 +654,9 @@ test('with no readings yet, Today stays and says to wear the watch', async () =>
   const seen = words(app.screen());
   assert.match(seen, /^Today .*No readings yet\. Wear your watch to bed and through the day\./);
   assert.deepEqual(drawings(app), [['––', '--'], ['––', '--']]);
-  assert.match(seen, /Sleep ATP Load No readings yet\..* Start [^.]+ Health today, against usual Edit Heart rate variability –– \. Open Heart rate variability/);
-  assert.doesNotMatch(app.screen().split('class="card hrows">')[1].split('Last 7 days')[0], /class="chip/);
+  // one line stands for the rows, and there are none to edit
+  assert.match(seen, /Sleep ATP Load No readings yet\..* Start [^.]+ Health today No readings from Apple Health yet today\. Last 7 days$/);
+  assert.doesNotMatch(app.screen(), /class="row hread"|data-a="bodyEdit"/);
   assert.doesNotMatch(app.screen(), /ATP is worked out|data-a="readyOpen"/);
   assert.equal(app.run('ui.tab'), 'today');
 });
@@ -664,13 +665,14 @@ test('until Apple Health is read, Today says it is still reading and not that th
   const { app, phone } = await openBody(emptyDay);
   const screen = () => { app.run('render()'); return words(app.screen()); };
   const still = /Sleep ATP Load Still reading Apple Health\. It is quicker while mTOR is open\./;
+  const saidNothing = /No readings yet|Wear your watch/; // the card's words, not the line in place of the rows
   // nothing read by either side yet. Then, with the page's own read in, the app's under way, and then with older months to come
   for (const [read, last] of [[null, null], [{ at: Date.now() }, {}], [{ at: Date.now() }, { reached: app.run('addDays(today(),-60)') }]]) {
     app.run(`S.healthRead=${JSON.stringify(read)}`);
     phone.last = () => last;
     const seen = screen();
     assert.match(seen, still);
-    assert.doesNotMatch(seen, /No readings|Wear your watch/);
+    assert.doesNotMatch(seen, saidNothing);
   }
   phone.last = () => ({ at: Date.now() });
   assert.match(screen(), /No readings yet\. Wear your watch to bed and through the day\./);
@@ -739,6 +741,7 @@ test('a past day speaks of that day, and a day that could not be worked out can 
   assert.match(words(app.screen()), /aim 11\.5–14\.5 My day .* Health that day, against usual Edit .* Steps 8,420 680 680 below usual/);
   app.context.window.fuelBody(JSON.stringify({ ok: false, k: y }));
   assert.match(words(app.screen()), /This day could not be worked out\. Unlock the phone, then try again\. Try again/);
+  assert.doesNotMatch(app.screen(), /Health that day|class="row hread"|data-a="bodyEdit"/); // nothing is known: no rows
   await app.tap('bodyAsk');
   assert.equal(phone.asked.filter(d => d === y).length, 2);
 });
@@ -813,12 +816,57 @@ test('under 7 nights ATP says it is learning your usual', async () => {
   const { app } = await openBody(learningDay);
   const seen = words(app.screen());
   assert.match(seen, /Learning your usual\. ATP needs 7 nights. 4 are in\./);
-  assert.match(seen, /Heart rate variability ms 62 ms No usual yet/);
+  // no row has a usual: the line under the heading says it, and no row has a chip
+  assert.match(seen, /Health today Edit No usual yet\. Heart rate variability ms 62 ms \. Open Heart rate variability/);
+  assert.doesNotMatch(app.screen().split('class="card hrows">')[1].split('Last 7 days')[0], /class="chip/);
   await app.tap('readyOpen');
   const open = words(app.screen());
   assert.match(open, /Learning your usual ATP needs 7 nights\. 4 are in\./);
   assert.match(open, /No Load yet|Load 12\.6/);
   assert.doesNotMatch(open, /normal range|points against|Aim for/);
+});
+
+// docs/today-health.md, "The readings": Today says "nothing yet" once
+const healthPart = app => words((app.screen().match(/<div class="tcells">[\s\S]*?(?=<div class="card tlinks">)/) || [''])[0]);
+const chips = app => [...app.screen().matchAll(/<button class="row hread"[\s\S]*?<\/button>/g)].map(m => (m[0].match(/<span class="chip[^>]*>([\s\S]*?)<\/span><svg/) || [])[1]);
+
+test('a day that could not be worked out has no health rows, and says nothing about Apple Health', async () => {
+  const { app, k } = await openBody();
+  app.context.window.fuelBody(JSON.stringify({ ok: false, k }));
+  const seen = words(app.screen());
+  assert.match(seen, /Today could not be worked out\. Unlock the phone, then try again\. Try again .*Last 7 days$/);
+  assert.doesNotMatch(seen, /Health today|Edit|No readings|No usual|Heart rate variability/);
+});
+
+test('a day with readings but none in the chosen rows keeps the rows and Edit', async () => {
+  const { app, k } = await openBody();
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k, { numbers: bodyDay(k).numbers.map(({ id }) => ({ id })) })));
+  assert.match(healthPart(app), /^Health today, against usual Edit Heart rate variability –– \./);
+  assert.equal(chips(app).length, 6);
+  assert.doesNotMatch(app.screen(), /No readings from Apple Health|No usual yet/);
+});
+
+test('with one row that has a usual, the others keep their chip', async () => {
+  const { app, k } = await openBody();
+  const numbers = bodyDay(k).numbers.map(n => n.id === 'hrv' ? n : { id: n.id, value: n.value });
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k, { numbers })));
+  assert.match(healthPart(app), /^Health today, against usual Edit Heart rate variability/);
+  const [first, ...rest] = chips(app);
+  assert.match(first, /4 above usual/);
+  assert.deepEqual(rest, Array(5).fill('No usual yet'));
+  // a row with no number has no say: with no usual among those that have one, it is said once
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k, { numbers: numbers.map(n => n.id === 'hrv' ? { id: 'hrv' } : n) })));
+  assert.match(healthPart(app), /^Health today Edit No usual yet\. Heart rate variability –– \./);
+  assert.deepEqual(chips(app), Array(6).fill(undefined));
+});
+
+test('a weigh-in in a chosen row keeps the rows on a day with no readings from the watch', async () => {
+  const { app, k } = await openBody();
+  app.run("setBodyRows(['hrv','weight'])");
+  const numbers = [{ id: 'hrv' }, { id: 'weight', value: 81.6, usual: 82 }];
+  app.context.window.fuelBody(JSON.stringify({ ...emptyDay(k), numbers }));
+  assert.match(healthPart(app), /^Health today, against usual Edit Heart rate variability –– .*Weight/);
+  assert.doesNotMatch(app.screen(), /No readings from Apple Health/);
 });
 
 // docs/today-pages.md, "ATP: this morning and right now": the watch's live number, the last 7 days and the arrows.

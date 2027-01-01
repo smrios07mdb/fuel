@@ -59,6 +59,8 @@
 .val{flex:none;text-align:right;white-space:nowrap}
 .val b{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-title);font-variant-numeric:tabular-nums}
 .hhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hbare{margin:-4px 0 10px} /* "No usual yet.", under the heading of the rows */
+.hnone .note{padding:4px 0}
 .textbtn{min-height:var(--tap);min-width:var(--tap);font-weight:700;text-align:right;text-decoration:underline;text-underline-offset:3px}
 /* a health reading is a row of one card: the name with its unit under it, then the number, the chip and the arrow. Where
    the name's longest word has no room beside them, they go under it together */

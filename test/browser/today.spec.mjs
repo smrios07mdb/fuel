@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, setUpPhone, bodyPhone, tab, fill, takeErrors, GEAR } from './phone.mjs';
 import { tickSet } from './train-page.mjs';
-import { bodyDay, emptyDay } from './made-up-body.mjs';
+import { bodyDay, emptyDay, learningDay } from './made-up-body.mjs';
 
 const TODAY = '2030-01-15';
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
@@ -302,12 +302,39 @@ test('with no readings yet, Today stays and says to wear the watch', async ({ co
   await expect(cell(page).locator('.aim, .spark, .drop, .arms')).toHaveCount(0); // no lines, and nothing a score would add
   for (const body of await cell(page).locator('.bit .lit, .tor.atp .blob').all()) await expect(body).toHaveCSS('fill', DIM); // the dim body on Night blue
   await expect(tor(page).locator('text').last()).toHaveText('--');
-  await expect(page.locator('.hread .val b')).toHaveText(Array(6).fill('––'));
-  await expect(page.locator('.hread .chip')).toHaveCount(0);
+  // one line stands for the six rows, and there are none to edit
+  await expect(page.locator('.tcells h2')).toHaveText('Health today');
+  await expect(page.locator('.tcells .card')).toHaveText('No readings from Apple Health yet today.');
+  await expect(page.locator('.hread')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0);
   expect(await filled(page)).toEqual(['Start Kitchen day']);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   await expect(page.locator('#myday')).toHaveCount(0); // nothing has happened, and the button has the workout
   await shot(page, 'no-readings');
+});
+
+test('a day that could not be worked out has no health rows, and Last 7 days stays', async ({ context }) => {
+  const { page, answer } = await openToday(context, { day: null });
+  await answer({ ok: false, k: TODAY });
+  await expect(page.locator('#app .fail')).toContainText('Today could not be worked out.');
+  await expect(page.locator('.tcells, .hread')).toHaveCount(0);
+  await expect(page.locator('#app .row .nm').last()).toHaveText('Last 7 days');
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await shot(page, 'failed');
+});
+
+test('with no usual for any row, that is said once under the heading', async ({ context }) => {
+  const { page } = await openToday(context, { day: learningDay });
+  await expect(page.locator('.tcells h2')).toHaveText('Health today');
+  await expect(page.locator('.tcells .hbare')).toHaveText('No usual yet.');
+  await expect(page.locator('.hread')).toHaveCount(6);
+  await expect(page.locator('.hread .chip')).toHaveCount(0);
+  // the line stands between the heading and the card, on neither
+  const [head, line, card] = await Promise.all(['.hhead', '.hbare', '.hrows'].map(s => page.locator(s).boundingBox()));
+  expect(line.y).toBeGreaterThan(head.y + head.height / 2);
+  expect(card.y).toBeGreaterThanOrEqual(line.y + line.height);
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await shot(page, 'no-usual');
 });
 
 test('before Apple Health is connected, Today shows how to connect it', async ({ context }) => {

@@ -64,7 +64,7 @@ From top to bottom:
 
 1. **The cell.** The card, on the ground chosen in Settings (Night blue on a new install), has a slightly uneven wall and a dotted membrane just inside it. In it: Sleep as a cell asleep, Tor with the ATP score, Load as a cell with a barbell, each with its name above it, a bar under Sleep and under Load, and at most one button. It has no sentence about the day.
 2. **My day.** What happened: one row for each walk and workout. Sleep has no row, since it is on the cell. Today's planned workout, while not done, has a row only while the cell's button does not open it: before Apple Health is connected, over "Try again", and while the day is read with no card. The row has a dashed line above it and the chip "Not done yet", and then stands for the watch's record of that workout. Without the row, the watch's record shows, with its Load.
-3. **Health today.** One card of rows: heart rate variability, resting heart rate, breathing rate, sleep on time, steps, burn. Each row has the name with its unit under it ("so far" for today's steps and burn), the number, and a chip that says how far it is from the usual: the heading reads "Health today, against usual". "Edit" opens one list to drag: which readings show, and in what order.
+3. **Health today.** One card of rows: heart rate variability, resting heart rate, breathing rate, sleep on time, steps, burn. Each row has the name with its unit under it ("so far" for today's steps and burn), the number, and a chip that says how far it is from the usual: the heading reads "Health today, against usual". "Edit" opens one list to drag: which readings show, and in what order. With no reading or no usual, "nothing yet" is said once ("The readings", below).
 4. One row: "Last 7 days". ATP opens from Tor.
 
 The button's name, My day and the rows are Sergio's approval of Dec 29, 2026 (`design/dec29-calmer`, screen 1, choice A). Pictures made before show tiles, a Sleep row and "Start workout".
@@ -244,14 +244,14 @@ What the words below mean:
 
 The Show Body switch goes away with the Body tab. Once Apple Health is connected, Today shows the scores and the watch gets them. Sergio chose this on Dec 24, 2026.
 
-A circle with no score is empty, with two dashes and no band colour. A row with no reading shows two dashes and no chip. A reading with no usual yet has a white chip, "No usual yet".
+A circle with no score is empty, with two dashes and no band colour. A row with no reading shows two dashes and no chip. A reading with no usual yet has a white chip, "No usual yet". When the whole list has none of one or the other, it is said once ("The readings").
 
 Use the first row that fits.
 
 | State | Message | Line under it | Button | Circles and readings |
 | --- | --- | --- | --- | --- |
 | Apple Health is not connected | "Connect Apple Health." | "Today reads your sleep and heart readings from it." | Connect Apple Health | two empty circles and the dashed Tor, no health rows. A planned workout still opens from My day |
-| The day could not be worked out | above the cell, in the coral notice: "Today could not be worked out. Unlock the phone, then try again." | none | Try again, in the notice | all empty |
+| The day could not be worked out | above the cell, in the coral notice: "Today could not be worked out. Unlock the phone, then try again." | none | Try again, in the notice | all empty, and no health rows. "Last 7 days" stays |
 | The readings are read again after an update of the app | above the cell: "Updating your readings after the update. Keep mTOR open." The cell shows the last scores | above the cell: "These are your last scores, from today at 7:10 AM." | none for the update | the last scores. With none to show there is only the first line. With no ATP among them the message is "No ATP yet." |
 | Last night is not in yet, and Apple Health is being read | above the cell: "Reading Apple Health…" The cell shows the last scores | above the cell: "These are your last scores, from yesterday at 10:10 PM." | none for the read | the last scores. With none to show there is only the first line |
 | The same, and that read failed | above the cell, in the coral notice: "Apple Health could not be read. Try again." | the same, under the notice | Try again, in the notice | the last scores |
@@ -268,6 +268,16 @@ What is being read above the cell is a dashed wait row (`docs/look.md`, "Waiting
 ### The readings
 
 A chip is lime when the reading is on the good side of the usual, sun when it is on the bad side, and white when it is the same or when neither side is good (Burn). An arrow up or down sits in the chip, beside the difference alone: "4", "3" or "Same". The heading says it is against the usual, and VoiceOver says "4 above usual". A reading's own page writes the words out.
+
+Today says "nothing yet" once, for any number of rows (Sergio's approval of Dec 31, 2026, [how it looks](design/dec31-after-the-week/README.md#4-today-says-nothing-yet-once)):
+
+| The day | Under the cell and My day |
+| --- | --- |
+| Worked out, with no reading: the card says "Still reading Apple Health.", "No readings yet." or why there is no ATP yet | The heading "Health today" with no "Edit", and one line in a card: "No readings from Apple Health yet today." A chosen row with a number, such as a weigh-in, brings the rows back |
+| Could not be worked out, today or an earlier day | No heading, "Edit" or rows. No line says Apple Health is empty |
+| No row with a number has a usual | No chips. The heading is "Health today" ("Health that day" on an earlier day), with "No usual yet." under it. No count of nights |
+| Some rows with a number have a usual and others do not | The others have the chip "No usual yet", and the heading keeps "against usual" |
+| Readings, but no chosen row has a number | The rows, each with two dashes, and "Edit" |
 
 ## Foods
 

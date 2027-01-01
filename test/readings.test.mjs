@@ -39,7 +39,8 @@ test('every card on Today opens a page with the day, its name and its number, an
 });
 
 test('a card with two dashes still opens, and before Apple Health is connected nothing does', async () => {
-  const { app } = await openBody(emptyDay);
+  // with readings, but none behind these rows. A day with no reading at all has no rows (test/today.test.mjs)
+  const { app } = await openBody(k => ({ ...emptyDay(k), readings: true }));
   assert.deepEqual(doors(app), ['sleep', 'load', 'hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn']);
   await app.tap('cardOpen', { id: 'hrv' });
   assert.match(shellOf(app), /Heart rate variability –– No heart rate variability last night\./);
