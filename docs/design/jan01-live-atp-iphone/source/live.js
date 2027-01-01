@@ -84,7 +84,8 @@ const liveWhyNow = b => {
 const vReadyMorning = vReady;
 vReady = function (k, b, now) {
   const state = liveNowState(b);
-  if (state === 'past' || state === 'noscore') return vReadyMorning(k, b, now).replace('The watch starts from this morning’s', 'It starts from this morning’s');
+  if (state === 'past' || state === 'noscore') return vReadyMorning(k, b, now).replace('<div class="micro">From your watch</div><h2>No live number today.</h2>', '<div class="micro">Right now</div><h2>No live number today.</h2>')
+    .replace('The watch starts from this morning’s', 'It starts from this morning’s');
   if (state === 'none') { // Tor keeps the morning number, and one line says there is no live one
     const html = vReadyMorning(k, { ...b, live: null }, now);
     return html.replace(/<div class="card bcard livecard">.*?<\/p><\/div>/s, '<div class="card bcard livecard"><div class="micro">Right now</div><h2>No live number yet.</h2><p class="rline">mTOR works it out from today’s readings in Apple Health.</p></div>');

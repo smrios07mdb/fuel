@@ -90,7 +90,8 @@ const check = page => page.evaluate(() => {
     return range.getBoundingClientRect();
   });
   const time = document.querySelector('#app .dtime'), morning = document.querySelector('#app .mline');
-  if (time && morning && time.textContent && time.getBoundingClientRect().bottom > morning.getBoundingClientRect().top + 1) bad.push('the two lines under Tor meet');
+  const textBox = el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); }; // the words themselves: a box of a fixed height hides a second line
+  if (time && morning && time.textContent && textBox(time).bottom > textBox(morning).top + 1) bad.push('the two lines under Tor meet');
   words.forEach((box, i) => { const next = words[i + 1]; if (box && next && box.right > next.left - 4) bad.push('the words under two cells meet'); });
   const card = document.querySelector('#app .cell');
   if (card) for (const el of card.querySelectorAll('.ccol > span, .mornrow span, .btn')) { const r = document.createRange(); r.selectNodeContents(el); const b = r.getBoundingClientRect(), c = card.getBoundingClientRect(); if (b.width && (b.left < c.left + 8 || b.right > c.right - 8)) bad.push(`words leave the card: "${el.textContent.trim()}"`); }
@@ -224,7 +225,7 @@ if (want('04')) {
       { shot: await atpShot('none', 760), says: 'None yet today: Tor keeps the morning number' },
     ] },
     { shots: [
-      { shot: await atpShot('noMorning', 620), says: 'No morning ATP', note: 'As today, but the card no longer names the watch.' },
+      { shot: await atpShot('noMorning', 620), says: 'No morning ATP', note: 'As today, but the card is headed “Right now” and no longer names the watch.' },
       { shot: await atpShot('midnight', 620), says: 'Past midnight, still up' },
       { shot: await atpShot('past', 620), says: 'A day before today: as the app is now' },
       { shot: await atpShot('up', 900, { grow: true }), says: 'Largest text' },
@@ -267,6 +268,7 @@ if (want('05') || want('06') || want('07') || want('08')) {
     { head: 'Body, medium. The time of the number stands under Tor', shots: await row('wBody') },
     { head: 'Body and food, medium, at 364 by 170. No line is free under Tor, so only an old number has its time', shots: await row('wFood') },
     { head: 'ATP, small. An old number has its time in the place of Load', shots: await row('wSmall') },
+    { head: 'Load inside the aim: happy eyes in Charged and Steady only, as on Today', shots: [{ ...await widget('wBody', 'inside'), says: 'Steady, Load 12.6 inside the aim' }, { ...await widget('wBody', 'lowInside'), says: 'Low, Load 12.6 inside the aim: his eyes still say Low' }, { ...await widget('wSmall', 'inside'), says: 'Steady, inside' }, { ...await widget('wCircle', 'inside', { lock: true }), says: 'Steady, inside', wrap: 'lockbg', wide: 150, imgWide: 76 }] },
   ]);
   if (want('06')) await board('06-widget-large', 'The large widget', 'The time of the number stands under Tor, where nothing stands today. The lower half is as it is, on paper in light and on ink in dark.', [
     { head: 'Light', shots: await row('wLarge') },

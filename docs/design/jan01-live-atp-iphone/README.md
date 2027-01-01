@@ -2,7 +2,9 @@
 
 Drawings and a spec, Jan 1, 2027. Nothing here is built. Every number is made up.
 
-Sergio, Dec 31, 2026: "The iphone should show me the live ATP/readiness score, not just the watch". The iPhone already works the number out by itself (`docs/watch-sync.md`, "Live ATP on the iPhone"). This file decides how it looks on Today, on ATP opened and on the widgets. Sergio picks from the pictures before anything is built.
+Sergio, Dec 31, 2026: "The iphone should show me the live ATP/readiness score, not just the watch". A second task, fuel-69bfa0d7, makes the iPhone work the number out by itself. This file decides how it looks on Today, on ATP opened and on the widgets. Sergio picks from the pictures before anything is built.
+
+**This rests on that task, which is not in this branch.** It is pull request 349, open on Jan 1, 2027. Until it is merged, the iPhone app has no live number of its own: no `liveNow` for the page, no section "Live ATP on the iPhone" in `docs/watch-sync.md`, and no wake for a new heart rate. Everything here about when the number is worked out, and so how old it can be, is taken from that pull request and cannot be checked in this branch. Build tasks 2 and 3 need it first.
 
 It starts from what the watch does (`docs/body.md`, "ATP through the day" and "The four ranges of the live number"): Tor shows the live number in its own four ranges, and the morning one is a plain line, "This morning 72". The number is mTOR's own estimate, and no screen calls it anything else.
 
@@ -87,6 +89,7 @@ Seven widgets show ATP. All of them get the live number in Tor. "Food left" and 
 | Lock Screen, box | Tor with the number. "ATP, Steady", "Load 4.2", "aim 11.5–14.5" | Fainter Tor with shut eyes. "At 9:40 AM" in place of the first line |
 | Lock Screen, circle | Tor with the number | Fainter Tor with shut eyes. No room for a time: VoiceOver says "ATP was 64 at 9:40 AM" |
 
+- **Tor follows Today's rule on every widget.** His color, eyes, sparks and arms go by the live number's range, never by the morning band. Once Load is inside its aim he has happy eyes in Charged and Steady only. In Low and Empty his eyes go on saying the range. The last row of the first picture shows it. This replaces the widgets' rule of today, which goes by the morning band. An old number and no number have shut eyes and no arms.
 - **A tap opens Today**, as now. Opening mTOR works the number out again.
 - **No widget writes the morning number.** A widget has one free line at most, and the time of the number matters more there. Today and ATP opened have it.
 - **The aim on a widget stays "aim"**, also when Tor has another color than the morning had. "morning aim 8.5–11.5" does not fit under a cell 74 wide or in the box. This is a known limit: on a widget, nothing says that the aim is the morning's.
@@ -119,9 +122,9 @@ A widget is a still picture. It changes when mTOR hands iOS a new one.
 | State | When | Today and ATP opened | Widgets |
 | --- | --- | --- | --- |
 | Just worked out | Under an hour old on the pages, under two hours on a widget | Tor in his range, with the morning line | Tor in his range |
-| Old | Past that | Tor keeps the number and loses his color: the dim body on Night blue, white on the other three cards, eyes shut, no arms. The time stands with it: "From 9:40 AM." | The same Tor, with "from 9:40 AM" |
+| Old | Past that | Tor keeps the number and loses his color: the dim body on Night blue, white on the other three cards, eyes shut, no arms. The time stands with it: "From 9:40 AM." ATP opened leaves out "What moves it": the three marks are as old as the number | The same Tor, with "from 9:40 AM" |
 | None yet today | There is a morning ATP and no live number of that day | As today: Tor shows the morning number in its three bands, with no sparks and no morning line. ATP opened adds a card: "No live number yet." | As today |
-| No morning ATP | Last night gave none | As today: the dashed Tor and the card's message. There is no live number without a morning one | As today: the dashed Tor and "Open mTOR" |
+| No morning ATP | Last night gave none | As today: the dashed Tor and the card's message. There is no live number without a morning one. ATP opened keeps its small card, now headed "Right now": "No live number today. It starts from this morning's ATP, and today has none." | As today: the dashed Tor and "Open mTOR" |
 | Past midnight | He is still up | The day goes on (`docs/body.md`, "Past midnight"): "Tue, Jan 15, until you sleep", with the live number and the morning line | The day goes on, as the widgets do today |
 | A day before today | He looks back | As today: that morning's number. No live number is kept for a past day | Widgets show no past day |
 
@@ -153,12 +156,12 @@ A widget is a still picture. It changes when mTOR hands iOS a new one.
 
 ## Build tasks
 
-Each is one pull request. 1 comes first. 2 and 3 need 1, and 4 needs 3.
+Each is one pull request. **Before 2 and 3: task fuel-69bfa0d7 (pull request 349) must be merged.** It gives the page `liveNow` and works the number out on the iPhone. 1 comes first. 2 and 3 need 1, and 4 needs 3.
 
 | # | Task | Size |
 | --- | --- | --- |
 | 1 | **Rules first.** Write the choice Sergio made into `docs/today-health.md` ("Tor is the ATP score", "The message"), `docs/today-pages.md` ("ATP: this morning and right now") and `docs/widgets.md`. Say in `docs/body.md` that the iPhone's Tor now has the four ranges | S |
-| 2 | **Today and ATP opened**, in the page. Tor from `liveNow.shown` with the four ranges, sparks and arms. The morning line with its dot. The states of section 4, and the card drawn again when a number turns old while the page is open. ATP opened in its new order, with the old live card gone. VoiceOver's words. Tests in `test/today.test.mjs`, and browser tests for 390 and 320 wide and the largest text | M |
+| 2 | **Today and ATP opened**, in the page. Tor from `liveNow.shown` with the four ranges, sparks and arms. The morning line with its dot. The states of section 4, and the card drawn again when a number turns old while the page is open. ATP opened in its new order. The live card of today goes: its three marks move to "What moves it", and with no live number a small card says so, as in section 4. VoiceOver's words. Tests in `test/today.test.mjs`, and browser tests for 390 and 320 wide and the largest text | M |
 | 3 | **The live number in the widgets' copy.** The app writes the number, its time and its word into the copy the widgets read, each time it works the number out, and asks for new pictures only when what a widget shows has changed. `WidgetFace` in FuelCore says which of the states of section 4 holds, and plans the old picture for two hours after. Tests for each state and for the planned picture | M |
 | 4 | **The seven widgets.** Tor in his range with his sparks, in color and in one color. The time under Tor on Body and the large widget. The old look on all seven, with the words of the table in section 3. VoiceOver's words. `bash docs/widgets/source/render.sh` draws every state again, to compare with the pictures here | M |
 

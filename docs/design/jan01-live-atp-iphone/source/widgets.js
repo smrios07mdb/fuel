@@ -14,6 +14,11 @@ const W_STATES = {
   none: {},
 };
 const W_LOAD = 4.2, W_SLEEP = 84;
+// Load inside the aim: Tor has happy eyes in the two lime ranges, as on Today. Lower down his eyes say the range.
+W_STATES.inside = { ...W_STATES.steady, load: 12.6 };
+W_STATES.lowInside = { ...W_STATES.low, load: 12.6 };
+const wLoad = s => s.load ?? W_LOAD;
+const wInside = s => !!s.aim && wLoad(s) >= s.aim[0] && wLoad(s) <= s.aim[1];
 const wWord = s => s.live != null ? liveWordOf(s.live) : '';
 
 /* Tor at `size`. one: in one colour, as the Lock Screen draws him */
@@ -22,13 +27,13 @@ function wTor(s, size, { arms = true, one = false } = {}) {
   const spark = one ? t => torSpark(t).replace('var(--ink)', 'var(--white)') : torSpark;
   if (one) {
     const o = { line: 0, edge: 'lock0', ink: 'white' };
-    if (s.live != null) { const [, , eyes, sparks] = LIVE_LOOKS[wWord(s)]; return svg(torShapes(s.live, 'lock36', eyes, o) + (sparks ? TOR_SPARKS.map(spark).join('') : '')); }
+    if (s.live != null) { const [fill, , look, sparks] = LIVE_LOOKS[wWord(s)], eyes = wInside(s) && fill === 'lime' ? 'happy' : look; return svg(torShapes(s.live, 'lock36', eyes, o) + (sparks ? TOR_SPARKS.map(spark).join('') : '')); }
     if (s.old != null) return svg(torShapes(s.old, 'lock22', 'shut', o));
     if (s.morning != null) return svg(torShapes(s.morning, 'lock36', TOR_EYES[s.band], o));
     return svg(torShapes(null, 'lock22', 'shut', { ...o, line: 1.5, edge: 'lock60' }));
   }
   const dim = { edge: 'cell-dim-line', ink: 'cell-dim-ink' };
-  if (s.live != null) { const [fill, pose, eyes, sparks] = LIVE_LOOKS[wWord(s)]; return svg(torShapes(s.live, fill, eyes, { arms: arms ? pose : null, edge: 'light-line' }) + (sparks ? TOR_SPARKS.map(spark).join('') : '')); }
+  if (s.live != null) { const [fill, pose, look, sparks] = LIVE_LOOKS[wWord(s)], eyes = wInside(s) && fill === 'lime' ? 'happy' : look; return svg(torShapes(s.live, fill, eyes, { arms: arms ? pose : null, edge: 'light-line' }) + (sparks ? TOR_SPARKS.map(spark).join('') : '')); }
   if (s.old != null) return svg(torShapes(s.old, 'cell-dim', 'shut', dim), 'old');
   if (s.morning != null) { const [fill, pose] = TOR_LOOK[s.band]; return svg(torShapes(s.morning, fill, TOR_EYES[s.band], { arms: arms ? pose : null, edge: 'light-line' })); }
   return svg(torShapes(null, 'cell-dim', 'shut', dim));
@@ -37,7 +42,7 @@ const wCell = (shapes, size) => `<svg class="wtor" viewBox="0 0 56 56" width="${
 // What stands under Tor: the time of a live number, or what to do
 const wUnder = s => s.live != null ? s.time : s.old != null ? `from ${s.time}` : s.morning != null ? '' : 'Open mTOR';
 const wSleepBar = w => `<span class="wbar" style="width:${w}px"><i style="left:0;width:96%;background:var(--sleep-blue)"></i></span>`;
-const wLoadBar = (s, w) => s.aim ? `<span class="wbar" style="width:${w}px"><i style="left:${s.aim[0] / 21 * 100}%;width:${(s.aim[1] - s.aim[0]) / 21 * 100}%;background:var(--load-grape);border-radius:0"></i><b style="left:${W_LOAD / 21 * 100}%"></b></span>` : '';
+const wLoadBar = (s, w) => s.aim ? `<span class="wbar" style="width:${w}px"><i style="left:${s.aim[0] / 21 * 100}%;width:${(s.aim[1] - s.aim[0]) / 21 * 100}%;background:var(--load-grape);border-radius:0"></i><b style="left:${wLoad(s) / 21 * 100}%"></b></span>` : '';
 const wAim = s => s.aim ? `aim ${s.aim[0]}–${s.aim[1]}` : '';
 const wFrame = (w, h, inner, cls = '') => `<div class="wg ${cls}" style="width:${w}px;height:${h}px">${inner}</div>`;
 
@@ -47,7 +52,7 @@ function wBody(s, w = 321, h = 148) {
   const side = (name, art, bar, words) => `<div class="wcol" style="width:${cell + 14}px"><b>${name}</b>${art}${bar || '<span class="wbar off"></span>'}<span class="ww">${words || '&nbsp;'}</span></div>`;
   return wFrame(w, h, `<div class="wrow3">${side('Sleep', wCell(sleepShapes(W_SLEEP, 'night'), cell), wSleepBar(cell), '<b>7:42</b> of 8:00')}
     <div class="wmid" style="width:${tor}px">${wTor(s, tor)}<span class="ww under${s.old != null || !has ? ' strong' : ''}">${wUnder(s) || '&nbsp;'}</span></div>
-    ${side('Load', wCell(loadShapes(W_LOAD, s.aim || null, { card: 'night', colour: 'grape' }), cell), wLoadBar(s, cell), wAim(s))}</div>`);
+    ${side('Load', wCell(loadShapes(wLoad(s), s.aim || null, { card: 'night', colour: 'grape' }), cell), wLoadBar(s, cell), wAim(s))}</div>`);
 }
 /* B. Body and food, medium: Tor between kcal left and protein left */
 function wFood(s, w = 364, h = 170) {
@@ -61,7 +66,7 @@ function wFood(s, w = 364, h = 170) {
 function wSmall(s, w = 148) {
   const stale = s.old != null || s.band == null;
   const foot = stale ? `<b class="wopen">Open mTOR</b><span class="ww">${s.old != null ? `from ${s.time}` : 'No score yet'}</span>`
-    : `<div class="wload"><span>Load</span><b>${one(W_LOAD)}</b></div>${wLoadBar(s, w - 44)}`;
+    : `<div class="wload"><span>Load</span><b>${one(wLoad(s))}</b></div>${wLoadBar(s, w - 44)}`;
   return wFrame(w, w, `<div class="wsmall">${wTor(s, stale ? 70 : 84)}${foot}</div>`);
 }
 /* Large: the cell on top, four health cells on paper under it. dark: the paper in dark */
@@ -70,14 +75,14 @@ function wLarge(s, dark, w = 364, h = 382) {
   const reads = [['HRV', '62', 'ms', 'lime', '▲ 4'], ['Resting', '51', 'bpm', 'lime', '▼ 1'], ['Breathing', '14.1', '', '', 'Same'], ['Burn', '2,710', 'kcal', '', '▲ 70']];
   return wFrame(w, h, `<div class="wtop"><div class="wrow3">${col('Sleep', wCell(sleepShapes(W_SLEEP, 'night'), 78), wSleepBar(84), '7:42 of 8:00')}
     ${col('ATP', wTor(s, 76), '', `<span class="${s.old != null || s.band == null ? 'strong' : ''}">${wUnder(s)}</span>`)}
-    ${col('Load', wCell(loadShapes(W_LOAD, s.aim || null, { card: 'night', colour: 'grape' }), 78), wLoadBar(s, 84), wAim(s))}</div></div>
+    ${col('Load', wCell(loadShapes(wLoad(s), s.aim || null, { card: 'night', colour: 'grape' }), 78), wLoadBar(s, 84), wAim(s))}</div></div>
     <div class="wpaper">${reads.map(([name, n, unit, chip, said]) => `<div class="wh"><span>${name}</span><div><b>${n}<small> ${unit}</small></b><i class="wchip ${chip}">${said}</i></div></div>`).join('')}</div>`, 'large' + (dark ? ' dark' : ''));
 }
 /* Lock Screen: the line over the clock, the box and the circle. iOS draws them in one colour */
 const wLockWords = s => s.live != null ? `ATP ${s.live}, ${wWord(s)}` : s.old != null ? `ATP ${s.old} at ${s.time}` : s.morning != null ? `ATP ${s.morning}, ${s.band}` : '';
-const wLine = s => `<div class="lline">${s.band == null ? 'Open mTOR' : `${wLockWords(s)} · Load ${one(W_LOAD)}`}</div>`;
+const wLine = s => `<div class="lline">${s.band == null ? 'Open mTOR' : `${wLockWords(s)} · Load ${one(wLoad(s))}`}</div>`;
 function wBox(s, w = 153, h = 68) {
-  const lines = s.band == null ? ['<b>Open mTOR</b>'] : [`<b>${s.live != null ? `ATP, ${wWord(s)}` : s.old != null ? `At ${s.time}` : `ATP, ${s.band}`}</b>`, `Load ${one(W_LOAD)}`, wAim(s)];
+  const lines = s.band == null ? ['<b>Open mTOR</b>'] : [`<b>${s.live != null ? `ATP, ${wWord(s)}` : s.old != null ? `At ${s.time}` : `ATP, ${s.band}`}</b>`, `Load ${one(wLoad(s))}`, wAim(s)];
   return `<div class="lbox" style="width:${w}px;height:${h}px">${wTor(s, 46, { one: true })}<div>${lines.map(t => `<span>${t}</span>`).join('')}</div></div>`;
 }
 const wCircle = s => `<div class="lcircle">${wTor(s, 60, { one: true })}</div>`;
