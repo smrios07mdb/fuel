@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, setUpPhone, bodyPhone, tab, fill, takeErrors, GEAR } from './phone.mjs';
 import { tickSet } from './train-page.mjs';
-import { bodyDay, emptyDay, learningDay } from './made-up-body.mjs';
+import { bodyDay, emptyDay, learningDay, liveNow } from './made-up-body.mjs';
 
 const TODAY = '2030-01-15';
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
@@ -158,14 +158,15 @@ test('in the morning the cell has the names, the drawings and the bars, and one 
   // My day holds what happened: the button names the planned workout, and Sleep is on the card
   await expect(myday(page)).toHaveText([/Walk\s*7:30 to 8:05 AM\s*3\.4 Load/]);
   await expect(page.locator('#app')).not.toContainText(/kcal left|protein|Breakfast|Not done yet/);
-  // six readings as rows of one card, each name on one line with its unit under it, the numbers in one line down
+  // six readings as rows of one card, each name with its unit under it, the numbers in one line down. Beside its drawing
+  // the last name takes two lines, as in the picture Sergio picked from (docs/design/jan01-health-icons)
   const cells = page.locator('.hrows .hread');
   await expect(cells).toHaveCount(6);
   await expect(cells.locator('.nm')).toHaveText(['Heart rate variabilityms', 'Resting heart ratebpm', 'Breathing ratea minute', 'Sleep on time%', 'Stepsso far', 'Burn from your watchkcal so\u00a0far']);
   const lines = await cells.locator('.nm').evaluateAll(all => all.map(name => {
     const range = document.createRange(); range.selectNodeContents(name.firstChild); return range.getClientRects().length;
   }));
-  expect(lines).toEqual([1, 1, 1, 1, 1, 1]);
+  expect(lines).toEqual([1, 1, 1, 1, 1, 2]);
   const ends = await cells.locator('.val').evaluateAll(all => all.map(v => Math.round(v.getBoundingClientRect().height)));
   expect(Math.max(...ends)).toBeLessThan(32);
   const arrows = await cells.locator('svg.chev').evaluateAll(all => all.map(a => Math.round(a.getBoundingClientRect().right)));
@@ -571,3 +572,35 @@ test('the day arrows hold the date, 36 to look at and 44 to tap', async ({ conte
   expect((await dayRow(page)).arrows).toEqual([arrow('Previous day', 'left'), arrow('Next day', 'right')]);
   expect(await sideways(page)).toBe(0);
 });
+
+// docs/today-health.md, "The live number on Today". The clock stands at noon.
+const clock = (hour, minute) => new Date(2030, 0, 15, hour, minute).getTime();
+const withLive = (live, more) => k => ({ ...morning(k), ...(live && { liveNow: live }), ...more });
+const line = page => page.locator('.mornrow');
+for (const [what, live, more, says, fill] of [
+  ['just worked out', liveNow(TODAY, clock(11, 40)), {}, 'This morning 72', LIME],
+  ['in another colour than the morning', liveNow(TODAY, clock(11, 40), 39), {}, 'This morning 72, which sets the aim', ORANGE],
+  ['old', liveNow(TODAY, clock(9, 40)), {}, 'From 9:40 AM. This morning 72', DIM],
+  ['none yet today', null, { ready: 48, band: 'Ease off' }, null, ORANGE],
+]) {
+  test(`Today with a live number ${what} fits 390 and 320 wide`, async ({ context }) => {
+    const { page } = await openToday(context, { day: withLive(live, more) });
+    await expect(tor(page).locator('.blob')).toHaveCSS('fill', fill);
+    await expect(line(page)).toHaveCount(says ? 1 : 0);
+    if (says) await expect(line(page)).toHaveText(says);
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await sideways(page), `${width} wide`).toBeLessThanOrEqual(0);
+      if (says) {
+        // inside the card, under the three cells, and readable
+        const [card, words, cells] = [await cell(page).boundingBox(), await line(page).boundingBox(), await cell(page).locator('.ccol').first().boundingBox()];
+        expect(words.x, `${width} wide`).toBeGreaterThanOrEqual(card.x + 8);
+        expect(words.x + words.width).toBeLessThanOrEqual(card.x + card.width - 8);
+        expect(words.y).toBeGreaterThanOrEqual(cells.y + cells.height);
+        await expect(line(page)).toHaveCSS('font-size', '16px');
+        await expect(line(page).locator('.mdot')).toHaveCSS('width', '10px');
+      }
+      await shot(page, `today-live-${what.replaceAll(' ', '-')}-${width}`);
+    }
+  });
+}

@@ -1,8 +1,29 @@
 # An icon for each health number
 
-Drawings, Jan 1, 2027. Nothing here is built. Sergio picks from the pictures first: [round 3](#round-3-pick-one-of-two-for-each-number) is the one to answer. All numbers are made up.
+Drawings, Jan 1, 2027. Sergio picked, and the ten are built: see [what he picked](#what-sergio-picked). All numbers are made up. The pictures are as they were drawn for the pick, with Tor still lilac.
 
 Sergio said on Dec 31, 2026, about Today's list "Health today, against usual": "We should add icons here bio related".
+
+## What Sergio picked
+
+Sergio on Jan 1, 2027: "I like green tor. 1a, 2a, 3a, 4 should be sleeping tor, 5a, 6b, 7a, 8a, 9b, 10a".
+
+| Number | Built | Against round 3 |
+| --- | --- | --- |
+| 1 Heart rate variability | 1a, a nerve cell as a star | as drawn |
+| 2 Resting heart rate | 2a, the heart with its vessels | as drawn |
+| 3 Breathing rate | 3a, the lungs | as drawn |
+| 4 Sleep on time | Tor asleep with a clock | new: a round clock behind him, no pillow and no Z |
+| 5 Steps | 5a, Tor walking | green |
+| 6 Burn from your watch | 6b, a mitochondrion at work | as drawn |
+| 7 Hours of sleep | 7a, Tor asleep | green |
+| 8 Weight | 8a, Tor on the scale | green |
+| 9 Wrist temperature | 9b, Tor warm | green, and two taller heat lines as thick as the rest in place of three thin ones |
+| 10 VO2 max | 10a, a red blood cell | as drawn |
+
+**Tor is green**, his own lime, in every drawing he is in, also asleep. Sergio chose this over the lilac recommended below. The chips stay as they are. He never holds a number and never changes colour with the score here.
+
+4 and 7 are both Tor asleep and stand next to each other in one list. The clock and the pillow with its Z tell them apart.
 
 ## Round 3: pick one of two for each number
 
@@ -36,6 +57,8 @@ Sergio said on Jan 1, 2027, about the two sets below: "i like in the square, but
 - **New:** both drawings for sleep on time, the foot, the wrist and the four with Tor.
 
 ### Tor
+
+This was the advice. Sergio chose green instead: see [what he picked](#what-sergio-picked).
 
 Tor is in four of the twenty: 5a walking, 7a asleep, 8a on the scale and 9b warm. Three are in the recommended ten.
 
@@ -210,24 +233,21 @@ VoiceOver skips every icon, on the list, in the Edit list and on the number's pa
 
 ## Build tasks
 
-These are for the ten he picks, in the square, with no icons on the watch.
+For the ten he picked, in the square, with no icons on the watch. Built.
 
-1. **The drawings.** Put the ten he picks from `source/final.mjs` into `BODY_ICONS` in `page/today.js`, under the names `NUMS` gives each number. Weight, hours of sleep and sleep on time get names of their own: the scale, the sleeping face and the clock stay where other screens use them. So `BODY_ICONS` goes from 20 names to 23, and `NUMS` points all three numbers at their new names.
-   - Write each drawing out as plain paths and shapes. `final.mjs` builds them with small helpers (`f`, `tube`, `tor`, `arm`, `leg`), which the page does not have.
-   - A picked drawing with Tor uses his outline from the page (`TOR_BODY`), in lilac, or pale violet asleep. Never lime, orange or red, and never a number.
-   - Put the same ten into `ICONS` in `docs/body/source/gen.py`, which draws the sheet of Body icons. The test "every Body icon is the drawing in docs/body/source/gen.py" in `test/today.test.mjs` checks every path and shape of `BODY_ICONS` against that script.
-   - In that test, change the count of names from 20 to 23. Do not loosen what it compares.
+1. **The drawings.** The ten are in `BODY_ICONS` in `page/today.js`, once each, under the names `NUMS` gives each number. Other screens that want one take it from there.
+   - Weight, hours of sleep and sleep on time have names of their own (`torscale`, `torsleep`, `torclock`): the scale, the sleeping face and the clock stay where other screens use them. So `BODY_ICONS` went from 20 names to 23.
+   - The rows of "What moved it" for hours of steps and burn with no workout use the number's drawing, so they changed with it.
+   - Tor's outline is the page's own (`TOR_BODY`), in lime, also asleep. Never a number.
+   - The same shapes are in `ICONS` in `docs/body/source/gen.py`, which draws the sheet of Body icons. Tests in `test/today.test.mjs` check them against the page.
 2. **Today's rows.** `healthRow` puts the icon before the name: a 36 point square, pale pink, with a 2 point ink edge and a 28 point drawing. Its line is 2.5 in the box of 32. It is hidden from VoiceOver and does not grow with the text size.
-   - At any text size above the usual one, the square is 30 points and the drawing 23. A name then takes two lines at most, at 390 wide and at 1.2 times.
-3. **Each number's page.** The square at the top of a number's page shows the same drawing, so the row and its page match.
-   - **The bedtime rows keep their clock.** Sergio chose that on Jan 1, 2027. The late and the early bedtime row on the Sleep page use the clock drawing, which stays as it is.
-   - The bedtime row of "What moved it" uses the same clock, so it keeps it too. Its other rows are not changed by this work.
-   - The test 'the late and early bedtime rows of "What cost you most" show the drawing of sleep on time' in `test/readings.test.mjs` checks the name `ontime`. It keeps passing. Change its name and the line above it to say the clock.
+   - At any text size above the usual one, the square is 30 points and the drawing 23.
+3. **Each number's page.** The square at the top shows the same drawing.
+   - **The bedtime rows keep their clock**, on the Sleep page and in "What moved it". Sergio chose that on Jan 1, 2027.
 4. **A date stays whole.** "on Dec 28" under a name never breaks between the month and the day.
-5. **The Edit list.** Each row gets the icon in a 24 point square before its name, with a line of 2.9 in the box of 32. It is paler in a hidden row. Dragging, the keyboard and VoiceOver work as now.
-6. **The look's rule.** Add "Health drawings" to `docs/look.md`: one part of the body or Tor for each number, one ground, no lime and no yellow, and Tor in lilac.
-7. **Tests.** Every number in `NUMS` has a drawing. No drawing uses lime, sun, orange or red. The late and early bedtime rows still show the clock. The icon is hidden from VoiceOver. At 390 wide and 1.2 times, no name on the list takes more than two lines. The text size walk and the drag test still pass with the icons in place. The test of task 1 passes with its new count.
-8. **The watch.** Nothing to build.
+5. **The Edit list.** Each row has the icon in a 24 point square before its name, with a line of 2.9. It is paler in a hidden row.
+6. **The look's rule.** "Health drawings" in `docs/look.md`.
+7. **The watch.** Nothing.
 
 ## How the pictures were drawn
 

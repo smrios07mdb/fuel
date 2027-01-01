@@ -441,8 +441,8 @@ test('time awake can come first, an early bedtime has its own words, and the oth
   assert.match(costSaid((await openMorning('early', { costs: [{ id: 'early', points: 1 }] })).said), /before your usual\. 1 point$/);
 });
 
-// docs/design/jan01-health-icons, build task 3: a bedtime row takes the drawing of sleep on time, whatever it is
-test('the late and early bedtime rows of "What cost you most" show the drawing of sleep on time', async () => {
+// docs/design/jan01-health-icons, build task 3: a bedtime row keeps the clock; the number "Sleep on time" has its own drawing
+test('the late and early bedtime rows of "What cost you most" show the clock', async () => {
   for (const [night, name] of [['bad', 'Late'], ['early', 'Early']]) {
     const { app } = await openMorning(night);
     assert.ok(app.screen().includes(`<div class="brow mrow">${app.run('bicon("ontime")')}<div class="nm">${name}<small>`), name);
@@ -834,14 +834,15 @@ test('the Steps and Burn pages use no figure the phone does not keep', () => {
   assert.match(todayDoc, /\*\*Not kept:\*\* the steps of one walk, and the kcal of a workout done in mTOR\./);
 });
 
-test('the live ATP card says how late it can be, and does not call an old number "Right now"', () => {
+// The drawings of the live card of Dec 26, 2026, which Tor with the live number replaced on Jan 1, 2027.
+test('the drawn live ATP card says how late it can be, and the page now never calls an old number "Right now"', () => {
   assert.match(todayPhone('05-atp', 'ATP'), /Right now 50 .* an hour late, or later\./);
   const old = todayPhone('05-atp', 'When it is not fresh');
   assert.doesNotMatch(old, /Right now|watch face/);
   assert.match(old, /earlier today It was 60, Go, at 9:40 AM\./);
   assert.match(old, /Nothing from today yet\. The last one was 60, on Mon, Jan 14/);
   assert.match(old, /No live number yet\. It comes from your watch\. Open mTOR on the watch\./);
-  assert.match(todayDoc, /up to an hour late, or later/);
+  assert.match(todayDoc, /"Earlier today", "It was 64 at 9:40 AM\." and "mTOR has no newer readings from Apple Health yet\."/);
   assert.doesNotMatch(todayDoc, /up to an hour old/);
 });
 

@@ -179,30 +179,30 @@ Where the cards differ from the pictures:
 
 ## ATP: this morning and right now
 
-![ATP in Light and Dark, and the live card when it is not fresh](today-pages/05-atp.png)
+Since Jan 1, 2027 Tor at the top is the live number (`docs/design/jan01-live-atp-iphone`, section 2; "The live number on Today" in `docs/today-health.md` has Tor's rules). [The page in every state](design/jan01-live-atp-iphone/04-atp-opened.png), drawn before it was built.
 
-The page that is built stays, in the same order: Tor with the 7 night heart rate variability trend, the four bars, today's Load and tonight's bedtime. Three things are new:
+With a live number the page is, in order:
 
-- **The live ATP**, from the watch, as a plain number with its word, its time and "mTOR's own estimate". Under it are its three parts, Activity, Vitals and Sleep, each with its mark: Raising, Neutral or Lowering. One sentence says why it differs from the morning number.
-- **Last 7 days**, a Tor a day, with a row to the week view.
-- Each of the four bars under "What made this morning's 72" has an arrow and opens that reading's page. Sleep opens the Sleep page.
+1. **Tor is the live number.** Beside him: "Right now", "As of 2:05 PM." and "mTOR's own estimate." VoiceOver says its word too.
+2. **"What moves it"**: Activity, Vitals and Sleep, each with its mark: Raising, Neutral or Lowering. One sentence sets it against the morning number.
+3. **"This morning"**: the morning number with its dot and its word, "72, Go", how far it is from his usual, that it sets today's aim and does not move, and the 7 night heart rate variability trend. Under one thin line, "What made it" with the four bars. Each has an arrow and opens that reading's page; Sleep opens the Sleep page.
+4. **Last 7 days**, a Tor a day, with a row to the week view. Then today's Load, tonight's bedtime and "How ATP is worked out".
 
-Tor shows the morning number, as on Today, so Tor is on the screen once.
+When Tor has another colour than the morning had, the Load card's title reads "The morning's aim is Load 8.5 to 11.5" in place of "Aim for Load 8.5 to 11.5".
 
-**The live number can be late.** The watch makes a record only when its number changes, and sends it only while its app is awake (`docs/watch-sync.md`, "Why ATP is what it is"). So a change can reach the iPhone up to an hour late, or later. The card says what it knows:
-
-The app now also hands the page `liveNow`: the live number that counts, worked out on the iPhone itself or by the watch (`docs/watch-sync.md`, "Live ATP on the iPhone"). No screen shows it yet, and the card goes by the watch's record.
-
-| The newest record | The card |
+| The live number | The page |
 | --- | --- |
-| Under an hour old, or checked by the watch under an hour ago | "Right now", the number, its time, and that it can be late |
-| Older, from today | "From your watch, earlier today": "It was 60, Steady, at 9:40 AM." Open mTOR on the watch |
-| From an earlier day. Past midnight, today is still the day he woke up on | "Nothing from today yet.", then the last number with its day. Open mTOR on the watch |
-| None | "No live number yet." Open mTOR on the watch |
+| Under an hour old | as above |
+| Older, from today | Tor keeps it and loses his colour. Beside him: "Earlier today", "It was 64 at 9:40 AM." and "mTOR has no newer readings from Apple Health yet." No "What moves it": the three marks are as old as the number |
+| None yet today | Tor keeps the morning number, and the page is in the morning's order, with "What made this morning's 72". A small card says "No live number yet." |
+| No morning ATP | The dashed Tor and why. A small card headed "Right now": "No live number today. It starts from this morning's ATP, and today has none." |
+| A day before today | that morning's number, and no live card |
 
-The live number here is always a whole ten: the whole score, also when the watch shows the number before rounding, such as 88. Its word is the one of its own four ranges (`docs/body.md`, "The four ranges of the live number"): Charged, Steady, Low or Empty. The pictures here are from before them and show the morning's words. With no ATP this morning there is none. On a day before today the card is not there.
+The live card of Dec 26, which showed the watch's record under a Tor with the morning number, is gone, and with it the line that a change on the watch can show late: the iPhone works the number out itself.
 
 ### Task 8, as built
+
+As it was until Jan 1, 2027.
 
 The live card, the last 7 days and the arrows on the four bars, in Light. On made-up data, drawn beside built:
 
@@ -220,6 +220,9 @@ Where the page differs from the pictures:
 - Dark is task 11.
 
 ### Task 12, as built
+
+The card it describes was replaced on Jan 1, 2027 ("ATP: this morning and right now" above). The watch still sends its check time, which FuelCore reads into `liveNow`.
+
 
 The watch now also says when it last checked its number (`docs/watch-sync.md`, "Why ATP is what it is"). The card looks the same. Only what counts as fresh changed:
 
@@ -352,7 +355,7 @@ Sergio, Dec 30, 2026: "This should have hr zones", and no drawings first. Zones 
 
 | Page | What is missing | What it shows |
 | --- | --- | --- |
-| ATP | No score | Tor asleep and why. No bars and no live number. The days before, today's Load and tonight's bedtime stay |
+| ATP | No score | Tor asleep and why. No bars and no live number, which a small card says. The days before, today's Load and tonight's bedtime stay |
 | ATP | Fewer than 7 nights | "Learning your usual" and how many nights are in, as on the built page |
 | Load | No aim: under 7 days of Load | "No aim yet" and how many days are in. No band on the chart and no "Why the aim" |
 | Load | No aim: no ATP this morning | The same, with "The aim comes from this morning's ATP, and today has none." |
@@ -392,7 +395,7 @@ Picture 10 draws only the reading page. The others keep its rule: what it is now
 | Sleep | The bean, What cost you most, How the score adds up, Last night, What you can do | Why you needed the hours, How it has moved, What moved it |
 | Load | The Load cell, Today so far, What made it, What you can do | Why the aim, How it has moved |
 | A workout | Its Load, How it felt, Heart rate, What you can do | What made it, The last three |
-| ATP | This morning, Right now, Today, Tonight | Last 7 days, What made this morning's number |
+| ATP | Tor, What moves it, Today, Tonight | This morning with what made it, Last 7 days |
 
 - Only the place of a card changes. The cards stay in the iPhone's order in the page, which is the order VoiceOver and the keyboard follow.
 - With nothing for the right, as while an answer is awaited, the cards stand on the left, so the page does not jump when the answer comes.
@@ -415,7 +418,7 @@ Picture 10 draws only the reading page. The others keep its rule: what it is now
 - a workout's minutes by effort, and the usual Load of workouts of one name;
 - the three parts of Sleep as points, and the parts of the hours needed.
 
-**Shown on ATP opened since task 8.** The live ATP records reach the iPhone, and the app gives the page the newest one. It can be hours old, so the card always says its time.
+**Shown on ATP opened.** The live ATP records reach the iPhone, and since Jan 1, 2027 the iPhone also works the number out itself. The app gives the page the one that counts, with its time, and an old one always says it.
 
 **Changed in what the watch sends.** To say that a number is still current, the watch also sends the time it last checked it, not only the time it changed. That was task 12.
 
@@ -453,5 +456,5 @@ He is asked about the pictures as a whole. Ask before building anything here tha
 - that a workout done in mTOR opens this page first, and Train from a row on it;
 - that hours of sleep opens the Sleep page and has no reading page of its own;
 - every sentence of advice under "What you can do";
-- that the live card says "Right now" only for a number that changed, or that the watch checked, under an hour ago;
+- that the page says "Right now" only for a number worked out, or checked by the watch, under an hour ago;
 - that the band for wrist temperature is where Today never shows a notice, not a normal range.

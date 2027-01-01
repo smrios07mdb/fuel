@@ -74,6 +74,14 @@ As built today, on made-up data: [the Load cell on the large widget](widgets/bui
 
 `bash docs/widgets/source/render.sh` draws `docs/widgets/built` on a Mac from the widgets' own code: every state, the smallest and a larger size, dark, and one colour. Run it after a change to a widget.
 
+**Tor shows the live ATP (picked Jan 1, 2027, not built yet).** `docs/design/jan01-live-atp-iphone`, section 3, has the drawings and what each of the seven widgets shows. Where it says otherwise than rules 3 and 4 below and the lock screen row, it wins once built.
+
+- While a widget has a live number, Tor shows it in its own four ranges, with their colours, eyes, sparks and arms (`docs/today-health.md`, "The live number on Today"), never by the morning band. Once Load is inside its aim he has happy eyes in Charged and Steady only.
+- With none yet today, he goes by the morning band, as now.
+- A number two hours old or more loses its colour, with shut eyes and no arms, and its time is written where the table in the design says. The widget plans that picture itself.
+- No widget writes the morning number, and the aim stays "aim".
+- The Lock Screen writes the range's word in place of Go, Ease off or Rest.
+
 ## What makes a widget a cell
 
 1. The ground is the card chosen in Settings, Night blue on a new install (it was violet, `#5B2EFF`, until Dec 30, 2026), with the card's edge 2 px wide, and a wobbly dotted line 6 px inside it, in the card's faint colour: the membrane. iOS cuts the widget's outer shape, so the edge itself stays plain and the wobble is the dotted line.

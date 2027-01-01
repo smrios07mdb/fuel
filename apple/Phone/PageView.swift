@@ -102,6 +102,8 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         /// Which workout of the day a page is about: when it began, in milliseconds, and its name in Health.
         let start: Double?
         let name: String?
+        /// A Whoop Age, for the level of body age.
+        let age: Double?
     }
 
     private struct LastRead: Encodable {
@@ -226,6 +228,13 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         case "bodySleep":
             guard let day = call.day else { return #"{"ok":false}"# }
             readBodySleep(day)
+            return #"{"ok":true}"#
+        case "bodyAge":
+            readBodyAge()
+            return #"{"ok":true}"#
+        case "bodyAgeLevel":
+            guard let age = call.age, let day = call.day else { return #"{"ok":false}"# }
+            readBodyAgeLevel(age, day: day)
             return #"{"ok":true}"#
         case "appleScores":
             guard let summary = try? link.apple.summary(), let reply = try? JSONEncoder().encode(AppleSaved(saved: summary))
@@ -361,6 +370,28 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
                 return (try? BodySleep.reply(folder: folder, day: day, now: now, calendar: calendar)) ?? .failed(day)
             }.value
             await tell("fuelBodySleep", reply)
+        }
+    }
+
+    /// Body age of this week.
+    private func readBodyAge() {
+        Task {
+            let folder = folder
+            let reply = await Task.detached {
+                (try? BodyAge.reply(folder: folder, calendar: HealthDays.calendar())) ?? .failed
+            }.value
+            await tell("fuelBodyAge", reply)
+        }
+    }
+
+    /// The level that gives this Whoop Age. The page saves it.
+    private func readBodyAgeLevel(_ age: Double, day: String) {
+        Task {
+            let folder = folder
+            let reply = await Task.detached {
+                (try? BodyAge.level(folder: folder, whoopAge: age, day: day, calendar: HealthDays.calendar())) ?? .failed
+            }.value
+            await tell("fuelBodyAgeLevel", reply)
         }
     }
 

@@ -475,6 +475,7 @@ window.fuelBodyMoved=movedArrived; // what moved it, on that page and on Sleep
 window.fuelBodyLoad=loadArrived; // a day's Load page
 window.fuelBodyWorkout=workoutArrived; // one walk's or workout's
 window.fuelBodySleep=sleepArrived; // the Sleep page
+window.fuelBodyAgeLevel=ageLevelArrived; // the level of body age, to save
 window.fuelHealthWritten=healthWritten; // and this after a write
 window.fuelCloudStatus=cloudArrived; // and this about the copy in iCloud Drive
 window.fuelClosing=leaveCopy; // and this as it leaves the screen

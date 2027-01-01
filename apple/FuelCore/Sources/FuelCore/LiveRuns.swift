@@ -11,7 +11,15 @@ import Foundation
         func takeTime(outOfTime: @escaping @MainActor () -> Void) -> @MainActor () -> Void
         /// Works it out and keeps it. `atOnce` reads Health also when the last read was under 5 minutes ago.
         func workOut(atOnce: Bool) async throws
+        /// Calls `woken` once now and for each new one of this kind. Whoever is called must call back when done, or
+        /// Health stops waking the app. `failed` when Health ended this, and then there are no more calls.
+        func follow(
+            _ kind: Kind, _ woken: @escaping @MainActor @Sendable (@escaping () -> Void) -> Void,
+            failed: @escaping @MainActor @Sendable () -> Void)
     }
+
+    /// What Health is asked to tell of, each on its own.
+    public enum Kind: Sendable, CaseIterable { case heart, workouts }
 
     public enum Why: Int, Sendable {
         /// A new heart rate. They come all the time, so it counts only when the last run is 5 minutes old.
@@ -32,6 +40,8 @@ import Foundation
     private var giveBack: (@MainActor () -> Void)?
     /// The phone was locked.
     private var owed = false
+    /// The kinds Health tells of now.
+    private var followed: Set<Kind> = []
 
     public init(phone: any Phone, clock: @escaping () -> Date = { .now }) { (self.phone, self.clock) = (phone, clock) }
 
@@ -74,7 +84,28 @@ import Foundation
         giveBack = nil
     }
 
+    /// Has Health tell of each kind it does not tell of now: the first time, and again after Health ended one. It does
+    /// not try again by itself, so that one which fails at once does not go round and round.
+    public func follow() {
+        guard phone.isConnected else { return }
+        for kind in Kind.allCases where followed.insert(kind).inserted {
+            phone.follow(kind) { [weak self] done in
+                guard let self else { return done() }
+                run(kind == .heart ? .ifOld : .now, done: done)
+            } failed: { [weak self] in
+                self?.followed.remove(kind)
+            }
+        }
+    }
+
+    /// mTOR comes back to the front.
+    public func shown() {
+        follow()
+        run(.now)
+    }
+
     public func unlocked() {
+        follow()
         if owed { run(.now) }
     }
 }

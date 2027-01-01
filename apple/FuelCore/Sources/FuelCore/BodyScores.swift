@@ -90,6 +90,8 @@ public enum BodyScores {
         var lifting: Set<Int> = []
         /// The minutes of each lifting record whose length can be trusted. Empty for one never ended.
         var trusted: [Lift: Set<Int>] = [:]
+        /// The minutes of the mTOR sessions that another app's record stands for in the list, by the day each began.
+        var stoodFor: [String: Set<Int>] = [:]
         /// The resting and top heart rate each day was measured between, by its yyyy-MM-dd.
         var ranges: [String: (resting: Double, top: Double)] = [:]
         /// When each day began, by its yyyy-MM-dd, and when the last one ends.
@@ -898,7 +900,14 @@ public enum BodyScores {
                 if recorded.contains(where: { $0.fuel == true && $0.start < own.end && own.start < $0.end }) { continue }
                 // Another app's record of most of it stands for it in the list.
                 let all = parts.flatMap { Array($0) }
-                if 2 * all.count(where: others.contains) >= all.count { continue }
+                if 2 * all.count(where: others.contains) >= all.count {
+                    // Body age counts by the list, so it needs what only the log has. A record that began on the other
+                    // side of midnight counts its minutes on its own day.
+                    let beside = [i - 1, i + 1].filter(records.indices.contains).flatMap { records[$0].workouts }
+                        .filter { isLifting($0) && !isTooLong($0) }
+                    found.stoodFor[day.k, default: []].formUnion(Set(all).subtracting(beside.flatMap { minutes($0) }))
+                    continue
+                }
                 // Without a late tick at either end.
                 own.start = max(own.start, Double(from.lowerBound) * 60_000)
                 own.end = min(own.end, Double(to.upperBound + 1) * 60_000)
