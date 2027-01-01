@@ -111,6 +111,11 @@ private struct Person: BodyStore.Source {
     /// Workouts to add, by weekday.
     var more: [(weekday: Int, hour: Double, minutes: Double, name: String, kind: String?)] = []
     var walk = 30.0
+    /// The hour the lifting starts, and the heart rate in it.
+    var liftHour = 17.0
+    var liftHeart = 90.0
+    /// The minutes by which the watch started its record of the lifting late.
+    var watchLate = 0.0
 
     static let lifts: Set<Int> = [2, 4]
 
@@ -131,7 +136,7 @@ private struct Person: BodyStore.Source {
             let weekday = calendar.component(.weekday, from: day)
             var workouts: [(Double, Double, String, String?, Double)] = [(8, walk, "Walking", nil, 120)]
             if weekday == 7 { workouts.append((10, 20, "Running", nil, 168)) }
-            if Self.lifts.contains(weekday) { workouts.append((17, 45, "Strength training", nil, 90)) }
+            if Self.lifts.contains(weekday) { workouts.append((liftHour, 45, "Strength training", nil, liftHeart)) }
             for one in more where one.weekday == weekday { workouts.append((one.hour, one.minutes, one.name, one.kind, 90)) }
             func bpm(_ hour: Double) -> Double {
                 if hour < 6.5 || hour >= 23.5 { return 50 }
@@ -141,9 +146,10 @@ private struct Person: BodyStore.Source {
                 read.heart.append(.init(at: at(Double(five) / 12), bpm: bpm(Double(five) / 12)))
             }
             for one in workouts where watchLifts || one.2 != "Strength training" {
+                let late = one.2 == "Strength training" ? watchLate / 60 : 0
                 read.workouts.append(
                     .init(
-                        start: at(one.0), end: at(one.0 + one.1 / 60), name: one.2, source: watch, kind: one.3))
+                        start: at(one.0 + late), end: at(one.0 + one.1 / 60), name: one.2, source: watch, kind: one.3))
             }
         }
         return read
@@ -155,7 +161,7 @@ private struct Person: BodyStore.Source {
     ) throws -> Data {
         var (sets, times): ([[String: Any]], [String: Any]) = ([], [:])
         for n in -days..<0 where lifts && Self.lifts.contains(calendar.component(.weekday, from: date(n))) {
-            let start = date(n, 17).timeIntervalSince1970 * 1000
+            let start = date(n, liftHour).timeIntervalSince1970 * 1000
             var ticks = stride(from: 0.0, through: 45, by: 9).map { start + $0 * 60_000 }
             if late > 0 { ticks.append(start + late * 3_600_000) }
             for (i, tick) in ticks.enumerated() {
@@ -261,6 +267,29 @@ private func change(_ folder: URL, _ file: Data) throws { try file.write(to: fol
         // On the watch alone.
         try change(both, person.file(level: made, lifts: false))
         #expect(half(try reply(both), .lift) == 90)
+    }
+
+    /// The watch's record has 25 of the 45 minutes, which is enough to stand for the session of mTOR's log.
+    @Test func aLiftTheWatchRecordedOnlyPartOfIsCountedWhole() async throws {
+        var person = Person()
+        person.liftHeart = 130
+        let whole = try reply(try await person.phone())
+        person.watchLate = 20
+        let part = try await person.phone()
+        #expect(half(try reply(part), .lift) == 90)
+        // The first 20 minutes have their cardio too.
+        let easy = half(try reply(part), .easy)
+        #expect(near(half(whole, .easy), 300, 1) && easy == half(whole, .easy))
+        // With no log there is only the record.
+        try change(part, person.file(level: made, lifts: false))
+        #expect(half(try reply(part), .lift) == 50)
+    }
+
+    /// The session began before midnight and the watch's record after it, so each is on another day.
+    @Test func aLateWatchRecordPastMidnightCountsNoMinuteTwice() async throws {
+        var person = Person()
+        (person.liftHour, person.watchLate) = (23.75, 20)
+        #expect(half(try reply(try await person.phone()), .lift) == 90)
     }
 
     @Test func yogaAndBarreAreLiftingAndTennisIsNot() async throws {
