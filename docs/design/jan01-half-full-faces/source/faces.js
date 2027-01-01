@@ -3,14 +3,13 @@
 // It is a drawing aid, not the build: the build task is in the README. Nothing here changes the app.
 //
 // FACES says which face each level has. 'now' is the face the app draws today. A bad Sleep is never changed.
-//   sleepMid: 'A' a larger eye under a heavy lid, 'B' uneven lids
-//   torMid:   'A' a larger eye under a heavy lid, 'B' uneven lids
-//   torBad:   'A' flat out: shut flat eyes with a line under each and a flat battery, 'B' slumped: he leans, eyes nearly shut
-//   arms:     true for a medium Tor with one arm up and one down, the small extra
+//   sleepMid: 'A' a larger white eye under a heavy lid. Settled
+//   torMid:   'A' a larger ink eye under a heavy lid. Settled
+//   torBad:   'C' dazed, 'D' droopy with a yawn, 'E' squeezed shut, 'F' melted
 //   dot:      what a medium day is in a month: 'half', 'middle', 'small', or 'now' for the dot medium.js draws
 //   pale:     the pale part of a medium Sleep. The first drawings had #D9E4FF. line: a thin line where the color starts
 var FACES = {};
-const FACES_NOW = { sleepMid: 'now', torMid: 'now', torBad: 'now', arms: false, dot: 'now', pale: '#C9D9FF', line: false };
+const FACES_NOW = { sleepMid: 'now', torMid: 'now', torBad: 'now', dot: 'now', pale: '#C9D9FF', line: false };
 function setFaces(f = {}) { setMedium(3); FACES = { ...FACES_NOW, ...f }; }
 setFaces();
 // The element that carries the faces' colours and the dot of a month
@@ -33,8 +32,8 @@ function sleepLidEye(x, y, r, drop, p) {
 // Tor's: all ink, as his open eyes are, with their glint where there is room
 const torLidEye = (x, y, r, drop, ink, w = 2) => `<path d="${under(x, y, r, drop)}" style="fill:var(--${ink})"/>`
   + (drop < .5 ? `<circle cx="${f2(x + .9)}" cy="${f2(y + Math.max(drop, 0) + 1.15)}" r=".8" style="fill:var(--white)"/>` : '') + lid(x, y, r, drop, ink, w);
-// [radius, how far the lid hangs] for the left and the right eye. A: the same heavy lid. B: one eye wider than the other
-const MID_EYES = { A: [[3.1, 0], [3.1, 0]], B: [[3, -1.3], [3.1, 1]] };
+// [radius, how far the lid hangs] for the left and the right eye
+const MID_EYES = { A: [[3.1, 0], [3.1, 0]] };
 
 /* ---------- Sleep on a medium night ---------- */
 const cellEyesWas = cellEyes;
@@ -51,37 +50,49 @@ sleepShapes = function (v, card, width) {
 };
 
 /* ---------- Tor ---------- */
-// The small extra: on a medium day his left arm flexes as on Go, and his right one hangs as on Rest
-function armsHalf(fill, edge, width) {
-  const up = TOR_POSES.go, down = TOR_POSES.rest.map(q => [56 - q[0], q[1]]), at = q => q[0].toFixed(2) + ' ' + q[1].toFixed(2);
-  const st = `stroke-width="${width}" stroke-linecap="round" vector-effect="non-scaling-stroke"`;
-  return `<path class="arms" d="${[up, down].map(([a, b, c, d]) => `M${at(a)}C${at(b)} ${at(c)} ${at(d)}`).join('')}" style="fill:none;stroke:var(--${edge})" ${st}/>`
-    + [up[4], down[4]].map(q => `<circle cx="${q[0].toFixed(2)}" cy="${q[1].toFixed(2)}" r="${TOR_FIST}" style="fill:var(--${fill});stroke:var(--${edge})" ${st}/>`).join('');
-}
 const TOR_EYE_X = [21.5, 34.5], TOR_EYE_Y = 14.5;
 const TOR_HALF_EYES = /<path d="M[\d.]+ 14\.500a2\.600 2\.600 0 0 0 5\.200 0z" style="fill:var\(--[\w-]+\)"\/>/g;
 const TOR_SHUT_EYES = /<path d="M[\d.]+ 14\.100q2\.600 2\.800 5\.200 0"[^>]*\/>/g;
-const eyesFor = (html, was, draw) => { let i = 0; return html.replace(was, () => draw(TOR_EYE_X[i++], TOR_EYE_Y)); };
-// Bad, A: flat out. His eyes are two flat bars with a line under each, and a flat battery stands on his forehead
-const BATTERY = [25, 5.6, 5.4, 3.3];
-const flatBattery = ink => { const [x, y, w, h] = BATTERY; return `<rect class="flat" x="${x}" y="${y}" width="${w}" height="${h}" rx=".8" fill="none" style="stroke:var(--${ink})" stroke-width=".9"/><rect x="${x + w + .3}" y="${y + 1}" width=".9" height="${f2(h - 2)}" style="fill:var(--${ink})"/><rect x="${x + .9}" y="${y + .9}" width=".9" height="${f2(h - 1.8)}" style="fill:var(--${ink})"/>`; };
-const flatEye = (x, y, ink) => line(`M${x - 2.9} ${y}h5.8`, ink, 2) + bag(x, y + 3.5, ink, 2.7, 1.1);
-// Bad, B: slumped. He leans on his foot, and his eyes are nearly shut under long lids, with a line under each
-const SLUMP = [7, -2.2]; // the turn round his foot, and how far he is moved back
-const slumpEye = (x, y, ink) => torLidEye(x, y, 3.1, 1.7, ink, 1.9) + bag(x, y + 5.3, ink, 2.6, 1.1);
+const eyesFor = (html, was, draw) => { let i = 0; return html.replace(was, () => draw(TOR_EYE_X[i], TOR_EYE_Y, i++)); };
+const ring = (x, y, r, ink, w = 1.3) => `<circle cx="${f2(x)}" cy="${f2(y)}" r="${r}" style="fill:var(--white);stroke:var(--${ink})" stroke-width="${w}"/>`;
+const dot = (x, y, r, ink) => `<circle cx="${f2(x)}" cy="${f2(y)}" r="${r}" style="fill:var(--${ink})"/>`;
+/* A bad Tor. i: 0 the left eye, 1 the right */
+const BAD_EYES = {
+  // C, dazed: large round eyes, one larger than the other, that look two ways, with a line under each
+  C: (x, y, i, ink) => { const r = i ? 3.3 : 3.9; return ring(x, y, r, ink) + dot(x + (i ? 1.2 : -1.4), y + (i ? 1.1 : -1.2), 1.5, ink) + bag(x, y + r + 1.7, ink, 2.8, 1.2); },
+  // D, droopy: large white eyes under a thick lid, two heavy lines under each, and a small open mouth
+  D: (x, y0, i, ink) => { const y = y0 - 1.5; return `<path d="${under(x, y, 3.8, .2)}" style="fill:var(--white);stroke:var(--${ink})" stroke-width="1.3" stroke-linejoin="round"/><path d="M${f2(x - 1.6)} ${f2(y + .2)}a1.6 1.6 0 0 0 3.2 0z" style="fill:var(--${ink})"/>`
+    + lid(x, y, 3.8, .2, ink, 2.1) + bag(x, y + 5.3, ink, 3, 1.3) + bag(x, y + 7, ink, 2.1, 1.1); },
+  // E, squeezed shut: each eye is a large arrowhead that points at his middle
+  E: (x, y0, i, ink) => { const d = i ? -1 : 1, y = y0 - 1.2; return line(`M${f2(x - d * 3.2)} ${f2(y - 3.1)}L${f2(x + d * 2.8)} ${y}L${f2(x - d * 3.2)} ${f2(y + 3.1)}`, ink, 2); },
+  // F, melted: round eyes that look down, with a line under each
+  F: (x, y, i, ink) => ring(x, y, 3.2, ink) + dot(x, y + 1.2, 1.5, ink) + bag(x, y + 4.9, ink, 2.7, 1.2),
+};
+const BAD_MOUTH = {
+  D: ink => `<ellipse class="mouth" cx="28" cy="20" rx="1.9" ry="2.1" style="fill:var(--${ink})"/>`,
+  E: ink => line('M24.6 20.4q1.7 -2 3.4 0q1.7 2 3.4 0', ink, 1.6),
+};
+// F: his body sinks to 78% of its height and spreads, his face and number move down, and his arms lie on the ground
+const MELT = { wide: 1.08, high: .78, eyes: 6.6, number: 47, size: 20, arm: [[6.5, 46], [2, 46], [0, 48.2], [-1.4, 50], [-2.6, 50.9]] };
+function meltedArms(fill, edge, width) {
+  const at = q => q[0].toFixed(2) + ' ' + q[1].toFixed(2), sides = [q => q, q => [56 - q[0], q[1]]], [a, b, c, d, fist] = MELT.arm;
+  const st = `stroke-width="${width}" stroke-linecap="round" vector-effect="non-scaling-stroke"`;
+  return `<path class="arms" d="${sides.map(m => `M${at(m(a))}C${at(m(b))} ${at(m(c))} ${at(m(d))}`).join('')}" style="fill:none;stroke:var(--${edge})" ${st}/>`
+    + sides.map(m => `<circle cx="${m(fist)[0].toFixed(2)}" cy="${fist[1].toFixed(2)}" r="${TOR_FIST}" style="fill:var(--${fill});stroke:var(--${edge})" ${st}/>`).join('');
+}
 const torShapesWas = torShapes;
 torShapes = function (n, fill, eyes, o = {}) {
-  const ink = o.ink || 'ink', mid = fill === 'orange' && eyes === 'half', bad = fill === 'red' && eyes === 'shut';
-  const own = mid && FACES.arms && o.arms;
-  let html = torShapesWas(n, fill, eyes, own ? { ...o, arms: null } : o), arms = own ? armsHalf(fill, o.edge || 'ink', o.line || 2) : '';
-  if (mid && FACES.torMid !== 'now') html = eyesFor(html, TOR_HALF_EYES, (x, y) => torLidEye(x, y, ...MID_EYES[FACES.torMid][x > 28 ? 1 : 0], ink));
-  if (bad && FACES.torBad === 'A') html = eyesFor(html, TOR_SHUT_EYES, (x, y) => flatEye(x, y, ink)) + flatBattery(ink);
-  if (bad && FACES.torBad === 'B') {
-    html = eyesFor(html, TOR_SHUT_EYES, (x, y) => slumpEye(x, y, ink));
-    const at = html.indexOf('<path class="blob"'); // his arms hang straight, and the rest of him leans
-    html = html.slice(0, at) + `<g class="slump" transform="translate(${SLUMP[1]} 0) rotate(${SLUMP[0]} 28 54)">${html.slice(at)}</g>`;
+  const ink = o.ink || 'ink', mid = fill === 'orange' && eyes === 'half', bad = fill === 'red' && eyes === 'shut', face = FACES.torBad;
+  if (bad && face === 'F') {
+    const html = eyesFor(torShapesWas(n, fill, eyes, { ...o, arms: null }), TOR_SHUT_EYES, (x, y, i) => BAD_EYES.F(x, y + MELT.eyes, i, ink))
+      .replace('<path class="blob"', `<path class="blob" transform="translate(28 54) scale(${MELT.wide} ${MELT.high}) translate(-28 -54)"`)
+      .replace(/<text x="28" y="40" text-anchor="middle" font-size="22"/, `<text x="28" y="${MELT.number}" text-anchor="middle" font-size="${MELT.size}"`);
+    return (o.arms ? meltedArms(fill, o.edge || 'ink', o.line || 2) : '') + html;
   }
-  return arms + html;
+  let html = torShapesWas(n, fill, eyes, o);
+  if (mid && FACES.torMid !== 'now') html = eyesFor(html, TOR_HALF_EYES, (x, y, i) => torLidEye(x, y, ...MID_EYES[FACES.torMid][i], ink));
+  if (bad && BAD_EYES[face]) html = eyesFor(html, TOR_SHUT_EYES, (x, y, i) => BAD_EYES[face](x, y, i, ink)) + (BAD_MOUTH[face] ? BAD_MOUTH[face](ink) : '');
+  return html;
 };
 
 /* ---------- the dot of a month, 8 wide ---------- */
@@ -107,7 +118,7 @@ const FACES_CSS = `
 #stage .phone .real{zoom:1;width:390px}
 #stage .phone .close{display:flex;margin:8px 0 2px}
 #stage .phone .close .strip{flex:1;justify-content:space-around;padding:12px 6px}
-#stage .pair{display:flex;gap:26px;align-items:flex-start}
+#stage .phone .watches .inchoice{display:flex;gap:10px;zoom:.8}
 #stage .dots{display:flex;align-items:center;gap:10px}
 `;
 // good, medium and bad as a dot of a month, 8 wide on the chart's white card, then 5 times as large

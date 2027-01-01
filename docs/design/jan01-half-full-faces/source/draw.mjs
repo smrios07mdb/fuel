@@ -31,20 +31,18 @@ const torBad = { ready: 31, band: 'Rest', loadFrom: 0, loadTo: 10.5, load: 3.4, 
 const DAYS = { good: day(), medium: day({ ...sleepMid, ...torMid }), bad: day({ ...sleepBad, ...torBad }) };
 const LEVELS = [['good', 'Good: Sleep 84, ATP 72'], ['medium', 'Medium: Sleep 52, ATP 48'], ['bad', 'Bad: Sleep 28, ATP 31']];
 
-// The three picks. REC is the recommended face of each, and OTHER the second one. A bad Sleep stays as it is
-const REC = { sleepMid: 'A', torMid: 'A', torBad: 'B' };
-const OTHER = { sleepMid: 'B', torMid: 'B', torBad: 'A' };
-const PICKS = [
-  { n: 1, key: 'sleepMid', cell: 'sleep', level: 'medium', name: 'Medium Sleep', says: 'More drama than today’s half shut eyes, and not the eyes of a bad night.', faces: [
-    ['A', 'A larger eye under a heavy lid', 'A white eye, half covered, with the pupil cut by the lid.'],
-    ['B', 'Uneven lids', 'One eye nearly open and one nearly shut.']] },
-  { n: 2, key: 'torMid', cell: 'tor', level: 'medium', name: 'Medium ATP', says: 'The same strength of not great as a medium Sleep, in Tor’s own ink eyes.', faces: [
-    ['A', 'A larger eye under a heavy lid', 'His half eye is larger, with a glint, under a lid wider than the eye.'],
-    ['B', 'Uneven lids', 'One eye nearly open and one nearly shut.']] },
-  { n: 3, key: 'torBad', cell: 'tor', level: 'bad', name: 'Bad ATP', says: 'As tired as a bad Sleep, in a way of his own. His arms still hang.', faces: [
-    ['A', 'Flat out', 'Flat shut eyes with a line under each, and a flat battery on his forehead.'],
-    ['B', 'Slumped', 'He leans to one side. His eyes are nearly shut, with a line under each.']] },
+// 1A and 2A are settled (Sergio, Jan 1, 2027), and a bad Sleep stays as it is. The pick left is a bad Tor
+const SETTLED = { sleepMid: 'A', torMid: 'A' };
+const BAD_REC = 'F';
+const REC = { ...SETTLED, torBad: BAD_REC };
+const BADS = [
+  ['C', 'Dazed', 'Large round eyes, one larger than the other, that look two ways. A line under each, as a bad Sleep has.'],
+  ['D', 'Droopy, with a yawn', 'Large white eyes under thick lids, two heavy lines under each, and a small open mouth.'],
+  ['E', 'Squeezed shut', 'Eyes shut tight with effort, and a wobbly mouth.'],
+  ['F', 'Melted', 'He sags low and wide like a puddle and looks down, with a line under each eye. His arms lie on the ground.'],
 ];
+const bad = id => ({ ...SETTLED, torBad: id });
+const badName = ([id, name]) => `3${id}. ${name}${id === BAD_REC ? ' ' + TAG : ''}`;
 
 const browser = await webkit.launch();
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
@@ -88,72 +86,58 @@ const TAG = '<span class="tag">Recommended</span>';
 const fig = (says, html, note = '') => `<figure><figcaption>${says}</figcaption>${html}${note ? `<p class="mnote">${note}</p>` : ''}</figure>`;
 const row = figs => `<div class="mrow">${figs.join('')}</div>`;
 const head = (title, line) => `<h1>${title}</h1><p>${line}</p>`;
-const label = (p, [id]) => p.n + id; // 1A, 1B
-const isRec = (p, [id]) => REC[p.key] === id;
-const SETS = [['The recommended three: 1A, 2A, 3B', REC], ['The other three: 1B, 2B, 3A', OTHER]];
 
-/* ---------- 1. the picks, for an iPhone ---------- */
+/* ---------- 1. the pick, for an iPhone ---------- */
 if (want('1')) {
-  let html = `<div class="phone">${head('Pick the faces', 'Half full is settled, and a bad Sleep stays as it is. Three picks are left. Each shows Today’s card on a good, a medium and a bad day, and under each face its three levels side by side. The faces you are not picking are the recommended ones.')}`;
-  for (const p of PICKS) {
-    html += `<h2>${p.n}. ${p.name}</h2><p class="mnote">${p.says}</p>`;
-    for (const [d, says] of LEVELS) {
-      if (d !== p.level) { html += `<div class="lvl">${says}. The same in both</div>${await todayCard(REC, DAYS[d])}`; continue; }
-      for (const f of p.faces) {
-        const faces = { ...REC, [p.key]: f[0] };
-        html += `<h3>${label(p, f)}. ${f[1]}${isRec(p, f) ? ' ' + TAG : ''}</h3><p class="mnote">${f[2]}</p>${await todayCard(faces, DAYS[d])}`
-          + `<div class="close">${await made(faces, `strip('night', three('${p.cell}', 84))`)}</div>`;
-      }
-    }
+  let html = `<div class="phone">${head('Pick a bad ATP', 'Medium Sleep 1A and medium ATP 2A are settled, and a bad Sleep stays as it is. Four ideas for a bad ATP. Each is shown beside a good and a medium ATP, large beside a bad Sleep, on Today’s card and on the watch.')}`;
+  for (const f of BADS) {
+    const faces = bad(f[0]);
+    html += `<h2>${badName(f)}</h2><p class="mnote">${f[2]}</p>`
+      + `<div class="lvl">Good, medium 2A, bad</div><div class="close">${await made(faces, "strip('night', three('tor', 84))")}</div>`
+      + `<div class="lvl">Large, beside a bad Sleep</div><div class="close">${await made(faces, "strip('night', `<span style=\"padding:0 22px\">${mTor('bad', 128)}</span>${mSleep('bad', 128)}`)")}</div>`
+      + `<div class="lvl">Today, a bad day</div>${await todayCard(faces, DAYS.bad)}`
+      + `<div class="lvl">Watch, 57 wide: Black and Light</div><div class="watches">${await made(faces, "watchBody('black', 'bad', 'bad') + watchBody('light', 'bad', 'bad')")}</div>`;
   }
-  const extra = { ...REC, arms: true };
-  html += `<h2>A small extra</h2><h3>One arm up, one down</h3><p class="mnote">Only if you like it. A medium Tor flexes one arm and lets the other hang. Not in the recommendation.</p>${await todayCard(extra, DAYS.medium)}`
-    + `<div class="close">${await made(extra, "strip('night', three('tor', 84))")}</div>`;
-  await shoot('1-pick-the-faces', html + '</div>', 800);
+  await shoot('1-pick-a-bad-atp', html + '</div>', 800);
 }
 
 /* ---------- 2. the three levels side by side, large ---------- */
 if (want('2')) {
-  let html = head('The three levels, side by side', 'Good, medium and bad must read in that order. Good stays as it is. The first column of each is today’s face in the half full cell. The rows are Night blue and Soft light.');
-  for (const p of PICKS) {
-    const figs = [];
-    for (const f of [['now', 'Today’s face'], ...p.faces]) {
-      const faces = { ...REC, [p.key]: f[0] };
-      figs.push(fig(f[0] === 'now' ? f[1] : `${label(p, f)}. ${f[1]}${isRec(p, f) ? ' ' + TAG : ''}`,
-        await made(faces, `strip('night', three('${p.cell}', 132))`)
-        + `<div style="height:10px"></div>` + await made(faces, `strip('soft', three('${p.cell}', 132, { card: 'soft' }))`)));
-    }
-    html += `<h2>${p.n}. ${p.name}</h2>${row(figs)}`;
-  }
+  let html = head('The three levels, side by side', 'Good, medium and bad must read in that order. The rows are Night blue and Soft light.');
+  const both = async (faces, cell) => await made(faces, `strip('night', three('${cell}', 132))`) + '<div style="height:10px"></div>' + await made(faces, `strip('soft', three('${cell}', 132, { card: 'soft' }))`);
+  html += '<h2>Settled: Sleep with 1A, and ATP with 2A beside today’s bad ATP</h2>' + row([fig('Sleep: good, medium 1A, bad as today', await both(SETTLED, 'sleep')), fig('ATP: good, medium 2A, bad as today', await both(SETTLED, 'tor'))]);
+  const figs = [];
+  for (const f of BADS) figs.push(fig(badName(f), await both(bad(f[0]), 'tor')));
+  html += '<h2>The pick: a bad ATP</h2>' + row(figs.slice(0, 2)) + '<div style="height:18px"></div>' + row(figs.slice(2));
   await shoot('2-side-by-side', html);
 }
 
 /* ---------- 3. the four cards ---------- */
 if (want('3')) {
   const CARDS = [['night', 'Night blue'], ['soft', 'Soft light'], ['sunshine', 'Sunshine'], ['violet', 'Violet']];
-  let html = head('Today’s card on the four cards', 'A medium day and a bad day, with the recommended faces and with the other ones.');
-  let cells = '<b></b><b>Medium: 1A and 2A</b><b>Medium: 1B and 2B</b><b>Bad: 3B</b><b>Bad: 3A</b>';
+  let html = head('Today’s card on the four cards', 'A medium day with 1A and 2A, then a bad day with each idea for a bad ATP.');
+  let cells = '<b></b><b>Medium: 1A and 2A</b>' + BADS.map(f => `<b>Bad: ${badName(f)}</b>`).join('');
   for (const [card, name] of CARDS) {
-    cells += `<b>${name}</b>`;
-    for (const [faces, d] of [[REC, 'medium'], [OTHER, 'medium'], [REC, 'bad'], [OTHER, 'bad']]) cells += await todayCard(faces, DAYS[d], { card });
+    cells += `<b>${name}</b>` + await todayCard(REC, DAYS.medium, { card });
+    for (const f of BADS) cells += await todayCard(bad(f[0]), DAYS.bad, { card });
   }
-  await shoot('3-four-cards', html + `<div class="mgrid" style="grid-template-columns:100px repeat(4,auto)">${cells}</div>`);
+  await shoot('3-four-cards', html + `<div class="mgrid" style="grid-template-columns:100px repeat(5,auto)">${cells}</div>`, 3400);
 }
 
 /* ---------- 4. widgets, the watch and one colour ---------- */
 if (want('4')) {
   let html = head('The widgets, the watch and one color', 'Drawn with the app’s own cell shapes at the sizes of the built widgets and of the watch Ultra. Tor has no arms on the watch or in one color.');
-  for (const [name, faces] of SETS) {
-    html += `<h2>${name}</h2>` + row([
-      fig('Large widget, its top part: medium, then bad', await made(faces, "`<div class=\"mrow\">${wLarge('medium', 'medium')}${wLarge('bad', 'bad')}</div>`")),
-      fig('Body widget: medium, then bad', await made(faces, "`<div class=\"mrow\">${wBody('medium', 'medium')}${wBody('bad', 'bad')}</div>`")),
-    ]) + row([
-      fig('Watch, Black: a medium day, then good, medium, bad', await made(faces, "`<div class=\"mrow\">${watchBody('black', 'medium', 'medium')}${strip('black', levels(57, { card: 'black', arms: false }), 'tight')}</div>`")),
-      fig('Watch, Light', await made(faces, "`<div class=\"mrow\">${watchBody('light', 'medium', 'medium')}${strip('paper', levels(57, { card: 'light', arms: false }), 'tight')}</div>`")),
-      fig('One color: Lock Screen and tinted face', await made(faces, "strip('lock', levels(57, { one: true }), 'tight')")),
-    ]);
-  }
-  await shoot('4-widgets-and-watch', html);
+  html += '<h2>A medium day, with 1A and 2A</h2>' + row([
+    fig('Large widget, its top part', await made(REC, "wLarge('medium', 'medium')")), fig('Body widget', await made(REC, "wBody('medium', 'medium')")),
+    fig('Watch, Black and Light', await made(REC, "`<div class=\"mrow\">${watchBody('black', 'medium', 'medium')}${watchBody('light', 'medium', 'medium')}</div>`")),
+  ]);
+  for (const f of BADS) html += `<h2>A bad day: ${badName(f)}</h2>` + row([
+    fig('Large widget, its top part', await made(bad(f[0]), "wLarge('bad', 'bad')")), fig('Body widget', await made(bad(f[0]), "wBody('bad', 'bad')")),
+    fig('Watch, Black: a bad day, then good, medium, bad', await made(bad(f[0]), "`<div class=\"mrow\">${watchBody('black', 'bad', 'bad')}${strip('black', levels(57, { card: 'black', arms: false }), 'tight')}</div>`")),
+    fig('Watch, Light', await made(bad(f[0]), "strip('paper', levels(57, { card: 'light', arms: false }), 'tight')")),
+    fig('One color', await made(bad(f[0]), "strip('lock', levels(57, { one: true }), 'tight')")),
+  ]);
+  await shoot('4-widgets-and-watch', html, 3600);
 }
 
 /* ---------- 5. Tor at 26 wide, and the dots of a month ---------- */
@@ -182,14 +166,10 @@ async function charts(faces) {
 if (want('5')) {
   const small = "strip('paper', torRow(26, { card: 'light', n: '', line: 1.8 }) + SPLIT + torRow(78, { card: 'light', n: '', line: 1.8 }))";
   let html = head('Where Tor is small', 'In a chart Tor is 26 wide, with no arms and no number. A day of a month is a dot 8 wide, and a dot cannot be pale above.');
-  html += '<h2>Tor at 26 wide, and 3 times as large: good, medium, bad</h2>' + row([
-    fig('Today’s faces', await made({}, small)),
-    fig('2A and 3B', await made(REC, small)),
-    fig('2B and 3A', await made(OTHER, small)),
-  ]) + row([
-    fig('The last 7 days on ATP opened, with 2A and 3B', (await charts(REC)).week),
-    fig('The same, with 2B and 3A', (await charts(OTHER)).week),
-  ]);
+  const figs26 = [fig('Today’s faces', await made({}, small))];
+  for (const f of BADS) figs26.push(fig(badName(f), await made(bad(f[0]), small)));
+  html += '<h2>Tor at 26 wide, and 3 times as large: good, medium, bad</h2>' + row(figs26.slice(0, 3)) + '<div style="height:14px"></div>' + row(figs26.slice(3))
+    + '<div style="height:14px"></div>' + row([fig(`The last 7 days on ATP opened, with 2A and 3${BAD_REC}`, (await charts(REC)).week)]);
   const DOTS = [['half', 'D1. Half a dot', 'White above, lime below. The same idea as the cell.'], ['middle', 'D2. A lime middle', 'A white dot with a lime middle.'], ['small', 'D3. A smaller dot', 'Lime, 5 wide in place of 8.']];
   const figs = [];
   for (const [kind, says, note] of DOTS) figs.push(fig(says + (kind === 'half' ? ' ' + TAG : ''), await made({ ...REC, dot: kind }, `dotRow('${kind}')`) + '<div style="height:10px"></div>' + (await charts({ ...REC, dot: kind })).month, note));
