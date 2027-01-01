@@ -224,10 +224,11 @@ test('the watch pages are Body, Train, Food, Weight, Settings, and the app opens
 test('each watch face part opens its own page, whatever its place', () => {
   assert.match(read('apple/Watch/FuelWatchApp.swift'),
     /guard let linked = WatchPage\(link: url\) else \{ return \}\s*\(page, logged, asking, fixing\) = \(linked, nil, false, nil\)/);
-  const parts = read('apple/Widget/FuelWidget.swift') + read('apple/Widget/BodyWidgets.swift');
+  const parts = ['FuelWidget', 'BodyWidgets', 'ReadingWidgets'].map(name => read(`apple/Widget/${name}.swift`)).join('');
   assert.deepEqual(Object.fromEntries([...parts.matchAll(/struct (\w+): Widget \{[\s\S]*?\.widgetURL\(([\w.]+)\)/g)]
     .map(m => [m[1], m[2]])), {
     FuelFaceWidget: 'FaceNumbers.foodLink', ReadyWidget: 'BodyFace.link', LoadWidget: 'BodyFace.link', HRVWidget: 'BodyFace.link',
+    ReadingsWidget: 'BodyFace.link', ReadingWidget: 'BodyFace.link',
   });
 });
 
@@ -517,6 +518,12 @@ test('the names that never change are the same in the code as in docs/watch-sync
   check('Watch face part kind for HRV', face + 'HRVFace.swift', /let kind = "([^"]*)"/g, [hrv]);
   check('Watch face part kind for Ready', face + 'BodyFace.swift', /readyKind = "([^"]*)"/g, [ready]);
   check('Watch face part kind for Load', face + 'BodyFace.swift', /loadKind = "([^"]*)"/g, [load]);
+  const [round, wide] = frozen('Watch face part kinds for readings');
+  check('Watch face part kind for a reading', face + 'ReadingFace.swift', /roundKind = "([^"]*)"/g, [round]);
+  check('Watch face part kind for two readings', face + 'ReadingFace.swift', /wideKind = "([^"]*)"/g, [wide]);
+  // A round part on the face keeps the id of its reading.
+  const chosen = read('apple/Widget/ReadingWidgets.swift').match(/case (hrv[^\n]*)\n/)[1].split(', ');
+  assert.deepEqual(chosen, frozen('Readings a face part keeps'), 'the readings of the round part');
 
   check('iPhone widget kinds', face + 'WidgetFace.swift', /case \w+ = "(Fuel[^"]*)"/g, frozen('iPhone widget kinds'));
 

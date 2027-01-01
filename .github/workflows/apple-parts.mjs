@@ -25,6 +25,8 @@ const RULES = [
   // Text, and tools that no part here runs.
   [/\.md$/, []],
   [/^apple\/why-atp\.mjs$/, []], // test.yml tests it
+  // It writes a Swift file, which a change to it does not: test.yml checks that the two still match.
+  [/^apple\/reading-icons\.mjs$/, []],
   [/^test\/apple\/(phone-off|double-tap)\.(mjs|sh)$/, []], // run by hand, on a Mac
   // The script only starts a build, and its test has a stand-in for that.
   [/^apple\/install(_test)?\.sh$/, ['install']],

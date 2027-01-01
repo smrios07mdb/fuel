@@ -20,6 +20,8 @@ final class WatchModel: NSObject {
     /// How the end of a rest feels during a workout session.
     private(set) var vibration = Vibration.kept()
     private var changes = 0
+    /// What the face parts of Today's readings were last drawn from. Nil as the app starts.
+    @ObservationIgnored private var readings: ReadingFace.Source?
     /// Goes up each time a pack ends the workout, so that its screen can leave.
     private(set) var endedByPack = 0
     /// Today's heart rate variability and the newest reading, from the watch's own Health.
@@ -173,6 +175,18 @@ final class WatchModel: NSObject {
         sender?.flush(check: outbox.check)
         changes += 1
         WidgetCenter.shared.reloadTimelines(ofKind: FaceNumbers.kind)
+        let now = ReadingFace.Source(store?.pack, weight: store?.lastWeight)
+        if now != readings {
+            readings = now
+            drawReadings()
+        }
+    }
+
+    /// The face parts of Today's readings read the pack and the weight logged here from the app group.
+    private func drawReadings() {
+        for kind in [ReadingFace.wideKind, ReadingFace.roundKind] {
+            WidgetCenter.shared.reloadTimelines(ofKind: kind)
+        }
     }
 
     /// The Body screen is open. The face parts cannot ask, so this is also what lets them read.
@@ -194,6 +208,8 @@ final class WatchModel: NSObject {
         if over != slept {
             slept = over
             WidgetCenter.shared.reloadTimelines(ofKind: BodyFace.loadKind)
+            // The day of the readings is over too.
+            drawReadings()
         }
         let line = LiveReader.why(latest)
         if line != why { why = line }
