@@ -1,6 +1,8 @@
 # Every health number on the watch
 
-A design, Dec 31, 2026. Drawings and a spec. Nothing here is built. All numbers are made up.
+A design, Dec 31, 2026. Drawings and a spec. All numbers are made up.
+
+**Built:** the list of part 1 with every state of part 2 (build tasks 1 and 2). The watch face parts are not.
 
 Sergio asked on Dec 31, 2026, about the iPhone's "Health today, against usual" list: "Let's add all these stats to the watch in the main face." This reads it as the first screen of the watch app, Body. The watch face itself is drawn too, in part 3.
 
@@ -8,7 +10,9 @@ One size: Apple Watch Ultra, 211 by 257 points. Light first, then Black. No text
 
 | Picture | Shows |
 | --- | --- |
-| [1-main-screen.png](1-main-screen.png) | The first screen with all ten numbers, how the crown scrolls it, and how it opens by day |
+| [built/1-main-screen.png](built/1-main-screen.png) | The first screen as built, numbers first |
+| [built/2-states.png](built/2-states.png) | The states of part 2 as built |
+| [1-main-screen.png](1-main-screen.png) | Drawn before it was built, with "This morning 72" still above the list |
 | [2-states.png](2-states.png) | A number that is missing, old, not fresh, or not here yet |
 | [3-watch-face.png](3-watch-face.png) | The numbers as watch face parts, on his face |
 
@@ -33,24 +37,24 @@ Good is lime. Worth a look is sun. Neither is the card colour. These are the iPh
 
 ## 1. The first screen
 
-![The first screen](1-main-screen.png)
+![The first screen, built](built/1-main-screen.png)
 
-**What stays.** The top row, the three cells with their names, the aim, the warning, "This morning 72" and its line of why, the block that says what is missing, the five dots, and "What does Apple say?" as the last row.
+**Numbers first.** Sergio picked this on Dec 31, 2026. From the top: the top row, the three cells with their names, the aim, any warning, then the list. "This morning 72" and its line of why are under the list. "What does Apple say?" is the last row. The block that says what is missing stays above the list. There are five dots, as before.
 
 **What changes.** The two tiles, "HRV" and "Rest HR", become the list. It shows the numbers ticked in Edit on the iPhone, in his order. A change in Edit shows on the watch at the next sync.
 
-**The crown.** The screen scrolls as it does now, and the top row stays in place. With ten numbers it is 858 points long, a little over three screens of 257. With the first six it is about 630, two and a half screens.
+**The crown.** The screen scrolls as it does now, and the top row stays in place. With ten numbers it is about 900 points long by day, three and a half screens of 257.
 
 **What shows as it opens.** It depends on what stands above the list.
 
 | State | Before the crown is turned |
 | --- | --- |
 | A morning before the live ATP | The cells, the aim and the first number |
-| By day, with a live ATP: "This morning 72" and its line of why stand above the list | The heading "Against usual" and no number. A small turn shows three numbers |
-| By day, with a warning too | Neither the heading nor a number. The warning and the two lines fill the screen. One turn shows the numbers |
-| A day with no ATP: the block stands above the list | The heading and no number, as in picture 2 |
+| By day, with a live ATP | The same |
+| By day, with a warning too | The warning, the heading and the first number, at the foot of the screen |
+| A day with no ATP: the block stands above the list | The heading and no number |
 
-So by day, which is most of the time, no number shows until the crown is turned. The picture draws these states in its second row.
+The pictures of the drawing, [1-main-screen.png](1-main-screen.png), show the older order by day: the two lines above the list.
 
 **A row.** Two lines, and a light line between rows.
 
@@ -168,7 +172,7 @@ The numbers for the live ATP use a usual over 49 days. The list uses 30 days, as
 
 Sergio has not been asked these.
 
-1. The list stays under "This morning 72" and its line of why. So by day no number shows before the crown is turned. The other way is the list above those two lines.
+1. Changed by Sergio on Dec 31, 2026: numbers first. The list is right under the cells, the aim and any warning, and "This morning 72" with its line of why is under the list. Claude had drawn it the other way.
 2. The list takes the place of the two tiles. The "HRV" tile shows the newest reading of the day. The list's row shows last night's number, as the iPhone does, so the two devices agree. The newest reading stays on the heart rate variability face part.
 3. The screen has the iPhone's full names. The face has short ones.
 4. The heading is "Against usual", shorter than the iPhone's.
@@ -211,5 +215,6 @@ node docs/design/dec31-watch-readings/source/sheets.cjs <watch>
 
 | File in `source/` | Does |
 | --- | --- |
-| `watch.sh`, `watch.swift` | Draw the Body page as built, with the app's own views, on a Mac and with no simulator |
+| `watch.sh`, `watch.swift` | Draw the Body page with its two tiles, with the app's own views, on a Mac and with no simulator: it is what the sheets start from |
+| `built.sh`, `built.swift` | Draw the two pictures in `built/`, of the list as built: `bash docs/design/dec31-watch-readings/source/built.sh` |
 | `sheets.cjs` | Lays the list under those pictures and draws the three sheets. It stops if a row is wider than the screen or any text of a screen is under 14 |

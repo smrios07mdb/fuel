@@ -3,8 +3,8 @@ import SwiftUI
 import WatchKit
 
 /// Sleep, Tor as the ATP score and Load as three cells in one row under their names (`docs/three-cells.md`), the Load
-/// to aim for and the two readings (`docs/body.md`, "Watch"). The block shows only to say what is missing: Tor alone
-/// says the band.
+/// to aim for and the readings against usual (`docs/body.md`, "Watch"). The block shows only to say what is missing: Tor
+/// alone says the band.
 struct BodyPage: View {
     @Environment(\.look) private var look
     let model: WatchModel
@@ -19,6 +19,7 @@ struct BodyPage: View {
             if let watch = model.watch, let pack = watch.pack {
                 screen(
                     BodyFace(pack.body, live: model.ready, slept: model.slept, at: .now).coloured(by: pack),
+                    ReadingList(pack, weight: watch.lastWeight, slept: model.slept, at: .now),
                     HRVFace(model.hrv, usual: pack.body?.rmssd, at: .now), needsUpdate: watch.needsUpdate)
             } else {
                 NoPack(model: model)
@@ -30,10 +31,11 @@ struct BodyPage: View {
     }
 
     /// Tor shows the live ATP, as the face does. The Load aim is the morning's.
-    private func screen(_ face: BodyFace, _ hrv: HRVFace, needsUpdate: Bool) -> some View {
+    /// `list` is nil with a pack from an iPhone app that sends none, which has the two tiles in its place.
+    private func screen(_ face: BodyFace, _ list: ReadingList?, _ hrv: HRVFace, needsUpdate: Bool) -> some View {
         VStack(spacing: 0) {
             TopRow(label: "Body")
-            // With a Ready today the readings are on screen at once. It scrolls to what comes after.
+            // The numbers come first: the list starts on screen, and the crown goes down it.
             ScrollView {
                 VStack(spacing: 0) {
                     HStack(spacing: 0) {
@@ -65,32 +67,41 @@ struct BodyPage: View {
                             .padding(.horizontal, Screen.side)
                             .padding(.top, 4)
                     }
-                    if !needsUpdate, let morning = face.morningSays {
-                        line(Text(morning).font(Type.sans(16, .bold)))
-                        // Why the live number last changed. Only with one: the morning ATP does not move.
-                        if let why = model.why {
-                            line(Text(why.words).font(Type.sans(16))).accessibilityLabel(why.spoken)
+                    let missing = needsUpdate
+                        ? BodyFace.Block(title: "Update mTOR", line: "Update mTOR on your watch.") : face.screenBlock
+                    if let list {
+                        if let missing { block(missing).padding(.top, 8) }
+                        ReadingRows(list: list)
+                        // Under the list, so that the numbers are not pushed off the screen.
+                        if !needsUpdate { morning(face).padding(.top, list.rows.isEmpty ? 0 : 4) }
+                    } else {
+                        if !needsUpdate { morning(face) }
+                        if let missing { block(missing).padding(.top, 8) }
+                        HStack(spacing: 6) {
+                            tile("HRV", hrv.text, old: hrv.old, words: hrv.words)
+                            tile(
+                                "Rest HR", face.resting.text, old: face.resting.old,
+                                words: restingWords(face))
                         }
+                        .padding(.horizontal, Screen.side)
+                        .padding(.top, 8)
                     }
-                    if let words = needsUpdate ? BodyFace.Block(title: "Update mTOR", line: "Update mTOR on your watch.")
-                        : face.screenBlock
-                    {
-                        block(words).padding(.top, 8)
-                    }
-                    HStack(spacing: 6) {
-                        tile("HRV", hrv.text, old: hrv.old, words: hrv.words)
-                        tile(
-                            "Rest HR", face.resting.text, old: face.resting.old,
-                            words: restingWords(face))
-                    }
-                    .padding(.horizontal, Screen.side)
-                    .padding(.top, 8)
                     askRow.padding(.top, 8)
                 }
                 .padding(.bottom, Screen.dots + 12)
             }
             .scrollBounceBehavior(.basedOnSize)
             .fadedFoot(8, clear: Screen.dots)
+        }
+    }
+
+    /// "This morning 72" and why the live number last changed. Only with a live number: the morning ATP does not move.
+    @ViewBuilder private func morning(_ face: BodyFace) -> some View {
+        if let morning = face.morningSays {
+            line(Text(morning).font(Type.sans(16, .bold)))
+            if let why = model.why {
+                line(Text(why.words).font(Type.sans(16))).accessibilityLabel(why.spoken)
+            }
         }
     }
 
@@ -140,7 +151,8 @@ struct BodyPage: View {
                 Text("What does Apple say?").font(Type.sans(14, .bold))
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: fit == 1, vertical: true)
-                Spacer(minLength: 0)
+                // The arrow never touches the question mark.
+                Spacer(minLength: 6)
                 Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).accessibilityHidden(true)
             }
             .foregroundStyle(look.text)

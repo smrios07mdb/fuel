@@ -22,7 +22,7 @@ swiftc -swift-version 6 -parse-as-library -emit-library -static -emit-module -en
 # Every view of the watch app. What is left out talks to the watch itself and has a stand-in in watch.swift: the
 # model, the live workout, the two Health readers, the rest alarm and the app's first view.
 mkdir "$work/views"
-for file in apple/Watch/SettingsScreen.swift apple/Watch/Body/{BodyPage,AppleScreen}.swift apple/Watch/Food/*.swift \
+for file in apple/Watch/SettingsScreen.swift apple/Watch/Body/{BodyPage,ReadingRows,AppleScreen}.swift apple/Watch/Food/*.swift \
   apple/Watch/Look/*.swift apple/Watch/Training/*.swift apple/Watch/Workout/{FinishScreen,HeartChip,RestScreen}.swift \
   apple/Widget/{TorPart,CellParts}.swift; do
   # A Mac draws small strokes at the sides of a capsule's edge that the watch does not: the copies take a rounded box.

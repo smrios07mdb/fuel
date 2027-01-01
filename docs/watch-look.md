@@ -218,7 +218,7 @@ Exact text. Numbers and names are examples.
 
 | Screen | Top label | Buttons | Other text |
 | --- | --- | --- | --- |
-| Body | BODY | "What does Apple say?" | "Sleep", "ATP", "Load" over the cells; under them "Load aim 11.5 to 14.5" or "Load aim under 10.5", with the range in bold, and "Morning aim 11.5 to 14.5" once the live number has moved to another band (`docs/body.md`, "Watch"); "HRV", "Rest HR" |
+| Body | BODY | "What does Apple say?" | "Sleep", "ATP", "Load" over the cells; under them "Load aim 11.5 to 14.5" or "Load aim under 10.5", with the range in bold, and "Morning aim 11.5 to 14.5" once the live number has moved to another band (`docs/body.md`, "Watch"); "Against usual" and a row for each chosen reading, then "This morning 72" |
 | Food | FOOD | none; tap a meal row to log it | "KCAL LEFT", "G PROTEIN LEFT", "SAVED", "RECENT"; each row: name, "24 g protein", "310" over "KCAL" |
 | Meal logged | LOGGED | "Undo" | meal name, "310 kcal, 24 g protein", "330 kcal left today" |
 | Log weight | WEIGHT | "Save" | "LB" (or "KG"), chip "LAST", "181.8 lb on Monday" |
