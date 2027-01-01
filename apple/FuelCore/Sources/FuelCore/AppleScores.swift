@@ -44,18 +44,21 @@ public enum ApplePart: CaseIterable, Sendable {
         }
     }
 
-    /// Apple's words for it, best to worst, then Other. Which of them are assumed is in `docs/body.md`, "Apple's words".
+    /// Apple's words for it, then Other. Their order, and which of them are assumed, is in `docs/body.md`, "Apple's
+    /// words". Fitness and Sleep say how recent days compare with usual, so Sleep is not about last night.
     public var words: [Word] {
         let words: [(String, String)] =
             switch self {
-            case .fitness: [("reduced", "Reduced"), ("steady", "Steady"), ("increased", "Increased")]
+            case .fitness: [("reduced", "Lower than usual"), ("steady", "Steady"), ("increased", "Higher than usual")]
             case .vitals:
                 [
                     ("favorable", "Favorable"), ("typical", "Typical"), ("slightlyOff", "Slightly Off"),
                     ("notablyOff", "Notably Off"),
                 ]
+            // Scores saved before Jan 1, 2027 have "veryHigh", "high", "ok", "low" or "veryLow": a level, not a
+            // comparison, so none of those ids is used again.
             case .sleep:
-                [("veryHigh", "Very High"), ("high", "High"), ("ok", "OK"), ("low", "Low"), ("veryLow", "Very Low")]
+                [("aboveUsual", "Higher than usual"), ("aboutUsual", "About usual"), ("belowUsual", "Lower than usual")]
             }
         return (words + [("other", "Other")]).map { Word(id: $0.0, name: $0.1) }
     }

@@ -644,12 +644,12 @@ The title of a week or a month is the first that fits: no Load in it; no usual y
 Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies it from Apple's app now and then, in a few seconds on the watch, and the numbers of the live ATP are later fitted to it. He asked for this on Dec 24, 2026: no screenshots. mTOR never reminds him.
 
 - **On the watch.** The last row of the Body screen, under the readings and "This morning 72", says "What does Apple say?". It opens one screen. The crown sets 0 to 10, in whole numbers as Apple shows them, and Save keeps it. Nothing is filled in until the crown turns, so our own number cannot lead his and a stray tap saves nothing.
-- **The three parts** are under the number and above Save: Fitness, Vitals and Sleep, all optional. Fitness is Apple's name for the part its support article calls Activity, and the data keeps `activity`. Sergio asked for Apple's own words on Dec 25, 2026. Save stays at the foot of the screen, so a quick log is still the crown and Save, and the three are on the screen with it. What comes after them, the sleep score and Undo, a finger scrolls to. The sleep score or Undo is always there, so the foot of the list always fades. The three rows are 40 high, as Sergio chose on Dec 27, 2026, so the fade covers the lower edge of the Sleep row, under its words. ([Drawing](body/apple-words.png) of the screen and one list, by `body/source/apple-words.cjs`. It is not yet seen on a watch or a simulator.)
+- **The three parts** are under the number and above Save: Fitness, Vitals and Sleep, all optional. Fitness is Apple's name for the part its support article calls Activity, and the data keeps `activity`. Sergio asked for Apple's own words on Dec 25, 2026. Save stays at the foot of the screen, so a quick log is still the crown and Save, and the three are on the screen with it. What comes after them, the sleep score and Undo, a finger scrolls to. The sleep score or Undo is always there, so the foot of the list always fades. The three rows are 40 high, as Sergio chose on Dec 27, 2026, and all three show whole above Save. For that the number's box is 42 high and the gaps are 2. ([Picture](body/apple-words.png) of the screen and two lists, drawn on a Mac from the app's own view by `body/source/apple-words.sh`. It is not yet seen on a watch or a simulator.)
   - Each row starts at Add, which means he has not answered. A tap opens that part's list: Raising and Lowering side by side, then Apple's words from best to worst, then Other and Not shown.
   - **Raising and Lowering** are the heading Apple lists the part under, one tap each. The same word can sit under either, so neither is ever worked out from the other. A second tap takes one away, and the list stays open.
   - **A word** closes the list. A tap on the word already picked takes it away. Other is for a word or line that is not in the list.
   - **Not shown** is his answer that Apple does not list the part. It takes away the word and the heading, as there is nothing to have either.
-  - The row then shows the word, with an arrow up on lime for Raising or down on sun for Lowering. With a heading and no word it says Raising or Lowering.
+  - The row then shows the word, with an arrow up on lime for Raising or down on sun for Lowering. With a heading and no word it says Raising or Lowering. A word too long to stand beside the part's name, as "Higher than usual" is, goes under it. On a watch narrower than the Ultra such a word is still cut in the row, and takes two lines in the list.
   - A quick log that skips the parts is therefore kept apart from one where he looked and Apple showed none, and a fit must not read a skipped part as neutral.
 - **Apple's sleep score**, 0 to 100, is under the three parts on the first log of a day only, because Apple Health does not give it to apps. A tap gives it the crown, and one more tap takes the number away. Save works without it.
 - **Undo.** After Save the screen says what was saved, with Undo, and closes by itself. With VoiceOver on it stays, and a double tap on "Saved" closes it. The last one saved can also be taken back later, at the end of the same screen, for as long as the watch keeps it: until 2 days after the iPhone has it. After an undo of a day's only log, the next one is the first again.
@@ -659,7 +659,7 @@ Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies i
 - **On the iPhone**, Settings, Apple Health says how many are saved and how far ours is from Apple's on average. Ours counts as a tenth of itself there, so 72 is 7.2. It is the mean of the differences without their sign, over the scores that have a live number of ours, as it was when he saved each one. It also says on how many days there is a score, against the goal of 28, and how many scores have two or more parts on Lowering. Those are the ones that tell whether Apple adds its three parts up or lets the weakest lead.
 - **The file.** One button there shares a file with the scores, and with what is needed to fit to them for those days and the 49 days before each: the readings (`BodyDays`), the daily scores, the times of lifting, the age in the profile and the rule in use (`scores.json`). It is made at the tap and deleted from the phone when the share sheet closes.
 - **Where they are.** On the phone they are in `Apple/scores.json`, beside `fuel.json` and not in it: `fuel.json` is copied to iCloud Drive each day, and these hold numbers made from health readings. The folder is left out of the phone's backup too. So they leave the phone by that button only, and a new iPhone starts without them. "Erase all data" and a restore leave them alone, as they do the readings.
-- Scores saved before the words keep their marks and read as no word.
+- Scores saved before the words keep their marks and read as no word. A score saved before Jan 1, 2027 can have Very High, High, OK, Low or Very Low for Sleep (`veryHigh`, `high`, `ok`, `low`, `veryLow`). Those say a level, not how the recent nights compare with usual, so read them as what he picked then and never turn one into a new word. Fitness's `reduced` and `increased` mean what they meant, under new names.
 - `AppleScores.swift` in FuelCore holds the word lists, keeps the scores and works out the average, and `AppleShare.swift` makes the file, which carries each part's word and mark. How they travel is in `docs/watch-sync.md`, "Apple's score".
 
 **Fitting to it**
@@ -684,24 +684,22 @@ Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies i
 
 **Apple's words**
 
-Apple publishes no list of what its Readiness screen says. The words below come from what Sergio saw on his watch (watchOS 27.3), and from Apple's pages and others, found by web search on Dec 26, 2026. Only the search excerpts were read, not the pages, so check a quote there before building on it. **Assumed** means nobody has been seen to read the word on the Readiness screen. Other takes whatever is missing, and a list changes on the watch alone.
+Apple publishes no list of what its Readiness screen says. The words below are the ones in the lines Sergio saw on his iPhone on Jan 1, 2027, all three under "Raising Your Score", and on his watch before that (watchOS 27.3), with what Apple's pages and others say, found by web search on Dec 26, 2026. Only the search excerpts were read, not the pages, so check a quote there before building on it. **Assumed** means nobody has been seen to read the word on the Readiness screen. Other takes whatever is missing, and a list changes on the watch alone.
 
 | Part | Seen on the screen | Assumed |
 | --- | --- | --- |
-| Fitness | Steady, short for "Your activity has been steady over the past week" [1] [2] | Reduced and Increased, from "steady or reduced activity" and "increased activity" [3]. The lines the screen uses for them are not known |
-| Vitals | Favorable, for Overnight (Sergio) | Typical, Slightly Off and Notably Off. Apple uses all four of its vitals there [3] |
-| Sleep | OK [1] [4] | Very High, High, Low and Very Low, the other levels of Apple's Sleep Score [5] [6] |
+| Fitness | Lower than usual, from "Your activity has been lower than usual over the past few days" (Sergio, Jan 1, 2027). Steady, short for "Your activity has been steady over the past week" [1] [2] | Higher than usual, the opposite of the first. Apple's pages say "reduced" and "increased" activity [3] |
+| Vitals | Typical, for Overnight (Sergio, Jan 1, 2027). Favorable, for Overnight [1] | Slightly Off and Notably Off. Apple uses all four of its vitals there [3] |
+| Sleep | Higher than usual, from "Recent sleep score average has been higher than usual" (Sergio, Jan 1, 2027) | About usual and Lower than usual |
 
+- **Fitness and Sleep compare recent days with usual.** Sleep's word is about the recent average of Apple's sleep score, not last night. Last night's score has its own field, 0 to 100. OK, a level of Apple's Sleep Score, was also seen there [1] [4], so a level may still show. Other takes it.
 - The heading **Raising Your Score** was seen [1] [2] [4]. **Lowering Your Score** is assumed: Apple says parts lower the score, and no source shows the heading.
-- The levels of the Sleep Score are Very Low 0 to 40, Low 41 to 60, OK 61 to 80, High 81 to 95 and Very High from 96. Before watchOS 26.2 the top one was called Excellent [6].
-- "Best to worst" for Fitness is by what Apple says it does to the score. Less activity and steady activity both raise it, so their order is a choice.
+- The order in a list is Apple's, best to worst, for Vitals. Fitness and Sleep go from what is assumed to raise the score most: less activity first, more sleep first. Less activity and steady activity both raise it, so their order is a choice.
 
 1. Sergio, Dec 25, 2026, on his watch.
 2. [The Apple Watch Readiness Score Is Wrong so I Built My Own](https://tej.as/blog/apple-watch-readiness-score-wrong), Oct 8, 2026.
 3. Apple, [Understand your readiness score](https://support.apple.com/en-us/128112).
 4. ActiveHood, [Apple Watch Readiness Score](https://activehood.com/apple-watch-readiness/), with a screenshot dated Dec 21, 2026.
-5. Apple, [the watch guide on the sleep score](https://support.apple.com/guide/watch/view-your-sleep-score-apded441a669/watchos).
-6. MacRumors, [watchOS 26.2 updates the sleep score ranges](https://www.macrumors.com/2025/11/04/watchos-26-2-updates-sleep-score-ranges/), Nov 4, 2025.
 
 ## Why ATP is what it is
 
