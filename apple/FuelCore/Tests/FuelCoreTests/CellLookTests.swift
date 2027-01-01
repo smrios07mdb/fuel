@@ -9,8 +9,8 @@ private func one(_ value: Double) -> Double { (value * 10).rounded() / 10 }
 
 private let cells: [(String, CellColour, String, Double)] = [
     ("Sleep blue", CellLook.sleepBlue, "#8FB1FF", 8.7), ("Lime", CellLook.lime, "#C6F432", 14.4),
-    ("Orange", CellLook.orange, "#FF8A1F", 7.8), ("Red", CellLook.red, "#FF3B52", 5.3),
-    ("Lilac", CellLook.lilac, "#B5A1FF", 8.3),
+    ("Red", CellLook.red, "#FF3B52", 5.3), ("Lilac", CellLook.lilac, "#B5A1FF", 8.3),
+    ("Sleep blue pale", CellLook.sleepBluePale, "#C9D9FF", 13.0), ("Lime pale", CellLook.limePale, "#ECFBB9", 16.7),
 ]
 
 @Suite struct CellLookTests {
@@ -25,9 +25,12 @@ private let cells: [(String, CellColour, String, Double)] = [
         #expect(CellLook.dimDashes.text == "#C3BCE0")
     }
 
-    /// Medium is orange and bad is red, on every cell.
-    @Test func torIsLimeOrangeAndRed() {
-        #expect(BodyFace.Band.allCases.map(CellLook.colour) == [CellLook.lime, CellLook.orange, CellLook.red])
+    /// Medium is half full of the good colour, and bad is red, on every cell.
+    @Test func torIsLimeHalfLimeAndRed() {
+        #expect(BodyFace.Band.allCases.map(CellLook.colour) == [CellLook.lime, CellLook.lime, CellLook.red])
+        #expect(BodyFace.Band.allCases.map(CellLook.pale) == [nil, CellLook.limePale, nil])
+        // The colour starts between the eyes and the number.
+        #expect(CellLook.halfFrom == 23 && CellLook.halfFrom > CellBox.eyeHeight && CellLook.halfFrom < CellBox.baseline)
     }
 
     /// The table "Load's colour": the choice, its name, its colour, its pale tint and how the ink number reads on it.
@@ -83,8 +86,8 @@ private let cells: [(String, CellColour, String, Double)] = [
     }
 
     @Test func coloursAreMeasuredAsTheDrawingScriptDoes() {
-        #expect(abs(CellLook.lime.apart(from: CellLook.orange) - 80.223) < 0.01)
-        #expect(abs(CellLook.orange.apart(from: CellLook.red) - 50.820) < 0.01)
+        #expect(abs(CellLook.lime.apart(from: CellLook.red) - 124.808) < 0.01)
+        #expect(abs(CellLook.sleepBlue.apart(from: CellLook.sleepBluePale) - 26.699) < 0.01)
         #expect(abs(CellLook.ink.contrast(with: ScoreCard.violet.ground) - 2.88) < 0.01)
         #expect(CellColour(0x336699).parts == [51, 102, 153])
     }
@@ -122,7 +125,7 @@ private let cells: [(String, CellColour, String, Double)] = [
     /// On Violet a cell under 90 from the card gets the light edge: the blue Sleep, Grape and lilac. No other card has
     /// it.
     @Test func theLightEdgeIsOnlyRoundACellNearTheVioletCard() {
-        let all = cells.map(\.1) + LoadColour.allCases.map(\.colour)
+        let all = cells.filter { !$0.0.hasSuffix("pale") }.map(\.1) + LoadColour.allCases.map(\.colour)
         let edged = all.filter { ScoreCard.violet.lightEdge(round: $0) != nil }
         #expect(edged == [CellLook.sleepBlue, CellLook.lilac, LoadColour.grape.colour])
         #expect(edged.allSatisfy { ScoreCard.violet.lightEdge(round: $0) == CellLook.lightLine })
@@ -141,9 +144,9 @@ private let cells: [(String, CellColour, String, Double)] = [
     }
 
     /// Red still reads as over the aim: it is 30 or more from each of Load's colours and from each card. So are the
-    /// blue, the lime and the orange, and lilac from each card.
+    /// blue and the lime, and lilac from each card. The pales are only ever part of a cell, in its line.
     @Test func redStaysApartFromEveryChoice() {
-        for (name, fixed, _, _) in cells {
+        for (name, fixed, _, _) in cells where !name.hasSuffix("pale") {
             for card in ScoreCard.allCases { #expect(fixed.apart(from: card.ground) >= 30, "\(name) on \(card)") }
             guard fixed != CellLook.lilac else { continue }
             for choice in LoadColour.allCases { #expect(fixed.apart(from: choice.colour) >= 30, "\(name), \(choice)") }

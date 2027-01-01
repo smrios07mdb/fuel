@@ -28,9 +28,9 @@ struct BodyView: View {
             side = (size.height * 0.5).rounded()
             tor = (size.height * 0.68).rounded()
             edge = size.width < 338 ? 12 : 16
-            // A column ends where Tor's arms end. They reach 6.7 of his 56 a side, and 1 more for the line, in every
+            // A column ends where Tor's arms end. They reach 6.8 of his 56 a side, and 1 more for the line, in every
             // pose, so nothing moves when he changes colour.
-            column = (size.width - tor) / 2 - (tor * 6.7 / 56 + 1) - edge
+            column = (size.width - tor) / 2 - (tor * 6.8 / 56 + 1) - edge
         }
 
         /// How high a side column is.
@@ -134,9 +134,9 @@ struct MediumView: View {
         GeometryReader { box in
             let compact = box.size.height < 165
             let tor = MediumTor.width(face, compact: compact)
-            // Tor's arms reach past his box: 6.7 of his 56 a side, and 1 more for the line. No reading goes under them,
+            // Tor's arms reach past his box: 6.8 of his 56 a side, and 1 more for the line. No reading goes under them,
             // in any pose, so nothing moves when he changes colour.
-            let middle = tor * (1 + 2 * 6.7 / 56) + 2
+            let middle = tor * (1 + 2 * 6.8 / 56) + 2
             let edge: CGFloat = compact ? 14 : 18
             let gap: CGFloat = 2
             let column = (box.size.width - 2 * edge - middle) / 2 - gap

@@ -28,7 +28,7 @@
     "lateWakeHours": 2,
     "moveLeastHours": 2,
     "moveNightsPerHour": 1,
-    "stepsNote": "Where the Sleep cell changes colour: blue from good, orange from medium, red under it. From sparks a good night has two sparks. They change no score.",
+    "stepsNote": "Where the Sleep cell changes colour: blue from good, half full of blue from medium, red under it. From sparks a good night has two sparks. They change no score.",
     "steps": { "good": 67, "medium": 34, "sparks": 75 }
   },
   "ready": {

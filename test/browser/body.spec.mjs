@@ -125,17 +125,17 @@ test('the week view fits the phone, and its marks keep apart', async ({ context 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Last 7 days');
   const chart = page.locator('.wkchart');
   await expect(chart.getByText('Lift', { exact: true })).toHaveCount(4);
-  // each day is a small Tor, 26 wide, with its number above it
+  // each day is a small Tor, 26 wide, with its number above it. A melted one (Rest) is drawn 108% as wide
   await expect(chart.locator('.tor.atp')).toHaveCount(7);
   await expect(chart.locator('.dot')).toHaveCount(0);
   // the box of a Tor's body is a little under 26, and its number is centred over it, also on a narrow phone
   const over = async width => {
-    const marks = await chart.locator('.tor.atp .blob').evaluateAll(all => all.map(b => { const r = b.getBoundingClientRect(); return { w: r.width, top: r.top, x: r.x + r.width / 2 }; }));
+    const marks = await chart.locator('.tor.atp .blob').evaluateAll(all => all.map(b => { const r = b.getBoundingClientRect(); return { w: r.width, top: r.top, x: r.x + r.width / 2, melted: !!b.closest('[data-band="rest"]') }; }));
     const numbers = await chart.locator('text.n').evaluateAll(all => all.map(t => { const r = t.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
     expect(numbers, `${width} wide`).toHaveLength(7);
     marks.forEach((m, i) => {
       expect(m.w, `${width} wide`).toBeGreaterThan(22);
-      expect(m.w, `${width} wide`).toBeLessThanOrEqual(26);
+      expect(m.w, `${width} wide`).toBeLessThanOrEqual(m.melted ? 26 * 1.08 : 26);
       expect(Math.abs(numbers[i].x - m.x), `${width} wide, day ${i + 1}`).toBeLessThan(1);
       expect(numbers[i].y, `${width} wide`).toBeLessThan(m.top);
     });

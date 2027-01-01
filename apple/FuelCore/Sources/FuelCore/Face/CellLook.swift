@@ -34,7 +34,7 @@ public struct CellColour: Equatable, Hashable, Sendable {
         return (high + 0.05) / (low + 0.05)
     }
 
-    /// How far two colours are from each other, in CIE Lab. Lime and orange are 80 apart, orange and red 51.
+    /// How far two colours are from each other, in CIE Lab. Lime and red are 125 apart, Sleep's blue and its pale 27.
     public func apart(from other: CellColour) -> Double {
         func lab(_ colour: CellColour) -> [Double] {
             let c = colour.linear
@@ -59,8 +59,12 @@ public enum CellLook {
     public static let sleepBlue = CellColour(0x8FB1FF)
     /// Tor on Go.
     public static let lime = CellColour(0xC6F432)
-    /// Medium: Sleep between its two steps, Tor on Ease off.
-    public static let orange = CellColour(0xFF8A1F)
+    /// Medium is half full, in the good colour: Sleep between its two steps and Tor on Ease off are pale above
+    /// `halfFrom`, and blue or lime from there down.
+    public static let sleepBluePale = CellColour(0xC9D9FF)
+    public static let limePale = CellColour(0xECFBB9)
+    /// Where the colour of a medium cell starts, in the box of 56: between the eyes and the number.
+    public static let halfFrom = 23.0
     /// Bad: Sleep under its medium step, Tor on Rest, Load over its aim.
     public static let red = CellColour(0xFF3B52)
     /// Load with no aim.
@@ -82,14 +86,16 @@ public enum CellLook {
     public static let reads = 4.5
     public static let seen = 3.0
 
-    /// Tor's colour in each band. Medium is orange and bad is red, on every cell.
+    /// Tor's colour in each band. Ease off has the colour of Go, and half of it: tell them apart by the band.
     public static func colour(_ band: BodyFace.Band) -> CellColour {
         switch band {
-        case .go: lime
-        case .easeOff: orange
+        case .go, .easeOff: lime
         case .rest: red
         }
     }
+
+    /// What is above `halfFrom` of Tor. Nil where he is all one colour.
+    public static func pale(_ band: BodyFace.Band) -> CellColour? { band == .easeOff ? limePale : nil }
 }
 
 /// Load's colour, a choice in Settings. It changes the Load cell inside and under its aim, and the aim on Load's bar.
@@ -220,9 +226,10 @@ public enum CellGround: Equatable, Hashable, Sendable {
 
 /// The colours one cell is drawn in, on one ground.
 public struct CellPaint: Equatable, Sendable {
-    /// The body. Under its aim, Load has it from the foot up to the fill only.
+    /// The body. Under its aim, Load has it from the foot up to the fill only, and a medium Sleep or Tor has it from
+    /// `CellLook.halfFrom` down.
     public let body: CellColour
-    /// What is not filled yet of Load under its aim: the part above `LoadCell.fillFrom` only. It must not be drawn
+    /// What is above that height: not filled yet of Load, and the pale half of a medium cell. It must not be drawn
     /// under the filled part as well. In one colour both are see-through, and the two together would be more solid
     /// than the body is inside the aim.
     public let pale: CellColour
@@ -331,6 +338,17 @@ public enum CellBox {
     public struct Round: Equatable, Sendable {
         public let centre: Tor.Point
         public let radius: Double
+    }
+
+    /// The line under a tired eye, as corners: from `half` left of `x` at the height `y`, dipping, to `half` right.
+    static func bag(x: Double, y: Double, half: Double) -> [Tor.Point] {
+        let (from, dip, to) = (Tor.Point(x: x - half, y: y), Tor.Point(x: x, y: y + 2), Tor.Point(x: x + half, y: y))
+        return (0...8).map { i in
+            let t = Double(i) / 8
+            let u = 1 - t
+            return Tor.Point(
+                x: u * u * from.x + 2 * u * t * dip.x + t * t * to.x, y: u * u * from.y + 2 * u * t * dip.y + t * t * to.y)
+        }
     }
 
     /// One curve with two handles, as a line of `steps` pieces. Without the point it starts at.

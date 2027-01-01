@@ -4,7 +4,9 @@ import Foundation
 /// iPhone widget (`docs/today-health.md`, "Tor is the ATP score"). Measures are in a box of 56, as in `tor` of
 /// `docs/tor-everywhere/source/gen.py`.
 public struct Tor: Equatable, Sendable {
-    public enum Eyes: Equatable, Sendable { case open, half, shut, happy }
+    /// `half` is half covered by a heavy lid (`LidEye`), on Ease off. `down` is round, looking down, with a line under
+    /// it (`DownEye`), on Rest. Shut is an old score or none.
+    public enum Eyes: Equatable, Sendable { case open, half, shut, happy, down }
 
     public enum State: Equatable, Sendable {
         /// Today's score. Nil is a band word this version does not know.
@@ -59,9 +61,36 @@ public struct Tor: Equatable, Sendable {
         if flexed { return .happy }
         return switch state {
         case .today(.easeOff): .half
-        case .today(.rest), .old, .aged, .noScore: .shut
+        case .today(.rest): .down
+        case .old, .aged, .noScore: .shut
         case .today: .open
         }
+    }
+
+    /// On Ease off he is half full: pale above this height and lime from it down. Nil: one colour all over.
+    public var fillFrom: Double? { state == .today(.easeOff) ? CellLook.halfFrom : nil }
+
+    /// On Rest he has melted to a puddle: lower and wider on the same foot, with his eyes and number lower too.
+    public var melted: Bool { state == .today(.rest) }
+
+    /// The corners of his body as it is drawn.
+    public var body: [Point] { melted ? Self.outline().map(Self.melt) : Self.outline() }
+
+    /// How much wider and higher a melted body is than the round one.
+    static let sag = (wide: 1.08, high: 0.78)
+
+    static func melt(_ point: Point) -> Point {
+        Point(
+            x: box / 2 + (point.x - box / 2) * sag.wide, y: CellBox.foot + (point.y - CellBox.foot) * sag.high)
+    }
+
+    public var eyeHeight: Double { CellBox.eyeHeight + (melted ? 6.6 : 0) }
+
+    /// How much of its size he is drawn at where the part is cut to a circle, as on the round watch face part: a melted
+    /// body is wider than that circle, so there it reaches as far from the middle as the round one and no farther.
+    public var circleScale: Double {
+        func reach(_ points: [Point]) -> Double { points.map { hypot($0.x - Self.box / 2, $0.y - Self.box / 2) }.max()! }
+        return melted ? reach(Self.outline()) / reach(body) : 1
     }
 
     /// An old score, an old live number or none: no colour of a band.
@@ -85,8 +114,11 @@ public struct Tor: Equatable, Sendable {
         }
     }
 
-    /// Smaller for 100.
-    public var numberSize: Double { number.count > 2 ? 22 * 0.8 : 22 }
+    /// Smaller for 100, and on a melted body, which has less height.
+    public var numberSize: Double { (melted ? 20 : CellBox.numberSize) * (number.count > 2 ? 0.8 : 1) }
+
+    /// The number's baseline.
+    public var baseline: Double { melted ? 47 : CellBox.baseline }
 
     /// The corners of the soft blob that is Tor's body, clockwise from the right. `inset` pulls it in, so that a line
     /// round it stays inside the circle.
@@ -110,15 +142,15 @@ public struct Tor: Equatable, Sendable {
         case flexing
         /// Ease off: hands on his hips, elbows out.
         case onHips
-        /// Rest: both arms hanging down, limp.
-        case hanging
+        /// Rest: both arms lying on the ground beside the melted body.
+        case onGround
 
         public init(_ band: BodyFace.Band) {
             self =
                 switch band {
                 case .go: .flexing
                 case .easeOff: .onHips
-                case .rest: .hanging
+                case .rest: .onGround
                 }
         }
 
@@ -128,7 +160,7 @@ public struct Tor: Equatable, Sendable {
                 switch self {
                 case .flexing: [(5.5, 36), (-2.5, 36), (-5.5, 28), (-2, 21), (-2.5, 19)]
                 case .onHips: [(5, 29.5), (-3.5, 29.5), (-6.5, 37), (0.6, 41.2), (1.6, 43.2)]
-                case .hanging: [(5.5, 36), (-1, 36), (-2.6, 41), (-1.9, 46.6), (-1.9, 48.8)]
+                case .onGround: [(6.5, 46), (2, 46), (0, 48.2), (-1.4, 50), (-2.6, 50.9)]
                 }
             let p = corners.map { Point(x: $0.0, y: $0.1) }
             return Arm(from: p[0], handle1: p[1], handle2: p[2], to: p[3], fist: p[4])
@@ -187,4 +219,28 @@ public struct Tor: Equatable, Sendable {
         guard place.arms, case .today(let band?) = state else { return nil }
         return Pose(band)
     }
+}
+
+/// A half open eye under a heavy lid, a little wider than a dot of an eye: Sleep's on a medium night and Tor's on Ease
+/// off. The eye is the lower half of a circle, and the lid a line across its top. Sleep's is white with a line round it
+/// and a pupil the lid cuts. Tor's is all ink, with a glint.
+public enum LidEye {
+    public static let radius = 3.1
+    /// How far the lid reaches on each side of the middle of the eye.
+    public static let lidReach = radius + 0.9
+    public static let sleep = (line: 1.2, pupil: 1.35, pupilDrop: 0.3, lid: 1.7)
+    public static let tor = (glint: 0.8, glintAt: Tor.Point(x: 0.9, y: 1.15), lid: 2.0)
+}
+
+/// Tor's eye on Rest: a white ring, a pupil set low, and a line under it. `bagBelow` is from the middle of the eye.
+public enum DownEye {
+    public static let radius = 3.2
+    public static let line = 1.3
+    public static let pupil = 1.5
+    public static let pupilDrop = 1.2
+    public static let bagBelow = 4.9
+    public static let bagWidth = 1.2
+
+    /// The line under the eye at `x`, whose middle is at `y`.
+    public static func bag(x: Double, y: Double) -> [Tor.Point] { CellBox.bag(x: x, y: y + bagBelow, half: 2.7) }
 }

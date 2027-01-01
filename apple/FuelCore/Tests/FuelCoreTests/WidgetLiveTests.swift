@@ -40,7 +40,7 @@ private func face(_ record: WidgetRecord, _ date: Date = at(14, 30)) -> WidgetFa
         (88.0, "Charged", BodyFace.Band.go, Tor.Eyes.open, true, Tor.Pose.flexing),
         (64, "Steady", .go, .open, false, .flexing),
         (38, "Low", .easeOff, .half, false, .onHips),
-        (12, "Empty", .rest, .shut, false, .hanging),
+        (12, "Empty", .rest, .down, false, .onGround),
     ])
     func torHasTheLiveNumbersRange(
         number: Double, word: String, band: BodyFace.Band, eyes: Tor.Eyes, spark: Bool, pose: Tor.Pose

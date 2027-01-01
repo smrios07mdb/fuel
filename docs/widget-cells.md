@@ -4,7 +4,7 @@ Sergio, Dec 30, 2026, on a picture of the medium Body widget: "i want all 3 cell
 
 **He picked layout A, three in a row, on Dec 30, 2026**, from the pictures below, over layout B. It is built: `BodyView` in `apple/PhoneWidget/Views.swift`, and [as built](widgets/built/medium.png), with [each day under its drawing](widgets/built/beside-the-sheets.png). The last section is the change that built it.
 
-**This file settles the layout.** Every colour, the plain finish and the card come from `docs/three-cells.md`. The pictures were drawn again on Dec 30, 2026, with its colours: the blue Sleep, the lime Tor, orange and red, Load in Grape, and the three cards.
+**This file settles the layout.** Every colour, the plain finish and the card come from `docs/three-cells.md`. The pictures were drawn again on Dec 30, 2026, with its colours: the blue Sleep, the lime Tor, half full medium cells and red, Load in Grape, and the three cards.
 
 Every number in the pictures is made up.
 
@@ -36,7 +36,7 @@ Sergio picked from these sheets as they were drawn with the Candy finish, in com
 ### What it holds
 
 - **Sleep** on the left: the sleeper with the Sleep score inside. Over it "Sleep". Under it a bar, then "7:42 of 8:00", the hours slept of the hours needed.
-- **Tor** in the middle, the largest, with ATP inside. No name over him: Tor is ATP everywhere. He has his arms all day, in the pose of his colour: up on Go, hands on his hips on Ease off, hanging on Rest. `docs/three-cells.md`, "Tor's arms", has the three.
+- **Tor** in the middle, the largest, with ATP inside. No name over him: Tor is ATP everywhere. He has his arms all day, in the pose of his colour: up on Go, hands on his hips on Ease off, lying on the ground on Rest. `docs/three-cells.md`, "Tor's arms", has the three.
 - **Load** on the right: the cell with its barbell and Load inside. Over it "Load". Under it a bar, then "aim 11.5–14.5".
 - Nothing else. The faint cell insides and the lighter blob behind Tor go: three cells fill the widget.
 
@@ -84,7 +84,7 @@ From the top, in the two side columns:
 These are 139 high at 170 and 128 at 148. They stand in the middle of the widget's height.
 
 - **Tor** stands in the middle of the width. His middle is as high as the middle of Sleep and Load.
-- **Sleep and Load** each stand in the middle of their column. A column runs from the space at the edge to where Tor's arms end. His arms reach 6.7 of his 56 a side, and 1 more for the line: 14.9 at 116 wide. The columns keep this room in every pose, so nothing moves when Tor changes colour.
+- **Sleep and Load** each stand in the middle of their column. A column runs from the space at the edge to where Tor's arms end. His arms reach 6.8 of his 56 a side, and 1 more for the line: 15.1 at 116 wide. The columns keep this room in every pose, so nothing moves when Tor changes.
 - **The words** start at the left end of Sleep's bar and end at the right end of Load's bar. They may run on under Tor's arms: Tor ends above them.
 - With these sizes, the widest numbers fit on the smallest iPhone: Sleep 100 after 10:48, ATP 100, Load 20.0, aim 16.5–19.5. Nothing comes nearer than 9.5 to the edge, where the dotted line is.
 - Nothing is under 14.
@@ -129,7 +129,7 @@ One pull request. It builds the layout. It needs the build task of `docs/three-c
    In `docs/three-cells.md`: the row for the medium widget in "Tor's arms" is for "Body and food" only. Add a row for Body: Tor is 116 wide between the two cells, and has his arms there in one colour too. That both files name this layout for Body is done already.
 2. **A view of its own.** In `apple/PhoneWidget/Views.swift`, the Body widget gets its own view for layout A. `MediumView` stays for "Body and food", with its widths of 124 and 106, and loses its Sleep and Load sides. In `PhoneWidgets.swift`, `BodyWidget` uses the new view.
 3. **The cells.** Sleep and Load are the FuelCore drawings, at half the widget's height. Tor is 0.68 of the height. Placed by "Sizes" above, with no organelles and no nucleus.
-4. **Tor's arms, in three poses.** Today FuelCore has one pose, `Tor.flexed`, and `apple/Widget/TorPart.swift` draws it only while Load is inside its aim. This widget needs an arm pose for each of Tor's colours, drawn all day: up on Go, hands on his hips on Ease off, hanging on Rest. None with an old score or no score. The curves are `POSES` in `docs/three-cells/source/barbell.py`. If a build task of `docs/three-cells.md` has put them in FuelCore, use them. If not, this pull request adds them to `Face/Tor.swift` and `TorPart.swift`, with their one-colour form, a white line with open fists, and a test for each pose. His eyes keep their rule: happy once Load is inside its aim and he is not on Rest. Other widgets keep the arms they have.
+4. **Tor's arms, in three poses.** Today FuelCore has one pose, `Tor.flexed`, and `apple/Widget/TorPart.swift` draws it only while Load is inside its aim. This widget needs an arm pose for each of Tor's colours, drawn all day: up on Go, hands on his hips on Ease off, on the ground on Rest. None with an old score or no score. The curves are `POSES` in `docs/three-cells/source/barbell.py`. If a build task of `docs/three-cells.md` has put them in FuelCore, use them. If not, this pull request adds them to `Face/Tor.swift` and `TorPart.swift`, with their one-colour form, a white line with open fists, and a test for each pose. His eyes keep their rule: happy once Load is inside its aim and he is not on Rest. Other widgets keep the arms they have.
 5. **Under the cells.** The same words as the large widget: the hours slept of the hours needed, and the aim. One bar for both: `ReadingBar` in `Parts.swift`, with `.slept` and `.load`, given the cell's width. It is 11 high today and must be 10 here, so it takes its height as a value: 11 stays for the other widgets. `ScoreBar` is not used: it is 72 wide and cannot be told a width. Sleep's fill is in the colour of the Sleep cell and Load's aim in the colour of the Load cell. `.load` with no mark is the bar for a missing Load.
 6. **The ground.** The card chosen in Settings, with its text, line and bar values from `docs/three-cells.md`. It is the same on a light and on a dark Home Screen.
 7. **One colour.** For a tinted or clear Home Screen: no ground and no dotted line, the one-colour drawings, and the bodies and the two bar fills marked as the accent.
