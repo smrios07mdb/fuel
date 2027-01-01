@@ -114,7 +114,7 @@ if (want('1')) {
 
 /* ---------- 2. the three levels side by side, large ---------- */
 if (want('2')) {
-  let html = head('The three levels, side by side', 'Good, medium and bad must read in that order. Good stays as it is. The first row of each is today’s face in the half full cell.');
+  let html = head('The three levels, side by side', 'Good, medium and bad must read in that order. Good stays as it is. The first column of each is today’s face in the half full cell. The rows are Night blue and Soft light.');
   for (const p of PICKS) {
     const figs = [];
     for (const f of [['now', 'Today’s face'], ...p.faces]) {

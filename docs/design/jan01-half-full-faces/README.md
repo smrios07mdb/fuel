@@ -111,14 +111,22 @@ One pull request builds all of it. It waits for Sergio's picks, and is written f
 2. **FuelCore.** In `Face/CellLook.swift`, `orange` goes. A medium Sleep and a medium Tor get their good color, a pale one and the height 23. In `Face/Mito.swift`, the medium eyes are the white ones under a heavy lid (1A). The bad eyes stay. In `Face/Tor.swift`, Ease off gets the larger eye under a lid (2A), and Rest gets the lean and the nearly shut eyes with a line under each (3B). His poses stay. The sizes are in `source/faces.js`: `sleepLidEye`, `torLidEye`, `MID_EYES`, `slumpEye` and `SLUMP`. FuelCore's tests of the cell colors and poses follow.
 3. **The widgets and the watch.** `apple/Widget/CellParts.swift` and `apple/Widget/TorPart.swift` draw the half fill, the new eyes and the lean. The half fill is drawn as Load under its aim is. In one color the upper part is dimmer, as Load's is. The band word's color in `apple/Watch/Look/Look.swift` does not change.
 4. **The page.** In `page/style.css` the token `--orange` goes, and the two pales come in. In `page/today.js`: `SLEEP_LOOK`, `TOR_LOOK`, `TOR_EYES`, `cellEyes` and `torShapes` draw the same as step 2, with `cellBody`'s pale and level for the half. `chartTor` is half full at 26 wide. The dot of a month and the key's "ease off" dot in `page/today.css` are half white and half lime (D1). `docs/three-cells/source/barbell.py` and `set.py` get the same values, since `test/today.test.mjs` holds the page to them.
-5. **Tests.** `test/today.test.mjs` for the page's shapes and tokens, the browser test of `docs/look.md` for the tokens, and `swift test --package-path apple/FuelCore`.
-6. **Pictures of the built screens.** `bash docs/widgets/source/render.sh` and `bash docs/three-cells/source/built.sh` draw the widgets and the cells again. Then one look at the watch itself, in Black and Light.
+5. **The page tells medium by the level, never by the color.** A medium Tor is lime now, as a good one is, so every test on his color must ask for the band or the range. In `page/today.js`:
+   - `liveApart` compares the live range's level with the morning band's level. "This morning 48, which sets the aim" still shows when Steady follows an Ease off morning, and when Low follows a Go morning.
+   - In `scoreTor`, a live number in Low keeps the medium face inside the Load aim. Only Charged and Steady get happy eyes there, as today. An Ease off morning inside the aim keeps its happy eyes, as today.
+   - `morningDot`, beside "This morning", is the half dot on a medium day: white above and lime below, in an ink ring, as D1.
+   - The dots of a month and of 6 months get their class from the band: go, ease off or rest. The half dot and the key's "ease off" dot hang on that class, not on a color name.
+6. **Tests.** `test/today.test.mjs` and `test/readings.test.mjs` for the page's shapes and tokens. `test/browser/today.spec.mjs` and `test/browser/cell-pages.spec.mjs` expect orange for medium today, so they change with it. The browser test of `docs/look.md` for the tokens, and `swift test --package-path apple/FuelCore`. Add a test for each of the four points of step 5.
+7. **Pictures of the built screens.** `bash docs/widgets/source/render.sh` and `bash docs/three-cells/source/built.sh` draw the widgets and the cells again. Then one look at the watch itself, in Black and Light.
 
 Checks for that task:
 
 - A Sleep of 34 to 66 and Tor on Ease off are half full on Today, the pages behind them, the four widgets, the watch and the charts. Nothing is orange.
 - Good cells and a bad Sleep look as they do today. A bad Tor's arms hang as today.
 - The three levels are told apart on each of the four cards, on the watch in Black and Light, and in one color.
+- "Which sets the aim" shows when Steady follows an Ease off morning and when Low follows a Go morning.
+- A live number in Low inside the Load aim has the medium face, not happy eyes.
+- The dot beside "This morning" and the dot of a month are half dots on a medium day, and full lime on a good one.
 - The page and FuelCore draw the same shapes: the test that holds the page to `barbell.py` passes.
 
 ## Drawing the pictures again
