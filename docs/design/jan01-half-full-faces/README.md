@@ -116,7 +116,7 @@ One pull request builds all of it. It waits for Sergio's picks, and is written f
    - In `scoreTor`, a live number in Low keeps the medium face inside the Load aim. Only Charged and Steady get happy eyes there, as today. An Ease off morning inside the aim keeps its happy eyes, as today.
    - `morningDot`, beside "This morning", is the half dot on a medium day: white above and lime below, in an ink ring, as D1.
    - The dots of a month and of 6 months get their class from the band: go, ease off or rest. The half dot and the key's "ease off" dot hang on that class, not on a color name.
-6. **Tests.** `test/today.test.mjs` and `test/readings.test.mjs` for the page's shapes and tokens. `test/browser/today.spec.mjs` and `test/browser/cell-pages.spec.mjs` expect orange for medium today, so they change with it. The browser test of `docs/look.md` for the tokens, and `swift test --package-path apple/FuelCore`. Add a test for each of the four points of step 5.
+6. **Tests.** `test/today.test.mjs` and `test/readings.test.mjs` for the page's shapes and tokens. `test/browser/today.spec.mjs`, `test/browser/cell-pages.spec.mjs` and `test/browser/sleep-page.spec.mjs` expect orange for medium today, so they change with it. The browser test of `docs/look.md` for the tokens, and `swift test --package-path apple/FuelCore`. Add a test for each of the four points of step 5.
 7. **Pictures of the built screens.** `bash docs/widgets/source/render.sh` and `bash docs/three-cells/source/built.sh` draw the widgets and the cells again. Then one look at the watch itself, in Black and Light.
 
 Checks for that task:
