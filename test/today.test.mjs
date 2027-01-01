@@ -1177,6 +1177,16 @@ test('“ATP” is written inside its chart at the usual text size, in a week, a
   }
 });
 
+test('a week that starts near 100 keeps “ATP” above that number, and only that week', async () => {
+  const { app, k, answer } = await openWeek();
+  for (const [day, ready, y] of [[0, 97, '8.0'], [0, 96, '14.0'], [1, 100, '14.0']]) {
+    const week = bodyWeek(k);
+    week.marks[day].ready = ready;
+    answer(week);
+    assert.ok(app.screen().includes(`<text x="0.0" y="${y}" text-anchor="start">ATP</text>`), `day ${day + 1} at ${ready}`);
+  }
+});
+
 test('a day with no ATP breaks the line, and one with no Load has no bar', async () => {
   const { app, k, answer } = await openWeek();
   const week = bodyWeek(k);

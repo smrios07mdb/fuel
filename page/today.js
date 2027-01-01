@@ -946,8 +946,11 @@ function weekChart(r){
   const day=m=>m.to?dates(m.k,m.to):`${wd(m.k)}, ${shortDate(m.k)}`;
   const said=m=>[m.ready==null?`no ${SCORE}`:`${SCORE} ${r0(m.ready)}, ${esc(String(m.band||'').toLowerCase())}`,m.load==null?'no Load':'Load '+one(m.load),m.lift&&'lift'].filter(Boolean).join(' · ');
   if(!wide)charts.weekchart=ms.map((m,i)=>({x:x(i),y:y(m.ready==null?0:m.ready),none:m.ready==null,tip:`${day(m)}<br><span>${said(m)}</span>`}));
+  // "ATP" stands inside the chart, at 14. A week that starts near 100 writes that number there, so in it the name keeps
+  // the higher place, but for larger text, which has no room above
+  const atp=wide&&chartGrow()===1&&ms[0].ready>96?8:14;
   const label=wide?ms.map(m=>day(m)+': '+said(m)).join('. '):`${SCORE} as dots and Load as bars, ${r.span==='half'?'a mark a week for 26 weeks':'a mark a day for 30 days'}. ${r.title}`;
-  return `<div class="chart wkchart"${wide?'':' id="weekchart"'} ${loadInk()}><svg role="img" aria-label="${esc(label)}" viewBox="0 0 ${W} ${H}">${text(0,14,SCORE,'','start')}${text(0,LT-24,'Load','','start')}
+  return `<div class="chart wkchart"${wide?'':' id="weekchart"'} ${loadInk()}><svg role="img" aria-label="${esc(label)}" viewBox="0 0 ${W} ${H}">${text(0,atp,SCORE,'','start')}${text(0,LT-24,'Load','','start')}
     ${bars}${topped.map(i=>put(i,top(ms[i].load)-5,one(ms[i].load),'v')).join('')}<line class="base" x1="0" x2="${W}" y1="${B}" y2="${B}"/>${line}${dots}${
     named.map(i=>wide?text(x(i),y(ms[i].ready)-17,r0(ms[i].ready),'n'):put(i,y(ms[i].ready)+(i===low?17:-9),r0(ms[i].ready),'b')).join('')}${axis}
     ${wide?'':`<line class="cross" y1="${RT}" y2="${B}" style="display:none"/><circle class="mark crossdot" r="5" style="display:none"/>`}</svg>${wide?'':'<div class="tip"></div>'}</div>`;
