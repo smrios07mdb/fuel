@@ -7,13 +7,14 @@ const pageTop=(title,day,close,back='Today')=>`<div class="readytop pagetop"><bu
 /* its cards in the iPhone's order, which stays the reading order. On a wide screen `right` is the second column, and `first`
    and `last` stand under each other in the first. At most 9 cards there: the grid has a row for each */
 const pageCols=(first,right='',last='')=>`<div class="pcols broad">${first}${right?`<div class="pright">${right}</div>`:''}${last}</div>`;
-const pageName=card=>isReading(card.id)?NUMS[card.id][0]:card.id==='load'?'Load':card.id==='sleep'?'Sleep':card.name;
+const pageName=card=>card.id==='age'?AGE_NAME:isReading(card.id)?NUMS[card.id][0]:card.id==='load'?'Load':card.id==='sleep'?'Sleep':card.name;
 const backName=()=>{const f=ui.card.from;return !f?'Today':f.ready?SCORE:pageName(f.card)}; // where the way back leads
 /* A health reading, Sleep, Load and a workout each have a page of their own.
    k: the day on Today. from: the day the scores are of, which is one before it while an update has the readings read
    again. b: that day, or null */
 function vCard(k,from,b,fresh){
   const {id}=ui.card;
+  if(id==='age')return vAge(); // of the week, whatever day Today is on
   if(isReading(id))return vReading(k,from,fresh);
   if(id==='load')return vLoad(k,from,fresh);
   if(id==='workout')return vWorkout(k); // My day's rows are the day on Today's
@@ -23,11 +24,12 @@ function vCard(k,from,b,fresh){
    do. The number and the chip are the tile's own. The app works out the usual, the range, the marks and their titles
    (BodyReading.swift in apple/FuelCore), and this page draws them and picks the words */
 let bodyReadings={}; // the answers by reading and day
-const isReading=id=>Object.hasOwn(NUMS,id)&&id!=='asleep'; // hours of sleep opens the Sleep page
+const isReading=id=>Object.hasOwn(NUMS,id)&&id!=='asleep'&&id!=='age'; // hours of sleep opens the Sleep page, and Body age its own
 const readingKey=(id,k)=>id+'|'+k;
 function askReading(){ // what the open page draws: one reading's page, the Sleep page or the Load page
   if(!ui.card||!hasToday()||!healthOn()||unopened)return;
   askMoved();
+  if(ui.card.id==='age')return askAge();
   if(ui.card.id==='sleep')return askSleep();
   if(ui.card.id==='load')return askLoad();
   if(!isReading(ui.card.id))return;

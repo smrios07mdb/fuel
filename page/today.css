@@ -330,3 +330,54 @@ button.why:active{background:var(--press);box-shadow:-10px 0 0 var(--press),10px
 .grown .mnote .q.two .seg{width:auto;margin-top:8px}
 @media (max-width:359px){.mnote .q.two{display:block}.mnote .q.two .seg{width:auto;margin-top:8px}}
 .mnote .btn.full{margin-top:16px}
+/* Body age (page/age.js): its card with the twist, the pace, and a row for each input. Lime takes years and pink adds,
+   always with the word, and in the twist with its two halves (docs/look.md) */
+.agehero{padding:16px}
+.agehero .side{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 16px}
+.agehero .side>div{flex:1 1 calc(170px * var(--grow));min-width:0}
+.agehero svg.twist{display:block;flex:none;width:108px;height:auto;margin:0 auto}
+.agehero .chip{color:var(--ink);background:var(--white)}
+.agehero .chip.lime{background:var(--lime)}
+.agehero .chip.pink{background:var(--pink)}
+.agehero .chip,.moves .chip{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 8px;margin:0}
+.agehero .chip svg{flex:none;width:12px;height:10px;fill:var(--ink);stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
+.agenum{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-size:var(--f-title);font-weight:700}
+.agenum b{font:800 calc(56px * var(--grow))/1 var(--display);letter-spacing:-.02em}
+.agegap{margin:8px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-weight:700}
+.agekey{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px}
+.agekey span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.agekey svg{flex:none;width:26px;height:16px}
+.agenote{margin:10px 0 0;line-height:1.4}
+.agenone{margin:10px 0 0;font:800 var(--f-sheet)/1.1 var(--display);letter-spacing:-.02em;text-wrap:balance}
+.ageless svg.twist{width:80px}
+.ageless .btn{margin-top:14px;color:var(--ink)}
+.pacebar{margin-top:12px}
+.pacebar .mk svg{display:block;width:12px;height:10px;fill:var(--ink)}
+.pacebar .onex{position:absolute;left:calc(50% - 1px);top:6px;width:2px;height:24px;background:var(--ink)}
+.ends3>span{flex:1}
+.ends3>span:nth-child(2){text-align:center}
+.ends3>span:last-child{text-align:right}
+.moves{container-type:inline-size}
+.arows{margin-top:10px}
+.bcard .row.arow{display:grid;grid-template-columns:auto minmax(0,1fr) auto 18px;grid-template-areas:'icon name chip go';align-items:center;column-gap:10px;row-gap:6px;width:100%;min-height:56px;margin:0;padding:10px 0}
+.arows>.row.arow:first-child{border-top:0}
+.arow>.hicon{grid-area:icon}
+.arow>.nm{grid-area:name;overflow-wrap:break-word}
+.arow>.agechip{grid-area:chip;justify-self:end}
+.arow>.agego{grid-area:go;display:flex}
+.arow .chip.dashed{border-style:dashed;background:var(--card);color:var(--muted)}
+.agetwo{display:flex;flex-wrap:wrap;gap:0 14px;font-weight:400;line-height:1.35}
+.agetwo b{font-weight:700}
+.agetwo>span{white-space:nowrap}
+/* where the values would run under the chip, it goes under the name */
+@container (max-width:279px){.bcard .row.arow{grid-template-columns:auto minmax(0,1fr) 18px;grid-template-areas:'icon name go' 'icon chip go'}.arow>.agechip{justify-self:start}}
+@container (max-width:379px){.grown .bcard .row.arow{grid-template-columns:auto minmax(0,1fr) 18px;grid-template-areas:'icon name go' 'icon chip go'}.grown .arow>.agechip{justify-self:start}}
+.moves>.note{margin-top:4px}
+.agebar{height:14px;margin-top:12px;border:var(--line);border-radius:var(--r-pill);background:var(--card);overflow:hidden}
+.agebar i{display:block;height:100%;background:var(--lilac);border-right:2px solid var(--ink)}
+.agefield .field,.openrow .field{margin:0 0 12px}
+.openrow .field input.agebad,.agefield input.agebad{background:var(--coral-tint)}
+.ageerr{margin:0 0 12px;font-weight:700}
+.openrow .textbtn.undo{display:block;margin:0 0 6px;padding:0;background:none;text-align:left}
+.bcard.tight{padding-top:2px;padding-bottom:2px}
+.bcard.tight .row{margin:0;padding:10px 0;border-top:0}
