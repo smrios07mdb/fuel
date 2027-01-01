@@ -96,7 +96,7 @@ public struct BodyStore: Sendable {
         public var nothing: Bool?
     }
 
-    private let folder: URL
+    let folder: URL
     private var doneFile: URL { folder.appending(path: "read.json") }
     /// Where the records are read again after an update, beside the ones shown meanwhile.
     private var next: BodyStore { BodyStore(records: folder.appending(path: "Next")) }
@@ -471,7 +471,7 @@ public struct BodyStore: Sendable {
         try save(encoder.encode(value), to: url)
     }
 
-    private func save(_ data: Data, to url: URL) throws {
+    func save(_ data: Data, to url: URL) throws {
         if !FileManager.default.fileExists(atPath: folder.path) {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             var (url, values) = (folder, URLResourceValues())

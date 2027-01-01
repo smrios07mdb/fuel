@@ -41,6 +41,8 @@ public enum HealthRead {
         func zones(of session: Session) async throws -> Zones?
         /// His heart rate zones as the Health app has them now. Nil with none, as before iOS 27.
         func zones() async throws -> Zones?
+        /// His birth date. Nil with none, also when he refused it: Health does not say which.
+        func birthDate() async throws -> DateComponents?
         func log(_ line: String, failed: Bool)
     }
 
@@ -103,7 +105,7 @@ public enum HealthRead {
 public struct HealthReads<Health: HealthRead.Health>: Sendable {
     private typealias Totals = [(start: Date, value: Double)]
 
-    private let health: Health
+    let health: Health
     private let calendar: Calendar
 
     /// One calendar for the whole read, so its days stay the same days when the phone changes its time zone meanwhile.
@@ -351,8 +353,12 @@ extension HealthReads: BodyStore.Source {
         in folder: URL, now: Date = .now, recent: @Sendable () async -> Void, found: @Sendable () async -> Void
     ) async throws {
         guard health.isAvailable else { return }
-        try await BodyStore(folder: folder).update(
+        let store = BodyStore(folder: folder)
+        // First: the body records can take long, or fail. And after them, when there is a place to keep why it has none.
+        await updateBirthDate(in: store)
+        try await store.update(
             from: self, now: now, calendar: calendar, recent: recent, found: found)
+        await updateBirthDate(in: store)
     }
 
     public func first(_ kind: BodyStore.Kind) async throws -> Date? {
