@@ -1167,6 +1167,16 @@ test('the week view opens from Today with its title, each value, Lift and today 
   assert.match(app.screen(), /class="cell"/);
 });
 
+test('“ATP” is written inside its chart at the usual text size, in a week, a month and 6 months', async () => {
+  const { app, k } = await openWeek();
+  for (const [span, reply] of [['week', bodyWeek], ['month', bodyMonth], ['half', bodyHalf]]) {
+    await app.tap('bodySpan', { s: span });
+    app.context.window.fuelBodyWeek(JSON.stringify(reply(k)));
+    // the baseline: a line of the usual 12 px text over it is still under the chart's top, 0
+    assert.match(app.screen().split('wkchart')[1], /<text x="0\.0" y="14\.0" text-anchor="start">ATP<\/text>/, span);
+  }
+});
+
 test('a day with no ATP breaks the line, and one with no Load has no bar', async () => {
   const { app, k, answer } = await openWeek();
   const week = bodyWeek(k);
