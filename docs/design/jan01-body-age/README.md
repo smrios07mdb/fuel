@@ -105,7 +105,7 @@ Both have the same parts in the same order: the age, how far it is from his real
 | | A: the twist, as round 2 drew it | B: Tor on the line of years |
 | --- | --- | --- |
 | The picture | A DNA twist with one rung for each counted input | Tor standing on a line of years, at the body age |
-| How it changes | A rung is lime where its input takes years and yellow where it adds. The lime ends are longer the younger the body | Tor moves along the line. His arms go up when he is a year or more younger and hang when a year or more older |
+| How it changes | A rung is lime where its input takes years and yellow where it adds. In round 2 the lime ends are longer the younger the body. The twists of round 3 have no such ends | Tor moves along the line. His arms go up when he is a year or more younger and hang when a year or more older |
 | The give or take | In words | Drawn: a pale band of 2 years each way under Tor |
 | The real age | In words | Drawn: a dashed line on the year |
 | What moves it | A row each, with a chip: "takes 1.2", "adds 0.9" | A bar each on one line of years |
@@ -128,7 +128,7 @@ A can take B's bars if Sergio wants them: the list is its own card.
 ### Honest weak spots
 
 - **A.** Round 3 draws the twist again, for the two faults that follow. The rungs are small: at 390 points wide each is 11 points across. Their colours repeat what the chips below say in words, so nothing is lost if they are not read.
-- **A.** The longer lime ends are a nod to the caps of a chromosome, which shorten with age. The page does not measure them, and the fold "What body age is" should not claim so.
+- **A, round 2 only.** The longer lime ends are a nod to the caps of a chromosome, which shorten with age. The twists of round 3 have no such ends. The page does not measure them, and the fold "What body age is" should not claim so.
 - **B.** At 320 points wide with the largest text, the years under Tor's line shrink below 14 points, as that drawing scales with the screen.
 - **B.** Tor has no number inside, so that he is not read as ATP. He is lime at every age: his place, arms and eyes carry the result.
 - **B.** The bars run 2 years each way. That is the drawing's scale, not a limit of the rule. An input past it would need a longer line.
@@ -207,7 +207,7 @@ Six are the drawings of set A in pull request 350 (`docs/design/jan01-health-ico
 | Body age | A slim DNA twist | The icon `docs/body.md` gave it |
 
 - None uses lime, which on this page says "takes years". If he picks pink for what adds years, the pale pink squares and the pink fibres of Lean mass share its colour: round 3 names that as a weak spot, with lilac as the way out.
-- `docs/body.md` gives the twist lime end caps. In the small square they are white, to keep that rule. The large twist of version A has the lime ends.
+- `docs/body.md` gives the twist lime end caps. In the small square they are white, to keep that rule. Round 2's large twist has the lime ends, and the twists of round 3 have none.
 - If Sergio picks set B of pull request 350, or no icons, these five follow that pick.
 
 ## On Today
