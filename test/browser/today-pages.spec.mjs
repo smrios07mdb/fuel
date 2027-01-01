@@ -191,9 +191,12 @@ test('a page opens for the day shown on Today', async ({ context }) => {
 });
 
 test('a card with two dashes keeps its arrow, and its page shows two dashes', async ({ context }) => {
-  const { page } = await openToday(context, { day: emptyDay });
-  await expect(page.locator('.hread svg.chev')).toHaveCount(10);
+  const { page, answer } = await openToday(context, { day: emptyDay });
   await expect(cell(page).locator('.ccol svg.go')).toHaveCount(2); // with nothing worked out there is no ATP to open
+  await expect(page.locator('.hread')).toHaveCount(0); // and one line stands for the rows (today.spec.mjs)
+  // with readings, but none behind these rows
+  await answer({ ...emptyDay(TODAY), readings: true });
+  await expect(page.locator('.hread svg.chev')).toHaveCount(10);
   await page.locator('.hread[data-id="hrv"]').click();
   await expect(title(page)).toHaveText('Heart rate variability');
   await expect(page.locator('.pnum p')).toHaveText('––');

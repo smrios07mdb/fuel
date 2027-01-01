@@ -221,6 +221,14 @@ for (const [width, height] of [[390, 844], [375, 812], [320, 693]]) {
         await phone.answerWeek(reply(TODAY));
         await look(page, `Last 7 days, ${span}`);
       }
+      // and at the usual size: the chart's words keep their places as the text grows, so they can stand out at 1 alone
+      await setText(page, USUAL, 1);
+      for (const [span, reply] of [['week', bodyWeek], ['month', bodyMonth], ['half', bodyHalf]]) {
+        await page.evaluate(s => A.bodySpan({ s }), span);
+        await phone.answerWeek(reply(TODAY));
+        await look(page, `Last 7 days at the usual size, ${span}`);
+      }
+      if (!process.env.BASE) await setText(page, XXXL, 1.2);
       await page.evaluate(() => A.bodyWeekClose());
 
       for (const id of READINGS) {
