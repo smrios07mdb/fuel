@@ -23,7 +23,7 @@ public enum PictureText {
     ) async throws -> AppleReading? {
         let lines = try await look(nil, 1)
         let first = AppleReading(lines)
-        if first?.score != nil { return first }
+        if first?.score != nil { return try await ring(first, on: lines, look: look) }
         // Vision often passes over a digit that stands alone, and finds it with less around it. So the card is looked
         // at again in a few ways, and every one that finds a score must find the same. Vision gives the same words another
         // height when it looks closer, and the height tells the score from small numbers. So the look under the card's name
@@ -42,7 +42,24 @@ public enum PictureText {
             }
         }
         // Two scores on one picture say nothing for sure.
-        return found.isEmpty ? first : Set(found.map(\.score)).count == 1 ? found[0] : nil
+        let reading = found.isEmpty ? first : Set(found.map(\.score)).count == 1 ? found[0] : nil
+        return try await ring(reading, on: lines, look: look)
+    }
+
+    /// The number in the ring beside Sleep Score can be passed over too. It is looked for in the same few ways, and
+    /// every one that finds a number must find the same.
+    private static func ring(
+        _ reading: AppleReading?, isolation: isolated (any Actor)? = #isolation, on lines: [[PictureWord]],
+        look: (_ box: AppleReading.Box?, _ scale: Double) async throws -> [[PictureWord]]
+    ) async throws -> AppleReading? {
+        guard var reading, reading.sleepScore == nil, let box = AppleReading.ring(lines) else { return reading }
+        var found: Set<Int> = []
+        for scale in [1, 0.7, 0.5] {
+            let known = lines.map { $0.filter { !box.contains($0) } } + (try await look(box, scale))
+            if let value = AppleReading(known)?.sleepScore { found.insert(value) }
+        }
+        if found.count == 1 { reading.sleepScore = found.first }
+        return reading
     }
 
     /// The lines of text on `box` of the picture, or on all of it: each word with its place on the whole picture.

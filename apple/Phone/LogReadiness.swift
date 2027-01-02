@@ -32,7 +32,8 @@ struct LogReadiness: AppIntent {
                 switch added {
                 case .saved(let entry): (shown.state, shown.id) = (.saved, entry.id)
                 case .already(let entry): (shown.state, shown.id) = (.already, entry.id)
-                case .filled(let entry, let new): (shown.state, shown.id, shown.added) = (.filled, entry.id, new.text)
+                case .filled(let entry, let new, let what):
+                    (shown.state, shown.id, shown.added, shown.differs) = (.filled, entry.id, new.text, what)
                 case .differs(let entry, let what): (shown.state, shown.id, shown.differs) = (.differs, entry.id, what)
                 case .noScore: shown.state = .noScore
                 }
@@ -85,7 +86,7 @@ struct ShowReadiness: SnippetIntent {
             let what: AppleScores.Added =
                 switch state {
                 case .already: .already(entry)
-                case .filled: .filled(entry, added.flatMap(AppleAdded.init(text:)) ?? AppleAdded())
+                case .filled: .filled(entry, added.flatMap(AppleAdded.init(text:)) ?? AppleAdded(), differs: differs)
                 case .differs: .differs(entry, differs)
                 default: .saved(entry)
                 }

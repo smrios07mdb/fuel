@@ -19,7 +19,7 @@ public struct PictureWord: Equatable, Sendable {
 public struct AppleReading: Equatable, Sendable {
     /// 0 to 10. Nil on a picture of the lower part of the page (`docs/body.md`, "A double tap on the iPhone").
     public var score: Int?
-    /// Last night's, 0 to 100.
+    /// Last night's, 0 to 100: from its card, or from the ring beside Sleep Score.
     public var sleepScore: Int?
     public var answers = AppleAnswers()
     /// The parts seen on the picture, also one that cannot be read, such as one under Health's tab bar.
@@ -34,17 +34,17 @@ public struct AppleReading: Equatable, Sendable {
         let top = headings.first.map { first in lines.filter { $0.middle < first.middle } } ?? lines
         let score = Self.number("readiness", in: top, Entry.appleScores, agrees: Self.agrees)
         self.score = score?.value
-        sleepScore = Self.number("sleep", in: top, Entry.sleepScores) { _, _ in true }?.value
+        let sleep = Self.number("sleep", in: top, Entry.sleepScores) { _, _ in true }?.value
         // A part named under the score was seen, also with no heading over it: Apple's page has two, and one can be
         // missed. The name on the card of last night's sleep is over the score, or beside its name.
         let from = score?.foot ?? headings.first?.middle
         there = Set(from.map { from in lines.filter { $0.middle >= from }.compactMap(Self.named) } ?? [])
         if score == nil, headings.isEmpty || there.isEmpty { return nil }
         // Only what is from the first heading down has an answer.
-        if let first = headings.first {
-            let under = lines.filter { $0.middle >= first.middle }
-            answers = Self.parts(under, bar: Self.bar(under) ?? .infinity)
-        }
+        let under = headings.first.map { first in lines.filter { $0.middle >= first.middle } } ?? []
+        let bar = Self.bar(under) ?? .infinity
+        if !under.isEmpty { answers = Self.parts(under, bar: bar) }
+        sleepScore = sleep ?? Self.ring(under, bar: bar).flatMap { Self.number(in: under, $0) }
     }
 
     private struct Line {
@@ -198,6 +198,48 @@ public struct AppleReading: Equatable, Sendable {
         return title(line)?.part ?? begins.first { line.text.lowercased().hasPrefix($0.1) }?.0
     }
 
+    // MARK: The ring beside Sleep Score
+
+    /// Where the number in that ring can be: on the right, from the name down to the next name or heading, and above the
+    /// tab bar's names. Nil with no such name, or with two.
+    private static func ring(_ under: [Line], bar: Double) -> Box? {
+        let names = under.filter { $0.foot <= bar && title($0)?.part == .sleep }
+        guard names.count == 1, let name = names.first else { return nil }
+        let next = under.filter { $0.top > name.foot && ($0.heading != nil || title($0) != nil) }.map(\.top).min()
+        let foot = min(name.foot + ringDown, next ?? .infinity, bar + overTabs)
+        return Box(left: ringLeft, right: 1, top: name.top, foot: foot)
+    }
+
+    /// The ring is this far right at least, and ends no further under the name, in widths of the picture.
+    private static let ringLeft = 0.6, ringDown = 0.3
+
+    /// The one whole number from 0 to 100 that stands apart in `box`. Nil with none, or two that differ.
+    private static func number(in lines: [Line], _ box: Box) -> Int? {
+        let words = lines.flatMap(\.words), text = words.filter { $0.text.contains(where: \.isLetter) }
+        var found: Set<Int> = []
+        for word in words where box.contains(word) && word.y + word.height <= box.foot {
+            // A number in a sentence has a word close before or after it. After a closer look at a part of the picture,
+            // that word can be on a line of its own, from the first look.
+            let inSentence = text.contains { other in
+                abs(other.middle - word.middle) < word.height / 2
+                    && max(other.x - word.x - word.width, word.x - other.x - other.width) <= word.height
+            }
+            guard !inSentence, word.sure >= 0.5, word.text.allSatisfy({ $0.isASCII && $0.isNumber }),
+                let value = Int(word.text), Entry.sleepScores.contains(value)
+            else { continue }
+            found.insert(value)
+        }
+        return found.count == 1 ? found.first : nil
+    }
+
+    /// Where to look once more for the ring's number, which Vision can pass over.
+    public static func ring(_ lines: [[PictureWord]]) -> Box? {
+        let lines = lines.filter { !$0.isEmpty }.map(Line.init).sorted { $0.middle < $1.middle }
+        guard let first = lines.first(where: { $0.heading != nil }) else { return nil }
+        let under = lines.filter { $0.middle >= first.middle }
+        return ring(under, bar: bar(under) ?? .infinity)
+    }
+
     // MARK: Health's tab bar
 
     private static let tabs: Set = ["Insights", "Longevity", "Browse"]
@@ -232,11 +274,17 @@ public struct AppleReading: Equatable, Sendable {
         var found: [ApplePart: [Found]] = [:]
         var mark: AppleMarks.Mark?
         var open: ApplePart?
-        // A tab's name alone is never part of a line, also where it does not show where the bar is.
-        for line in inReadingOrder(lines.filter { $0.foot <= bar && !tabs.contains($0.text) }) {
-            if let heading = line.heading {
+        // A tab's name alone is never part of a line, also where it does not show where the bar is. Nor is what has no
+        // letter, such as the number in the ring beside Sleep Score: a small one far under a name would end its part.
+        let said = lines.filter { !tabs.contains($0.text) && $0.text.contains(where: \.isLetter) }
+        for line in inReadingOrder(said) {
+            // From the estimate of the bar's top down to its names, a line can still be in plain view: beside the bar, or
+            // just over it. There it counts only when it makes one of Apple's words whole.
+            let low = line.foot > bar
+            if low, line.foot > bar + overTabs || line.words.contains(where: { $0.sure < 0.5 }) { continue }
+            if !low, let heading = line.heading {
                 (mark, open) = (heading, nil)
-            } else if let mark, let title = title(line) {
+            } else if !low, let mark, let title = title(line) {
                 let one = Found(mark: mark, text: title.rest, foot: line.foot, height: line.height)
                 found[title.part, default: []].append(one)
                 open = title.part
@@ -246,6 +294,8 @@ public struct AppleReading: Equatable, Sendable {
                     open = nil
                     continue
                 }
+                let known = { (text: String) in word(text, of: part, covered: true).map { $0 != "other" } ?? false }
+                if low, known(now.text) || !known(now.text + " " + line.text) { continue }
                 now.text += " " + line.text
                 (now.foot, now.height) = (max(now.foot, line.foot), line.height)
                 found[part]![found[part]!.count - 1] = now
@@ -306,6 +356,10 @@ public struct AppleReading: Equatable, Sendable {
     private static func word(_ text: String, of part: ApplePart, covered: Bool) -> String? {
         let said = text.lowercased().split { !$0.isLetter }.joined(separator: " ")
         guard !said.isEmpty else { return nil }
+        // A level counts only as the whole line: "low" in a sentence is not one. A lone letter is a sign or the ring.
+        let parts: [Substring] = said.split(separator: " ")
+        let alone = parts.filter { $0.count > 1 }.joined(separator: " ")
+        if let level = part.levels.first(where: { $0.name.lowercased() == alone }) { return level.id }
         let (words, starts) = known(part)
         // Vision sometimes leaves out a space.
         let found = words.filter { word in
