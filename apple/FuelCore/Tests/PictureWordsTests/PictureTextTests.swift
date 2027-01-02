@@ -71,9 +71,12 @@ private let onGitHub = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] != 
         cut.there = [.fitness, .vitals]
         var short = one("no Sleep", Self.answers(Array(parts.prefix(2)))) { $0.health!.parts.removeLast() }
         short.there = [.fitness, .vitals]
+        // The second picture of two: no score on it, and all three parts.
+        var down = one("scrolled down", Self.answers(parts)) { $0.health!.scrolled = true }
+        down.score = nil
         return [
             one("all parts", Self.answers(parts)), one("dark and large", Self.answers(parts)) { ($0.dark, $0.size) = (true, 1.15) },
-            covered, cut, short,
+            covered, cut, short, down,
         ]
     }()
 
@@ -111,9 +114,12 @@ private let onGitHub = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] != 
 
     /// Gives back whether the score was missed.
     func check(_ read: AppleReading?) -> Bool {
-        if read == nil, canMiss { return true }
+        // With the score missed, the parts under it are still read.
+        if read?.score == nil, canMiss { return true }
         #expect(read?.score == score, "\(name)")
         if score != nil { #expect(read?.sleepScore == sleep && read?.answers == answers, "\(name)") }
+        // The lower part of the page: its parts and no score.
+        if score == nil, answers != AppleAnswers() { #expect(read?.answers == answers && read?.sleepScore == nil, "\(name)") }
         if let there { #expect(read?.there == there, "\(name): \(read?.there ?? [])") }
         return false
     }
@@ -146,19 +152,38 @@ private func look(_ box: AppleReading.Box?, _ scale: Double) -> String {
 @MainActor struct PictureTextTests {
     private struct NotRecorded: Error { var look: String }
 
-    @Test func theRecordedWordsAreRead() async throws {
+    private func recorded(_ name: String) async throws -> AppleReading? {
         let url = try #require(Bundle.module.url(forResource: "words", withExtension: "json"))
         let recorded = try JSONDecoder().decode(Recorded.self, from: Data(contentsOf: url))
-        var missed = 0
-        for one in Case.scores(1) + Case.others {
-            let words = try #require(recorded[one.name], "record again: \(one.name)")
-            let read = try await PictureText.readiness { box, scale in
-                guard let lines = words[look(box, scale)] else { throw NotRecorded(look: one.name + ": " + look(box, scale)) }
-                return lines
-            }
-            if one.check(read) { missed += 1 }
+        let words = try #require(recorded[name], "record again: \(name)")
+        return try await PictureText.readiness { box, scale in
+            guard let lines = words[look(box, scale)] else { throw NotRecorded(look: name + ": " + look(box, scale)) }
+            return lines
         }
+    }
+
+    @Test func theRecordedWordsAreRead() async throws {
+        var missed = 0
+        for one in Case.scores(1) + Case.others where one.check(try await recorded(one.name)) { missed += 1 }
         #expect(missed <= 1)
+    }
+
+    /// The top of the page with Sleep under the tab bar, then scrolled down.
+    @Test func twoPicturesMakeOneLog() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "fuel-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let scores = AppleScores(folder: folder)
+        for (second, name) in ["health, Sleep under the tab bar", "health, scrolled down"].enumerated() {
+            let read = try #require(try await recorded(name))
+            _ = try scores.add(
+                .apple(
+                    read.score, marks: read.answers.marks, words: read.answers.words, sleepScore: read.sleepScore,
+                    ours: nil, at: Date(timeIntervalSince1970: 1_893_499_200 + Double(second) * 20)))
+        }
+        let all = try scores.scores()
+        #expect(all.count == 1 && all[0].score == 7)
+        #expect(all[0].words == AppleWords(activity: "steady", vitals: "typical", sleep: "aboutUsual"))
+        #expect(all[0].marks == AppleMarks(activity: .raising, vitals: .raising, sleep: .raising))
     }
 
     @Test(.disabled(if: onGitHub, "Vision cannot start on a virtual Mac"), arguments: [0.9, 1, 1.3])

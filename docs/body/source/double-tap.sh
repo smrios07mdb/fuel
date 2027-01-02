@@ -7,14 +7,14 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 work=$(mktemp -d "${TMPDIR:-/tmp}/mtor-double-tap.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 view=apple/Phone/LogReadiness.swift
-for once in 'private struct ReadinessNotice: View {' 'Button(intent: UndoReadiness(id: id)) {'; do
+for once in 'private struct ReadinessNotice: View {' 'Button(intent: UndoReadiness(id: id, added: notice.added)) {'; do
   [ "$(grep -cF -- "$once" "$view")" = 1 ] || { echo "double-tap.sh: \"$once\" is not once in $view" >&2; exit 1; }
 done
 {
   printf 'import FuelCore\nimport SwiftUI\n'
   sed -n '/^private struct ReadinessNotice: View {$/,$p' "$view" |
     sed -e 's/^private struct/struct/' -e 's/if let id = notice.undo {/if notice.undo != nil {/' \
-      -e 's/Button(intent: UndoReadiness(id: id)) {/Button {} label: {/'
+      -e 's/Button(intent: UndoReadiness(id: id, added: notice.added)) {/Button {} label: {/'
 } >"$work/Notice.swift"
 printf 'import Foundation\nextension Bundle { static var module: Bundle { .main } }\n' >"$work/Module.swift"
 swiftc -swift-version 6 -parse-as-library -emit-library -static -emit-module -module-name FuelCore \

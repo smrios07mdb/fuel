@@ -104,6 +104,40 @@ public struct AppleAnswers: Equatable, Sendable {
         }
     }
 
+    /// What `read` has that these lack, and the parts where the two say something else.
+    func missing(from read: AppleAnswers) -> (new: AppleAnswers, differ: [ApplePart]) {
+        var new = AppleAnswers(), differ: [ApplePart] = []
+        for part in ApplePart.allCases {
+            let path = Self.path(part)
+            var other = false
+            if let mark = read.mark(part) {
+                if let mine = self.mark(part) { other = mine != mark } else { new.marks[keyPath: path.mark] = mark }
+            }
+            if let word = read.word(part) {
+                if let mine = self.word(part) { other = other || mine != word } else { new.words[keyPath: path.word] = word }
+            }
+            if other { differ.append(part) }
+        }
+        return (new, differ)
+    }
+
+    mutating func put(_ new: AppleAnswers) {
+        for part in ApplePart.allCases {
+            let path = Self.path(part)
+            if let mark = new.mark(part) { marks[keyPath: path.mark] = mark }
+            if let word = new.word(part) { words[keyPath: path.word] = word }
+        }
+    }
+
+    /// Takes away what is as `added` has it.
+    mutating func take(_ added: AppleAnswers) {
+        for part in ApplePart.allCases {
+            let path = Self.path(part)
+            if mark(part) == added.mark(part) { marks[keyPath: path.mark] = nil }
+            if word(part) == added.word(part) { words[keyPath: path.word] = nil }
+        }
+    }
+
     private static func path(_ part: ApplePart) -> (
         mark: WritableKeyPath<AppleMarks, AppleMarks.Mark?>, word: WritableKeyPath<AppleWords, String?>
     ) {
@@ -112,6 +146,38 @@ public struct AppleAnswers: Equatable, Sendable {
         case .vitals: (\.vitals, \.vitals)
         case .sleep: (\.sleep, \.sleep)
         }
+    }
+}
+
+/// What a second picture put into a log (`docs/body.md`, "A double tap on the iPhone"). Undo takes back just this.
+public struct AppleAdded: Codable, Equatable, Sendable {
+    public var marks = AppleMarks()
+    public var words = AppleWords()
+    public var sleepScore: Int?
+
+    public init() {}
+
+    public var isEmpty: Bool { self == AppleAdded() }
+
+    /// For the notice's buttons, which take text.
+    public var text: String { (try? String(decoding: JSONEncoder().encode(self), as: UTF8.self)) ?? "" }
+
+    public init?(text: String) {
+        guard let added = try? JSONDecoder().decode(AppleAdded.self, from: Data(text.utf8)) else { return nil }
+        self = added
+    }
+
+    var answers: AppleAnswers {
+        var answers = AppleAnswers()
+        (answers.marks, answers.words) = (marks, words)
+        return answers
+    }
+
+    /// False once Undo has taken it all back.
+    func isIn(_ entry: Entry) -> Bool {
+        var left = entry.answers
+        left.take(answers)
+        return left != entry.answers || (sleepScore != nil && entry.sleepScore == sleepScore)
     }
 }
 
@@ -185,20 +251,35 @@ extension Entry {
     public static let appleScores = 0...10
     public static let sleepScores = 0...100
 
-    /// Apple's Readiness as he read it off the watch. `sleepScore` is Apple's too, asked for once a day.
+    /// Apple's Readiness as he read it off the watch. `sleepScore` is Apple's too, asked for once a day. With no score it
+    /// is what a picture of the lower part of Apple's page says, which is never kept as a log.
     public static func apple(
-        _ score: Int, marks: AppleMarks = .init(), words: AppleWords = .init(), sleepScore: Int? = nil, ours: AppleOurs?,
+        _ score: Int?, marks: AppleMarks = .init(), words: AppleWords = .init(), sleepScore: Int? = nil, ours: AppleOurs?,
         at date: Date = .now, timeZone: TimeZone = .current, id: String = Entry.newID()
     ) -> Entry {
         var entry = Entry(.apple, at: date, timeZone: timeZone, id: id)
         entry.score = score
-        entry.marks = marks == AppleMarks() ? nil : marks
-        entry.words = words == AppleWords() ? nil : words
-        // An iPhone app from before the words would take it without them.
-        if entry.words != nil { entry.version = Entry.appleWordsVersion }
+        var answers = AppleAnswers()
+        (answers.marks, answers.words) = (marks, words)
+        entry.answers = answers
         entry.sleepScore = sleepScore
         entry.ours = ours
         return entry
+    }
+
+    /// The marks and words of one of Apple's scores.
+    var answers: AppleAnswers {
+        get {
+            var answers = AppleAnswers()
+            (answers.marks, answers.words) = (marks ?? AppleMarks(), words ?? AppleWords())
+            return answers
+        }
+        set {
+            marks = newValue.marks == AppleMarks() ? nil : newValue.marks
+            words = newValue.words == AppleWords() ? nil : newValue.words
+            // An iPhone app from before the words would take it without them.
+            version = words == nil ? Entry.appleVersion : Entry.appleWordsVersion
+        }
     }
 
     /// Takes one of them back. Not an `undo`, which is the page's: the page never sees Apple's scores. It has the
@@ -232,6 +313,9 @@ public final class AppleScores: @unchecked Sendable {
 
     /// Two logs no further apart than this, in milliseconds, count once.
     static let once: Int64 = 2 * 60_000
+
+    /// A second picture this long after a log the iPhone read fills in what that one lacks.
+    static let more: Int64 = 5 * 60_000
 
     /// About this many days of scores settle the rule (`docs/body.md`).
     static let goalDays = 28
@@ -292,23 +376,71 @@ public final class AppleScores: @unchecked Sendable {
     /// What became of a score that the iPhone read from a picture.
     public enum Added: Equatable, Sendable {
         case saved(Entry)
-        /// Nothing was saved: this one was, within two minutes of it.
+        /// Nothing was saved: this one was typed on the watch within two minutes of it.
         case already(Entry)
+        /// This one, read a few minutes before, now has these too. With nothing to add, nothing changed.
+        case filled(Entry, AppleAdded)
+        /// Nothing changed: the picture says something else than this one, about what is named here.
+        case differs(Entry, [String])
+        /// Nothing was saved: a picture with no score, and no log to add it to.
+        case noScore
     }
 
-    /// Keeps a score that the iPhone read from a picture (`docs/watch-sync.md`, "Apple's score"). Take in first what waits
-    /// in the inbox.
+    /// Keeps what the iPhone read from a picture (`docs/watch-sync.md`, "Apple's score"). Take in first what waits in the
+    /// inbox. `entry` has no score when the picture has none.
     public func add(_ entry: Entry) throws -> Added {
         lock.lock()
         defer { lock.unlock() }
         var kept = try Files.list(Kept.self, at: url)
         let standing = Self.standing(kept)
+        let read = Set(kept.filter { $0.read == true }.map(\.id))
+        if let near = standing.last(where: { read.contains($0.id) && abs($0.at - entry.at) <= Self.more }) {
+            return try fill(near, with: entry, among: standing, &kept)
+        }
+        guard entry.score != nil else { return .noScore }
         if let near = standing.last(where: { abs($0.at - entry.at) <= Self.once }) { return .already(near) }
         var entry = entry
         if standing.contains(where: { $0.day == entry.day }) { entry.sleepScore = nil }
         kept.append(Kept(id: entry.id, came: entry.at, score: entry, read: true))
         try write(kept)
         return .saved(entry)
+    }
+
+    /// Puts into `one` what it lacks and `second` has. What was read first is never replaced.
+    private func fill(_ one: Entry, with second: Entry, among standing: [Entry], _ kept: inout [Kept]) throws -> Added {
+        let (new, parts) = one.answers.missing(from: second.answers)
+        var differ = parts.map(\.name)
+        if let score = second.score, score != one.score { differ.insert("the score", at: 0) }
+        if let sleep = second.sleepScore, let had = one.sleepScore, sleep != had { differ.append("the sleep score") }
+        guard differ.isEmpty else { return .differs(one, differ) }
+        var added = AppleAdded()
+        (added.marks, added.words) = (new.marks, new.words)
+        // The sleep score is on the day's first log only.
+        let later = standing.contains { $0.id != one.id && $0.day == one.day && ($0.at < one.at || $0.sleepScore != nil) }
+        if one.sleepScore == nil, !later { added.sleepScore = second.sleepScore }
+        guard !added.isEmpty, let index = kept.firstIndex(where: { $0.id == one.id }), var score = kept[index].score
+        else { return .filled(one, AppleAdded()) }
+        var answers = score.answers
+        answers.put(new)
+        score.answers = answers
+        if let sleep = added.sleepScore { score.sleepScore = sleep }
+        kept[index].score = score
+        try write(kept)
+        return .filled(Self.standing(kept).first { $0.id == one.id } ?? score, added)
+    }
+
+    /// Undo of what a second picture added. The score stays.
+    public func takeBack(_ added: AppleAdded, from id: String) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        var kept = try Files.list(Kept.self, at: url)
+        guard let index = kept.firstIndex(where: { $0.id == id }), var score = kept[index].score else { return }
+        var answers = score.answers
+        answers.take(added.answers)
+        score.answers = answers
+        if score.sleepScore == added.sleepScore { score.sleepScore = nil }
+        kept[index].score = score
+        try write(kept)
     }
 
     /// Undo of one of them.

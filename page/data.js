@@ -857,7 +857,7 @@ const doubleTap=()=>window.fuelApp&&window.fuelApp.doubleTap?`<details id="doubl
     <li>In the new shortcut, tap Edit if there is no search field. Search for “Take Screenshot” and tap it.</li>
     <li>Search for “Log Apple’s Readiness” and tap it. It is linked to the screenshot by itself, and the shortcut is saved.</li>
     <li>In the iPhone’s Settings, open Accessibility, Touch, Back Tap, Double Tap. Under Shortcuts, pick “Log Apple’s Readiness”.</li></ol>
-    <p class="note" style="margin:0 0 12px">Then, a few times a day: open Readiness in the Health app and double tap the back of your iPhone. mTOR says what it read, with Undo.</p>
+    <p class="note" style="margin:0 0 12px">Then, a few times a day: open Readiness in the Health app and double tap the back of your iPhone. mTOR says what it read, with Undo. If a part is missing, scroll down, keep a heading such as “Raising Your Score” in view, and double tap again.</p>
     <p class="note" style="margin:0 0 14px">If iOS asks the first time, tap Always Allow. The picture is read on this phone, and never saved or sent.</p></details>`:'';
 function appleHTML(){
   if(!window.fuelHealth.apple)return '';

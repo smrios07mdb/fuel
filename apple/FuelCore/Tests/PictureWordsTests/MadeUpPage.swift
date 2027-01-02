@@ -43,6 +43,8 @@ import SwiftUI
         ]
         var heading = "Raising Your Score"
         var tabBar = true
+        /// Scrolled down past the score: the parts start under the page's title.
+        var scrolled = false
         /// How far the parts are moved down, in points. It says how much of them the tab bar covers.
         var lower = 0.0
     }
@@ -148,12 +150,14 @@ import SwiftUI
             }
             .font(.system(size: 16, weight: .semibold)).padding(.horizontal, 24)
             Text("Readiness").font(.system(size: 17, weight: .semibold)).padding(.bottom, 6)
-            Text(readiness?.0 ?? "").font(.system(size: 110 * size, weight: .semibold, design: .rounded))
-            HStack(spacing: 22) { ForEach(["circle.circle", "circle.grid.3x3.fill", "bed.double.fill"], id: \.self, content: ticked) }
-            Text(readiness?.1 ?? "").font(.system(size: 34 * size, weight: .bold)).padding(.top, 8)
-            Text("Your body looks set for a usual day, so keep to the plan you made.")
-                .font(.system(size: 17 * size)).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            if !health.scrolled {
+                Text(readiness?.0 ?? "").font(.system(size: 110 * size, weight: .semibold, design: .rounded))
+                HStack(spacing: 22) { ForEach(["circle.circle", "circle.grid.3x3.fill", "bed.double.fill"], id: \.self, content: ticked) }
+                Text(readiness?.1 ?? "").font(.system(size: 34 * size, weight: .bold)).padding(.top, 8)
+                Text("Your body looks set for a usual day, so keep to the plan you made.")
+                    .font(.system(size: 17 * size)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             VStack(alignment: .leading, spacing: 10) {
                 Text(health.heading).font(.system(size: 22 * size, weight: .bold)).padding(.top, 10)
                 ForEach(health.parts, id: \.name, content: part)

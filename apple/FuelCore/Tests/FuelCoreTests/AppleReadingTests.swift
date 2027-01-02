@@ -64,7 +64,20 @@ private func part(_ title: String, _ said: String, _ part: ApplePart) -> (AppleM
         // A large 0 is read as an O, and counts only with Apple's word for it.
         #expect(AppleReading(cards("O", "Recover"))?.score == 0 && AppleReading(cards("O")) == nil)
         // Another page, or only the sleep card.
-        #expect(AppleReading([]) == nil && AppleReading(Array(cards()[..<6])) == nil && AppleReading(list) == nil)
+        #expect(AppleReading([]) == nil && AppleReading(Array(cards()[..<6])) == nil)
+    }
+
+    @Test func theLowerPartOfThePageHasNoScore() {
+        let read = AppleReading([line("9:41", 0.08, 0.03), line("Readiness", 0.4, 0.12)] + list)
+        #expect(read?.score == nil && read?.sleepScore == nil && read?.there == [.fitness, .vitals, .sleep])
+        #expect(read?.answers.words == AppleWords(activity: "reduced", vitals: "typical", sleep: "aboveUsual"))
+        // A score that cannot be read is not guessed from the parts.
+        #expect(AppleReading(cards("--") + list)?.score == nil && AppleReading(cards("--") + list) != nil)
+        // It is Apple's page only with a heading and a part under it.
+        #expect(AppleReading(Array(list.dropFirst())) == nil)
+        #expect(AppleReading([list[0]]) == nil)
+        #expect(AppleReading([line("Raising Your Score", 0.04, 0.6), line("Steps", 0.07, 0.72)]) == nil)
+        #expect(AppleReading([line("Fitness", 0.07, 0.5), line("Raising Your Score", 0.04, 0.6)]) == nil)
     }
 
     /// The large digit was missed, and a small number is all that is left on the card.
@@ -218,20 +231,169 @@ private func withPhone(_ body: (URL, AppleScores, Inbox) throws -> Void) throws 
 }
 
 @Suite struct AppleReadScoresTests {
+    /// What the iPhone makes of a picture, as `PhoneLink` does.
+    private func picture(
+        _ score: Int?, _ parts: [(ApplePart, AppleMarks.Mark, String?)] = [], sleep: Int? = nil, at date: Date = noon,
+        id: String, ours: Double? = nil
+    ) -> Entry {
+        var answers = AppleAnswers(), mine = AppleOurs()
+        for (part, mark, word) in parts {
+            answers.tap(mark, of: part)
+            if let word { answers.pick(word, of: part) }
+        }
+        mine.value = ours
+        return .apple(
+            score, marks: answers.marks, words: answers.words, sleepScore: sleep, ours: ours.map { _ in mine }, at: date,
+            timeZone: utc, id: id)
+    }
+
+    private let top: [(ApplePart, AppleMarks.Mark, String?)] = [(.fitness, .raising, "reduced"), (.vitals, .raising, nil)]
+    private let lower: [(ApplePart, AppleMarks.Mark, String?)] = [
+        (.fitness, .raising, "reduced"), (.vitals, .raising, "typical"), (.sleep, .raising, "aboutUsual"),
+    ]
+
+    @Test func aSecondPictureFillsInWhatIsMissing() throws {
+        // With the score on it or not, up to 5 minutes later.
+        for (score, later) in [(7, 20.0), (nil, 20), (7, 300), (nil, 300)] as [(Int?, Double)] {
+            try withPhone { _, scores, _ in
+                _ = try scores.add(picture(7, top, id: "a", ours: 80))
+                let second = try scores.add(picture(score, lower, sleep: 68, at: noon + later, id: "b", ours: 40))
+                guard case .filled(let one, let added) = second else { return #expect(Bool(false), "\(second)") }
+                // The first one's score, time and our number.
+                #expect(one.id == "a" && one.score == 7 && one.at == noon.milliseconds && one.ours?.value == 80)
+                #expect(one.words == AppleWords(activity: "reduced", vitals: "typical", sleep: "aboutUsual"))
+                #expect(one.marks == AppleMarks(activity: .raising, vitals: .raising, sleep: .raising))
+                #expect(one.sleepScore == 68 && added.sleepScore == 68 && added.words.activity == nil)
+                #expect(added.words.vitals == "typical" && added.marks.vitals == nil && added.marks.sleep == .raising)
+                #expect(try scores.scores() == [one])
+                // Once more adds nothing.
+                #expect(try scores.add(picture(score, lower, sleep: 68, at: noon + later, id: "c")) == .filled(one, AppleAdded()))
+                #expect(try scores.scores() == [one])
+            }
+        }
+    }
+
+    @Test func whatWasReadFirstIsNeverReplaced() throws {
+        try withPhone { folder, scores, _ in
+            let first = picture(7, top, sleep: 68, id: "a")
+            _ = try scores.add(first)
+            let file = folder.appending(path: AppleScores.file)
+            let before = try Data(contentsOf: file)
+            // Each brings something new with it, and none of that is taken either.
+            for (second, what) in [
+                (picture(8, lower, at: noon + 60, id: "b"), ["the score"]),
+                (picture(7, [(.fitness, .raising, "steady"), (.sleep, .raising, "aboutUsual")], at: noon + 240, id: "c"), ["Fitness"]),
+                (picture(nil, [(.vitals, .lowering, "typical")], at: noon + 200, id: "d"), ["Vitals"]),
+                (picture(nil, lower, sleep: 71, at: noon + 200, id: "e"), ["the sleep score"]),
+            ] {
+                #expect(try scores.add(second) == .differs(first, what))
+                #expect(try Data(contentsOf: file) == before)
+            }
+        }
+    }
+
+    @Test func thePartsAloneNeedALogOfTheLastFiveMinutes() throws {
+        try withPhone { _, scores, inbox in
+            #expect(try scores.add(picture(nil, lower, id: "a")) == .noScore)
+            _ = try scores.add(picture(7, top, id: "b"))
+            #expect(try scores.add(picture(nil, lower, at: noon + 301, id: "c")) == .noScore)
+            try scores.takeBack("b")
+            #expect(try scores.add(picture(nil, lower, at: noon + 60, id: "d")) == .noScore)
+            // One typed on the watch is not one the iPhone read.
+            try inbox.receive(try read("watch", at: noon + 400).data())
+            try scores.take(from: inbox, now: noon + 400)
+            #expect(try scores.add(picture(nil, lower, at: noon + 410, id: "e")) == .noScore)
+            #expect(try scores.scores() == [read("watch", at: noon + 400)])
+        }
+    }
+
+    /// A log typed on the watch still wins over one read within two minutes.
+    @Test func theTypedOneStillWinsAfterASecondPicture() throws {
+        try withPhone { _, scores, inbox in
+            _ = try scores.add(picture(7, top, id: "a"))
+            _ = try scores.add(picture(nil, lower, at: noon + 20, id: "b"))
+            try inbox.receive(try read("watch", 6, at: noon + 90).data())
+            try scores.take(from: inbox, now: noon + 100)
+            #expect(try scores.scores() == [read("watch", 6, at: noon + 90)])
+            #expect(try scores.add(picture(7, lower, at: noon + 110, id: "c")) == .already(read("watch", 6, at: noon + 90)))
+        }
+    }
+
+    @Test func undoTakesBackOnlyWhatTheSecondAdded() throws {
+        try withPhone { _, scores, _ in
+            let first = picture(7, top, id: "a", ours: 80)
+            _ = try scores.add(first)
+            guard case .filled(let whole, let added) = try scores.add(picture(nil, lower, sleep: 68, at: noon + 20, id: "b"))
+            else { return #expect(Bool(false)) }
+            // The notice's button takes it as text.
+            let back = try #require(AppleAdded(text: added.text))
+            #expect(back == added && added.isIn(whole))
+            try scores.takeBack(back, from: "a")
+            #expect(try scores.scores() == [first])
+            let left = try scores.scores()[0]
+            #expect(!added.isIn(left))
+            // And it can be added again.
+            #expect(try scores.add(picture(nil, lower, sleep: 68, at: noon + 30, id: "c")) == .filled(whole, added))
+        }
+    }
+
+    @Test func aSecondPictureKeepsTheSleepScoreOnTheDaysFirst() throws {
+        try withPhone { _, scores, _ in
+            _ = try scores.add(picture(7, id: "a"))
+            _ = try scores.add(picture(6, id: "b"))
+            _ = try scores.add(picture(5, at: noon + 3600, id: "c"))
+            let filled = try scores.add(picture(nil, lower, sleep: 68, at: noon + 3620, id: "d"))
+            guard case .filled(let one, let added) = filled else { return #expect(Bool(false)) }
+            #expect(one.id == "c" && one.sleepScore == nil && added.sleepScore == nil && one.words?.sleep == "aboutUsual")
+        }
+    }
+
+    @Test func theNoticesOfTwoPictures() throws {
+        let first = picture(7, top, id: "a")
+        let saved = AppleNotice(.saved(first), shown: nil, there: [.fitness, .vitals])
+        #expect(saved.next == "Scroll down and double tap again." && saved.undo == "a" && saved.added == nil)
+        #expect(AppleNotice(.saved(picture(7, lower, id: "a")), shown: nil, there: []).next == nil)
+
+        var added = AppleAdded()
+        (added.words.vitals, added.marks.sleep, added.words.sleep) = ("typical", .raising, "aboutUsual")
+        let whole = picture(7, lower, id: "a")
+        let filled = AppleNotice(.filled(whole, added), shown: nil, there: [.sleep])
+        #expect(filled.title == "Added to Apple’s Readiness 7" && filled.undo == "a" && filled.added == added)
+        #expect(filled.next == nil && filled.note == "Undo takes back only what was just added.")
+        #expect(filled.rows.map { "\($0.name): \($0.said)" } == [
+            "Fitness: Lower than usual, raising", "Vitals: Typical, raising", "Sleep: About usual, raising",
+        ])
+        // After Undo the log no longer has them.
+        var after = AppleAdded()
+        after.words.sleep = "aboveUsual"
+        let undone = AppleNotice(.filled(picture(7, top, id: "a"), after), shown: nil, there: [])
+        #expect(undone.title == "Undone" && undone.undo == nil && undone.next == nil)
+        #expect(undone.note == "Apple’s Readiness 7 stays, without what was just added.")
+
+        let nothing = AppleNotice(.filled(first, AppleAdded()), shown: nil, there: [])
+        #expect(nothing.title == "Already saved: Apple’s Readiness 7" && nothing.undo == nil && nothing.next != nil)
+        let differs = AppleNotice(.differs(first, ["the score", "Vitals"]), shown: nil, there: [])
+        #expect(differs.title == "Nothing changed" && differs.undo == nil && differs.next == nil)
+        #expect(differs.note == "This picture differs on the score and Vitals. Apple’s Readiness 7 stays as saved.")
+        let none = AppleNotice(.noScore, shown: nil, there: [.fitness])
+        #expect(none == .noScore && none.rows.isEmpty && none.note.contains("Double tap at the top"))
+    }
+
     @Test func twoWithinTwoMinutesCountOnce() throws {
         try withPhone { _, scores, _ in
             #expect(try scores.add(read("a")) == .saved(read("a")))
-            #expect(try scores.add(read("b", 8, at: noon + 120)) == .already(read("a")))
-            #expect(try scores.add(read("c", 8, at: noon + 121)) == .saved(read("c", 8, at: noon + 121)))
+            #expect(try scores.add(read("b", at: noon + 120)) == .filled(read("a"), AppleAdded()))
+            #expect(try scores.add(read("b", 8, at: noon + 300)) == .differs(read("a"), ["the score"]))
+            #expect(try scores.add(read("c", 8, at: noon + 301)) == .saved(read("c", 8, at: noon + 301)))
             #expect(try scores.scores().map(\.id) == ["a", "c"])
             // After an Undo the same moment is free again.
             try scores.takeBack("c")
-            #expect(try scores.add(read("d", 6, at: noon + 125)) == .saved(read("d", 6, at: noon + 125)))
+            #expect(try scores.add(read("d", 6, at: noon + 305)) == .saved(read("d", 6, at: noon + 305)))
             #expect(try scores.score("c") == nil && scores.score("d") != nil)
             try scores.takeBack("gone")
             #expect(try scores.summary().count == 2)
             // The watch never sent these, so no pack names them.
-            #expect(try scores.added(now: noon + 200).isEmpty)
+            #expect(try scores.added(now: noon + 400).isEmpty)
         }
     }
 

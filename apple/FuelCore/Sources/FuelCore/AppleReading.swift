@@ -17,27 +17,29 @@ public struct PictureWord: Equatable, Sendable {
 /// What a picture of Apple's Readiness page says (`docs/body.md`, "A double tap on the iPhone"). Anything that is not
 /// plainly there stays out: a number is never guessed.
 public struct AppleReading: Equatable, Sendable {
-    /// 0 to 10.
-    public var score: Int
+    /// 0 to 10. Nil on a picture of the lower part of the page (`docs/body.md`, "A double tap on the iPhone").
+    public var score: Int?
     /// Last night's, 0 to 100.
     public var sleepScore: Int?
     public var answers = AppleAnswers()
     /// The parts seen on the picture, also one that cannot be read, such as one under Health's tab bar.
     public var there: Set<ApplePart> = []
 
-    /// Nil when the score cannot be read. `lines` are the lines of text on the picture, in any order.
+    /// Nil without a score, unless it is plainly Apple's page: a heading with a part of the three under it. `lines` are
+    /// the lines of text on the picture, in any order.
     public init?(_ lines: [[PictureWord]]) {
         let lines = lines.filter { !$0.isEmpty }.map(Line.init).sorted { $0.middle < $1.middle }
         let headings = lines.filter { $0.heading != nil }
         // The two cards are over the first heading.
         let top = headings.first.map { first in lines.filter { $0.middle < first.middle } } ?? lines
-        guard let score = Self.number("readiness", in: top, Entry.appleScores, agrees: Self.agrees) else { return nil }
-        self.score = score.value
+        let score = Self.number("readiness", in: top, Entry.appleScores, agrees: Self.agrees)
+        self.score = score?.value
         sleepScore = Self.number("sleep", in: top, Entry.sleepScores) { _, _ in true }?.value
         // With no heading read, no part has an answer, and one under the score was still there. The name on the card of
         // last night's sleep is over the score, or beside its name.
-        let under = lines.filter { $0.middle >= headings.first?.middle ?? score.foot }
+        let under = (headings.first?.middle ?? score?.foot).map { from in lines.filter { $0.middle >= from } } ?? []
         there = Set(under.compactMap(Self.named))
+        if score == nil, headings.isEmpty || there.isEmpty { return nil }
         if !headings.isEmpty { answers = Self.parts(under, bar: Self.bar(under) ?? .infinity) }
     }
 

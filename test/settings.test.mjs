@@ -1542,6 +1542,8 @@ test('Settings has the steps for the double tap, only on an iPhone that can do i
   app.context.window.fuelApp = { version: '1.0', build: '72', doubleTap: 'yes' };
   await open();
   assert.match(app.screen(), /href="shortcuts:\/\/create-shortcut"[\s\S]*Take Screenshot[\s\S]*Log Apple’s Readiness[\s\S]*Back Tap/);
+  // The page does not fit on one screen.
+  assert.match(app.screen(), /scroll down, keep a heading such as “Raising Your Score” in view, and double tap again/);
   // The watch's way stays.
   assert.match(app.screen(), /None saved yet\. On your watch, open Body/);
   // The name in the steps is the action's own.
