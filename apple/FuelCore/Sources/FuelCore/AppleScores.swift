@@ -394,6 +394,12 @@ public final class AppleScores: @unchecked Sendable {
         var kept = try Files.list(Kept.self, at: url)
         let standing = Self.standing(kept)
         let read = Set(kept.filter { $0.read == true }.map(\.id))
+        // One typed on the watch this near has the score of now. An older read one may not.
+        if entry.score != nil,
+            let near = standing.last(where: { !read.contains($0.id) && abs($0.at - entry.at) <= Self.once })
+        {
+            return .already(near)
+        }
         if let near = standing.last(where: { read.contains($0.id) && abs($0.at - entry.at) <= Self.more }) {
             return try fill(near, with: entry, among: standing, &kept)
         }

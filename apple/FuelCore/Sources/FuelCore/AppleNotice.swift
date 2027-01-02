@@ -11,7 +11,7 @@ public struct AppleNotice: Equatable, Sendable {
     public var rows: [Row] = []
     /// A line under it: mTOR's own number, or what to do.
     public var note: String
-    /// One more line, when a part is still missing.
+    /// One more line after the first picture, when a part is still missing.
     public var next: String?
     /// The id that Undo takes back. Nil with nothing to take back.
     public var undo: String?
@@ -34,12 +34,11 @@ public struct AppleNotice: Equatable, Sendable {
         case .filled(let one, let new) where new.isEmpty:
             (entry, title) = (one, "Already saved: \(score(one))")
             note = "This picture had nothing to add."
-            next = Self.more(one)
         case .filled(let one, let new):
             entry = one
             if new.isIn(one) {
                 (title, note) = ("Added to \(score(one))", "Undo takes back only what was just added.")
-                (next, undo, self.added) = (Self.more(one), one.id, new)
+                (undo, self.added) = (one.id, new)
             } else {
                 (title, note) = ("Undone", "\(score(one)) stays, without what was just added.")
             }
@@ -58,7 +57,8 @@ public struct AppleNotice: Equatable, Sendable {
 
     private init(title: String, note: String) { (self.title, self.note) = (title, note) }
 
-    /// The page does not fit on one screen. The sleep score is not asked for again: Apple's page may not have it.
+    /// The page does not fit on one screen. Only after the first picture: Apple does not always list all three parts,
+    /// and he would be told to scroll again for one that is not there. The sleep score is not asked for again: Apple's page may not have it.
     private static func more(_ entry: Entry) -> String? {
         let answers = entry.answers
         let whole = ApplePart.allCases.allSatisfy { answers.mark($0) != nil && answers.word($0) != nil }

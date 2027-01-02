@@ -348,6 +348,33 @@ private func withPhone(_ body: (URL, AppleScores, Inbox) throws -> Void) throws 
         }
     }
 
+    /// Apple does not always list all three parts.
+    @Test func aPageWithTwoPartsIsNotAskedForAgain() throws {
+        try withPhone { _, scores, _ in
+            let two = Array(lower.prefix(2))
+            _ = try scores.add(picture(7, top, id: "a"))
+            // The second picture adds, and one more adds nothing.
+            for later in [20.0, 40] {
+                let second = try scores.add(picture(nil, two, at: noon + later, id: "b"))
+                let notice = AppleNotice(second, shown: nil, there: [.fitness, .vitals])
+                #expect(notice.next == nil && notice.rows.map(\.said).last == "Not on the screen")
+            }
+        }
+    }
+
+    /// The typed one has the score of now, also when the read one is still within 5 minutes.
+    @Test func aTypedLogWithinTwoMinutesIsAnsweredBeforeAnOlderReadOne() throws {
+        try withPhone { folder, scores, inbox in
+            _ = try scores.add(picture(7, top, id: "a"))
+            try inbox.receive(try read("watch", 8, at: noon + 180).data())
+            try scores.take(from: inbox, now: noon + 180)
+            let file = folder.appending(path: AppleScores.file)
+            let before = try Data(contentsOf: file)
+            #expect(try scores.add(picture(8, lower, at: noon + 240, id: "b")) == .already(read("watch", 8, at: noon + 180)))
+            #expect(try Data(contentsOf: file) == before)
+        }
+    }
+
     @Test func theNoticesOfTwoPictures() throws {
         let first = picture(7, top, id: "a")
         let saved = AppleNotice(.saved(first), shown: nil, there: [.fitness, .vitals])
@@ -371,7 +398,7 @@ private func withPhone(_ body: (URL, AppleScores, Inbox) throws -> Void) throws 
         #expect(undone.note == "Apple’s Readiness 7 stays, without what was just added.")
 
         let nothing = AppleNotice(.filled(first, AppleAdded()), shown: nil, there: [])
-        #expect(nothing.title == "Already saved: Apple’s Readiness 7" && nothing.undo == nil && nothing.next != nil)
+        #expect(nothing.title == "Already saved: Apple’s Readiness 7" && nothing.undo == nil && nothing.next == nil)
         let differs = AppleNotice(.differs(first, ["the score", "Vitals"]), shown: nil, there: [])
         #expect(differs.title == "Nothing changed" && differs.undo == nil && differs.next == nil)
         #expect(differs.note == "This picture differs on the score and Vitals. Apple’s Readiness 7 stays as saved.")
