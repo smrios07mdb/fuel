@@ -35,12 +35,16 @@ public struct AppleReading: Equatable, Sendable {
         let score = Self.number("readiness", in: top, Entry.appleScores, agrees: Self.agrees)
         self.score = score?.value
         sleepScore = Self.number("sleep", in: top, Entry.sleepScores) { _, _ in true }?.value
-        // With no heading read, no part has an answer, and one under the score was still there. The name on the card of
-        // last night's sleep is over the score, or beside its name.
-        let under = (headings.first?.middle ?? score?.foot).map { from in lines.filter { $0.middle >= from } } ?? []
-        there = Set(under.compactMap(Self.named))
+        // A part named under the score was seen, also with no heading over it: Apple's page has two, and one can be
+        // missed. The name on the card of last night's sleep is over the score, or beside its name.
+        let from = score?.foot ?? headings.first?.middle
+        there = Set(from.map { from in lines.filter { $0.middle >= from }.compactMap(Self.named) } ?? [])
         if score == nil, headings.isEmpty || there.isEmpty { return nil }
-        if !headings.isEmpty { answers = Self.parts(under, bar: Self.bar(under) ?? .infinity) }
+        // Only what is from the first heading down has an answer.
+        if let first = headings.first {
+            let under = lines.filter { $0.middle >= first.middle }
+            answers = Self.parts(under, bar: Self.bar(under) ?? .infinity)
+        }
     }
 
     private struct Line {

@@ -188,6 +188,17 @@ private func part(_ title: String, _ said: String, _ part: ApplePart) -> (AppleM
         #expect(two?.score == 7 && two?.sleepScore == 68 && two?.there == [])
     }
 
+    @Test func aPartIsSeenOverAMissedFirstHeading() {
+        // "Raising Your Score" is not read, and "Lowering Your Score" is.
+        let read = AppleReading(cards() + [
+            line("• Fitness >", 0.07, 0.72), line("Your activity has been steady", 0.07, 0.78, 0.04),
+            line("Lowering Your Score", 0.04, 0.9), line("• Vitals >", 0.07, 1.0), line("Overnight typical", 0.07, 1.06, 0.04),
+        ])
+        #expect(read?.there == [.fitness, .vitals])
+        #expect(read?.answers.marks == AppleMarks(vitals: .lowering))
+        #expect(read?.answers.words == AppleWords(vitals: "typical"))
+    }
+
     @Test func aLineThatIsCutOffHasNoWord() {
         for said in ["lower", "lower than", "higher than", "higher th", "stead"] {
             #expect(part("Fitness", "Your activity has been " + said, .fitness) == (.lowering, nil), "\(said)")
