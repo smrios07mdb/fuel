@@ -184,8 +184,8 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         }
     }
 
-    /// Keeps a score read from a picture of Apple's page, with the live ATP of now. `shown` is that number as the screens
-    /// show it, for the notice.
+    /// Keeps what was read from a picture of Apple's page: a new score with the live ATP of now, or what a log of a few
+    /// minutes ago lacks. `shown` is that number as the screens show it, for the notice.
     func save(_ read: AppleReading, at time: Date) throws -> (added: AppleScores.Added, shown: Double?) {
         takeApple()
         let now = AppleOurs.now(in: Self.folder, body)

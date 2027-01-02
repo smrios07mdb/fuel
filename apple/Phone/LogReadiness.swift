@@ -32,6 +32,9 @@ struct LogReadiness: AppIntent {
                 switch added {
                 case .saved(let entry): (shown.state, shown.id) = (.saved, entry.id)
                 case .already(let entry): (shown.state, shown.id) = (.already, entry.id)
+                case .filled(let entry, let new): (shown.state, shown.id, shown.added) = (.filled, entry.id, new.text)
+                case .differs(let entry, let what): (shown.state, shown.id, shown.differs) = (.differs, entry.id, what)
+                case .noScore: shown.state = .noScore
                 }
                 shown.now = now
                 shown.there = read.there.map(\.name)
@@ -49,10 +52,11 @@ struct LogReadiness: AppIntent {
 @available(iOS 26.0, *)
 struct ShowReadiness: SnippetIntent {
     enum State: String, AppEnum {
-        case saved, already, unread, failed
+        case saved, already, filled, differs, noScore, unread, failed
         static let typeDisplayRepresentation: TypeDisplayRepresentation = "Notice"
         static let caseDisplayRepresentations: [State: DisplayRepresentation] = [
-            .saved: "Saved", .already: "Already saved", .unread: "Not read", .failed: "Not saved",
+            .saved: "Saved", .already: "Already saved", .filled: "Added", .differs: "Not changed", .noScore: "No score",
+            .unread: "Not read", .failed: "Not saved",
         ]
     }
 
@@ -64,17 +68,29 @@ struct ShowReadiness: SnippetIntent {
     @Parameter(title: "ATP") var now: Double?
     /// The names of the parts seen on the picture.
     @Parameter(title: "Parts seen") var there: [String]
+    /// What the picture added to the log, as text (`AppleAdded`).
+    @Parameter(title: "Added") var added: String?
+    /// Where the picture says something else than the log.
+    @Parameter(title: "Differs") var differs: [String]
 
-    init() { (state, id, there) = (.unread, "", []) }
+    init() { (state, id, there, differs) = (.unread, "", [], []) }
 
     private var notice: AppleNotice {
         switch state {
         case .unread: return .unread
         case .failed: return .failed
-        case .saved, .already:
+        case .noScore: return .noScore
+        case .saved, .already, .filled, .differs:
             guard let entry = try? PhoneLink.shared.apple.score(id) else { return .undone }
+            let what: AppleScores.Added =
+                switch state {
+                case .already: .already(entry)
+                case .filled: .filled(entry, added.flatMap(AppleAdded.init(text:)) ?? AppleAdded())
+                case .differs: .differs(entry, differs)
+                default: .saved(entry)
+                }
             let seen = Set(ApplePart.allCases.filter { there.contains($0.name) })
-            return AppleNotice(state == .saved ? .saved(entry) : .already(entry), shown: now, there: seen)
+            return AppleNotice(what, shown: now, there: seen)
         }
     }
 
@@ -89,12 +105,18 @@ struct UndoReadiness: AppIntent {
     static let isDiscoverable = false
 
     @Parameter(title: "Log") var id: String
+    /// Only what a second picture added (`AppleAdded`). Without it the log goes.
+    @Parameter(title: "Added") var added: String?
 
     init() {}
-    init(id: String) { self.id = id }
+    init(id: String, added: AppleAdded? = nil) { (self.id, self.added) = (id, added?.text) }
 
     @MainActor func perform() async throws -> some IntentResult {
-        try PhoneLink.shared.apple.takeBack(id)
+        if let added = added.flatMap(AppleAdded.init(text:)) {
+            try PhoneLink.shared.apple.takeBack(added, from: id)
+        } else {
+            try PhoneLink.shared.apple.takeBack(id)
+        }
         NotificationCenter.default.post(name: PhoneLink.arrived, object: nil)
         return .result()
     }
@@ -120,8 +142,9 @@ private struct ReadinessNotice: View {
                 }
             }
             Text(notice.note).foregroundStyle(quiet)
+            if let next = notice.next { Text(next) }
             if let id = notice.undo {
-                Button(intent: UndoReadiness(id: id)) { Text("Undo").frame(maxWidth: .infinity, minHeight: 32) }
+                Button(intent: UndoReadiness(id: id, added: notice.added)) { Text("Undo").frame(maxWidth: .infinity, minHeight: 32) }
                     .buttonStyle(.bordered)
             }
         }

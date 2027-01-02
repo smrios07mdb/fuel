@@ -7,7 +7,8 @@ import Vision
 /// Reads the text on a picture with Vision, on this device. The picture stays in memory and goes nowhere. It is apart
 /// from FuelCore, which the watch has too and which imports Foundation only.
 public enum PictureText {
-    /// What a picture of Apple's Readiness page says. Nil when it has no score that can be read.
+    /// What a picture of Apple's Readiness page says. Nil when it has neither a score that can be read nor the parts of
+    /// the page under a heading.
     public static func readiness(in picture: Data) async throws -> AppleReading? {
         guard let source = CGImageSourceCreateWithData(picture as CFData, nil),
             let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
@@ -21,7 +22,8 @@ public enum PictureText {
         look: (_ box: AppleReading.Box?, _ scale: Double) async throws -> [[PictureWord]]
     ) async throws -> AppleReading? {
         let lines = try await look(nil, 1)
-        if let reading = AppleReading(lines) { return reading }
+        let first = AppleReading(lines)
+        if first?.score != nil { return first }
         // Vision often passes over a digit that stands alone, and finds it with less around it. So the card is looked
         // at again in a few ways, and every one that finds a score must find the same. Vision gives the same words another
         // height when it looks closer, and the height tells the score from small numbers. So the look under the card's name
@@ -35,11 +37,12 @@ public enum PictureText {
                     box.top = max(top, 0)
                     let again = try await look(box, scale)
                     known = known.map { $0.filter { !box.contains($0) } } + again
-                    if let reading = AppleReading(known) { found.append(reading) }
+                    if let reading = AppleReading(known), reading.score != nil { found.append(reading) }
                 }
             }
         }
-        return Set(found.map(\.score)).count == 1 ? found[0] : nil
+        // Two scores on one picture say nothing for sure.
+        return found.isEmpty ? first : Set(found.map(\.score)).count == 1 ? found[0] : nil
     }
 
     /// The lines of text on `box` of the picture, or on all of it: each word with its place on the whole picture.
