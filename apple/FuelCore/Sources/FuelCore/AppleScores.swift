@@ -111,19 +111,22 @@ public struct AppleAnswers: Equatable, Sendable {
         }
     }
 
-    /// What `read` has that these lack, and the parts where the two say something else.
+    /// What `read` has that these lack, and the parts where the two say something else: nothing is new in those.
     func missing(from read: AppleAnswers) -> (new: AppleAnswers, differ: [ApplePart]) {
         var new = AppleAnswers(), differ: [ApplePart] = []
         for part in ApplePart.allCases {
             let path = Self.path(part)
-            var other = false
-            if let mark = read.mark(part) {
-                if let mine = self.mark(part) { other = mine != mark } else { new.marks[keyPath: path.mark] = mark }
+            let mark = read.mark(part), word = read.word(part)
+            // The watch's list has no level, so his Other there can stand for one.
+            let stands = self.word(part) == "other" && part.levels.contains { $0.id == word }
+            let otherMark = mark != nil && self.mark(part) != nil && self.mark(part) != mark
+            let otherWord = word != nil && self.word(part) != nil && self.word(part) != word && !stands
+            if otherMark || otherWord {
+                differ.append(part)
+                continue
             }
-            if let word = read.word(part) {
-                if let mine = self.word(part) { other = other || mine != word } else { new.words[keyPath: path.word] = word }
-            }
-            if other { differ.append(part) }
+            if self.mark(part) == nil { new.marks[keyPath: path.mark] = mark }
+            if self.word(part) == nil { new.words[keyPath: path.word] = word }
         }
         return (new, differ)
     }
@@ -316,12 +319,15 @@ public final class AppleScores: @unchecked Sendable {
         var score: Entry?
         /// True for one that the iPhone read from a picture. The watch never sent it, so no pack names it.
         var read: Bool?
+        /// True for one typed on the watch whose score a picture has shown since: a picture with none may then fill it.
+        var pictured: Bool?
     }
 
     /// Two logs no further apart than this, in milliseconds, count once.
     static let once: Int64 = 2 * 60_000
 
-    /// A second picture this long after a log the iPhone read fills in what that one lacks.
+    /// A second picture this long after a log the iPhone read, or after a typed one that a picture has shown, fills in
+    /// what that one lacks.
     static let more: Int64 = 5 * 60_000
 
     /// About this many days of scores settle the rule (`docs/body.md`).
@@ -385,8 +391,9 @@ public final class AppleScores: @unchecked Sendable {
         case saved(Entry)
         /// Nothing was saved: this one, with another score, was typed on the watch within two minutes of it.
         case already(Entry)
-        /// This one, saved a few minutes before, now has these too. With nothing to add, nothing changed.
-        case filled(Entry, AppleAdded)
+        /// This one, saved a few minutes before, now has these too. With nothing to add, nothing changed. Where the
+        /// picture says something else than this one is named, and is as it was.
+        case filled(Entry, AppleAdded, differs: [String] = [])
         /// Nothing changed: the picture says something else than this one, about what is named here.
         case differs(Entry, [String])
         /// Nothing was saved: a picture with no score, and no log to add it to.
@@ -406,9 +413,17 @@ public final class AppleScores: @unchecked Sendable {
         if let score = entry.score,
             let near = standing.last(where: { !read.contains($0.id) && abs($0.at - entry.at) <= Self.once })
         {
-            return score == near.score ? try fill(near, with: entry, among: standing, &kept) : .already(near)
+            guard score == near.score else { return .already(near) }
+            if let index = kept.firstIndex(where: { $0.id == near.id }), kept[index].pictured != true {
+                kept[index].pictured = true
+                try write(kept)
+            }
+            return try fill(near, with: entry, among: standing, &kept)
         }
-        if let near = standing.last(where: { read.contains($0.id) && abs($0.at - entry.at) <= Self.more }) {
+        // A picture of the lower part of the page has no score. It can be of a typed one that a picture has shown.
+        let shown = entry.score == nil ? Set(kept.filter { $0.pictured == true }.map(\.id)) : []
+        let open = read.union(shown)
+        if let near = standing.last(where: { open.contains($0.id) && abs($0.at - entry.at) <= Self.more }) {
             return try fill(near, with: entry, among: standing, &kept)
         }
         guard entry.score != nil else { return .noScore }
@@ -424,23 +439,23 @@ public final class AppleScores: @unchecked Sendable {
     private func fill(_ one: Entry, with second: Entry, among standing: [Entry], _ kept: inout [Kept]) throws -> Added {
         let (new, parts) = one.answers.missing(from: second.answers)
         var differ = parts.map(\.name)
-        if let score = second.score, score != one.score { differ.insert("the score", at: 0) }
+        // Another score is another reading: nothing is taken from it.
+        if let score = second.score, score != one.score { return .differs(one, ["the score"] + differ) }
         if let sleep = second.sleepScore, let had = one.sleepScore, sleep != had { differ.append("the sleep score") }
-        guard differ.isEmpty else { return .differs(one, differ) }
         var added = AppleAdded()
         (added.marks, added.words) = (new.marks, new.words)
         // The sleep score is on one log of the day: the first that got one.
         let had = standing.contains { $0.day == one.day && $0.sleepScore != nil }
         if !had { added.sleepScore = second.sleepScore }
         guard !added.isEmpty, let index = kept.firstIndex(where: { $0.id == one.id }), var score = kept[index].score
-        else { return .filled(one, AppleAdded()) }
+        else { return differ.isEmpty ? .filled(one, AppleAdded()) : .differs(one, differ) }
         var answers = score.answers
         answers.put(new)
         score.answers = answers
         if let sleep = added.sleepScore { score.sleepScore = sleep }
         kept[index].score = score
         try write(kept)
-        return .filled(Self.standing(kept).first { $0.id == one.id } ?? score, added)
+        return .filled(Self.standing(kept).first { $0.id == one.id } ?? score, added, differs: differ)
     }
 
     /// Undo of what a second picture added. The score stays.

@@ -23,6 +23,7 @@ public struct AppleNotice: Equatable, Sendable {
     public init(_ added: AppleScores.Added, shown: Double?, there: Set<ApplePart>) {
         let entry: Entry
         let score = { (one: Entry) in "Apple’s Readiness \(one.score ?? 0)" }
+        let named = { (what: [String]) in what.formatted(.list(type: .and).locale(Locale(identifier: "en_US"))) }
         switch added {
         case .saved(let one):
             (entry, title, undo) = (one, "\(score(one)) saved", one.id)
@@ -31,21 +32,24 @@ public struct AppleNotice: Equatable, Sendable {
         case .already(let one):
             (entry, title, undo) = (one, "Already saved: \(score(one))", one.id)
             note = "Two within two minutes count once."
-        case .filled(let one, let new) where new.isEmpty:
+        case .filled(let one, let new, _) where new.isEmpty:
             (entry, title) = (one, "Already saved: \(score(one))")
             note = "This picture had nothing to add."
-        case .filled(let one, let new):
+        case .filled(let one, let new, let what):
             entry = one
             if new.isIn(one) {
                 (title, note) = ("Added to \(score(one))", "Undo takes back only what was just added.")
                 (undo, self.added) = (one.id, new)
+                if !what.isEmpty {
+                    let stay = what.count == 1 ? "stays" : "stay"
+                    note += " This picture differs on \(named(what)), which \(stay) as saved."
+                }
             } else {
                 (title, note) = ("Undone", "\(score(one)) stays, without what was just added.")
             }
         case .differs(let one, let what):
             (entry, title) = (one, "Nothing changed")
-            let named = what.formatted(.list(type: .and).locale(Locale(identifier: "en_US")))
-            note = "This picture differs on \(named). \(score(one)) stays as saved."
+            note = "This picture differs on \(named(what)). \(score(one)) stays as saved."
         case .noScore:
             self = .noScore
             return

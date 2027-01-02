@@ -215,16 +215,19 @@ public struct AppleReading: Equatable, Sendable {
 
     /// The one whole number from 0 to 100 that stands apart in `box`. Nil with none, or two that differ.
     private static func number(in lines: [Line], _ box: Box) -> Int? {
+        let words = lines.flatMap(\.words), text = words.filter { $0.text.contains(where: \.isLetter) }
         var found: Set<Int> = []
-        for line in lines {
-            for (i, word) in line.words.enumerated() where box.contains(word) && word.y + word.height <= box.foot {
-                // A number in a sentence is close after the word before it.
-                if i > 0, word.x - line.words[i - 1].x - line.words[i - 1].width <= word.height { continue }
-                guard word.sure >= 0.5, word.text.allSatisfy({ $0.isASCII && $0.isNumber }),
-                    let value = Int(word.text), Entry.sleepScores.contains(value)
-                else { continue }
-                found.insert(value)
+        for word in words where box.contains(word) && word.y + word.height <= box.foot {
+            // A number in a sentence has a word close before or after it. After a closer look at a part of the picture,
+            // that word can be on a line of its own, from the first look.
+            let inSentence = text.contains { other in
+                abs(other.middle - word.middle) < word.height / 2
+                    && max(other.x - word.x - word.width, word.x - other.x - other.width) <= word.height
             }
+            guard !inSentence, word.sure >= 0.5, word.text.allSatisfy({ $0.isASCII && $0.isNumber }),
+                let value = Int(word.text), Entry.sleepScores.contains(value)
+            else { continue }
+            found.insert(value)
         }
         return found.count == 1 ? found.first : nil
     }

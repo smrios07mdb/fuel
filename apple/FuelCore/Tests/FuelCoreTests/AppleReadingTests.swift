@@ -226,6 +226,7 @@ private func part(_ title: String, _ said: String, _ part: ApplePart) -> (AppleM
         // One in a sentence, one on the left, one far below, one past the scale, one Vision is not sure of, and two.
         for bad in [
             [line("Your average for the past 7 days", 0.3, 1.2, 0.04)], [line("7", 0.07, 1.26, 0.04)],
+            [line("7 days", 0.62, 1.2, 0.04)], [line("over the past", 0.36, 1.2, 0.04), line("7", 0.64, 1.2, 0.04)],
             [line("64", 0.82, 1.5, 0.03)], [line("640", 0.82, 1.19, 0.03)], [line("64", 0.82, 1.19, 0.03, sure: 0.3)],
             [number, line("71", 0.7, 1.19, 0.03)],
         ] { #expect(sleep(score + bad) == nil, "\(bad)") }
@@ -324,7 +325,7 @@ private func withPhone(_ body: (URL, AppleScores, Inbox) throws -> Void) throws 
             try withPhone { _, scores, _ in
                 _ = try scores.add(picture(7, top, id: "a", ours: 80))
                 let second = try scores.add(picture(score, lower, sleep: 68, at: noon + later, id: "b", ours: 40))
-                guard case .filled(let one, let added) = second else { return #expect(Bool(false), "\(second)") }
+                guard case .filled(let one, let added, _) = second else { return #expect(Bool(false), "\(second)") }
                 // The first one's score, time and our number.
                 #expect(one.id == "a" && one.score == 7 && one.at == noon.milliseconds && one.ours?.value == 80)
                 #expect(one.words == AppleWords(activity: "reduced", vitals: "typical", sleep: "aboutUsual"))
@@ -345,16 +346,75 @@ private func withPhone(_ body: (URL, AppleScores, Inbox) throws -> Void) throws 
             _ = try scores.add(first)
             let file = folder.appending(path: AppleScores.file)
             let before = try Data(contentsOf: file)
-            // Each brings something new with it, and none of that is taken either.
+            // With another score nothing new is taken, and neither is anything of a part that differs.
             for (second, what) in [
                 (picture(8, lower, at: noon + 60, id: "b"), ["the score"]),
-                (picture(7, [(.fitness, .raising, "steady"), (.sleep, .raising, "aboutUsual")], at: noon + 240, id: "c"), ["Fitness"]),
+                (picture(7, [(.fitness, .raising, "steady")], at: noon + 240, id: "c"), ["Fitness"]),
                 (picture(nil, [(.vitals, .lowering, "typical")], at: noon + 200, id: "d"), ["Vitals"]),
-                (picture(nil, lower, sleep: 71, at: noon + 200, id: "e"), ["the sleep score"]),
+                (picture(nil, [], sleep: 71, at: noon + 200, id: "e"), ["the sleep score"]),
             ] {
                 #expect(try scores.add(second) == .differs(first, what))
                 #expect(try Data(contentsOf: file) == before)
             }
+        }
+    }
+
+    /// One difference does not throw away the parts that are missing.
+    @Test func theMissingPartsAreAddedBesideOneThatDiffers() throws {
+        let other: [(ApplePart, AppleMarks.Mark, String?)] = [
+            (.fitness, .raising, "steady"), (.vitals, .raising, "typical"), (.sleep, .raising, "aboutUsual"),
+        ]
+        // Another Fitness, and another number in the ring.
+        for (second, sleep, what, said) in [
+            (other, 68, ["Fitness"], "Fitness, which stays"),
+            (lower, 71, ["the sleep score"], "the sleep score, which stays"),
+            (other, 71, ["Fitness", "the sleep score"], "Fitness and the sleep score, which stay"),
+        ] {
+            try withPhone { _, scores, _ in
+                _ = try scores.add(picture(7, top, sleep: 68, id: "a"))
+                let result = try scores.add(picture(7, second, sleep: sleep, at: noon + 20, id: "b"))
+                guard case .filled(let one, _, let differs) = result else { return #expect(Bool(false), "\(result)") }
+                #expect(differs == what && one.sleepScore == 68)
+                #expect(one.words == AppleWords(activity: "reduced", vitals: "typical", sleep: "aboutUsual"))
+                let note = AppleNotice(result, shown: nil, there: []).note
+                #expect(note == "Undo takes back only what was just added. This picture differs on \(said) as saved.")
+            }
+        }
+    }
+
+    /// The watch's list has no "High", so Other typed for Sleep is not another answer.
+    @Test func otherTypedForSleepStandsForALevel() throws {
+        try withPhone { _, scores, inbox in
+            var typed = AppleAnswers()
+            typed.tap(.raising, of: .sleep)
+            typed.pick("other", of: .sleep)
+            let watch = Entry.apple(7, marks: typed.marks, words: typed.words, ours: nil, at: noon, timeZone: utc, id: "watch")
+            try inbox.receive(try watch.data())
+            try scores.take(from: inbox, now: noon)
+            let parts = [(ApplePart.vitals, AppleMarks.Mark.raising, "typical"), (.sleep, .raising, "high")]
+            let result = try scores.add(picture(7, parts, at: noon + 30, id: "a"))
+            guard case .filled(let one, _, let differs) = result else { return #expect(Bool(false), "\(result)") }
+            #expect(differs.isEmpty && one.words == AppleWords(vitals: "typical", sleep: "other"))
+        }
+    }
+
+    /// Typed on the watch, then the top of the page, then the page scrolled down.
+    @Test func aScrolledPictureFillsATypedLogThatAPictureHasShown() throws {
+        try withPhone { _, scores, inbox in
+            try inbox.receive(try read("watch", at: noon).data())
+            try scores.take(from: inbox, now: noon)
+            // No picture has shown its score yet, and one with another score does not count.
+            #expect(try scores.add(picture(nil, lower, at: noon + 10, id: "a")) == .noScore)
+            _ = try scores.add(picture(6, top, at: noon + 20, id: "b"))
+            #expect(try scores.add(picture(nil, lower, at: noon + 30, id: "c")) == .noScore)
+            _ = try scores.add(picture(7, top, at: noon + 40, id: "d"))
+            let result = try scores.add(picture(nil, lower, sleep: 68, at: noon + 300, id: "e"))
+            guard case .filled(let one, _, _) = result else { return #expect(Bool(false), "\(result)") }
+            #expect(one.id == "watch" && one.sleepScore == 68)
+            #expect(one.words == AppleWords(activity: "reduced", vitals: "typical", sleep: "aboutUsual"))
+            #expect(try scores.scores() == [one])
+            // Five minutes after it, the window is over.
+            #expect(try scores.add(picture(nil, lower, at: noon + 301, id: "f")) == .noScore)
         }
     }
 
@@ -386,7 +446,7 @@ private func withPhone(_ body: (URL, AppleScores, Inbox) throws -> Void) throws 
     }
 
     @Test func aPictureFillsInWhatWasNotTypedOnTheWatch() throws {
-        try withPhone { folder, scores, inbox in
+        try withPhone { _, scores, inbox in
             var typed = AppleAnswers()
             typed.tap(.raising, of: .fitness)
             typed.pick("steady", of: .fitness)
@@ -394,13 +454,13 @@ private func withPhone(_ body: (URL, AppleScores, Inbox) throws -> Void) throws 
                 7, marks: typed.marks, words: typed.words, ours: nil, at: noon, timeZone: utc, id: "watch")
             try inbox.receive(try watch.data())
             try scores.take(from: inbox, now: noon)
-            let file = folder.appending(path: AppleScores.file)
-            let before = try Data(contentsOf: file)
-            // Another Fitness than the typed one changes nothing.
-            #expect(try scores.add(picture(7, lower, at: noon + 30, id: "a")) == .differs(watch, ["Fitness"]))
-            #expect(try Data(contentsOf: file) == before)
+            // Another Fitness than the typed one changes nothing of it.
+            let fitness = picture(7, Array(lower.prefix(1)), at: noon + 30, id: "a")
+            #expect(try scores.add(fitness) == .differs(watch, ["Fitness"]))
+            let again = try scores.scores()
+            #expect(again == [watch])
             let parts = [(ApplePart.vitals, AppleMarks.Mark.raising, "typical"), (.sleep, .raising, "high")]
-            guard case .filled(let one, let added) = try scores.add(picture(7, parts, at: noon + 40, id: "b"))
+            guard case .filled(let one, let added, _) = try scores.add(picture(7, parts, at: noon + 40, id: "b"))
             else { return #expect(Bool(false)) }
             #expect(one.id == "watch" && one.words == AppleWords(activity: "steady", vitals: "typical", sleep: "high"))
             #expect(added.words.activity == nil)
@@ -419,7 +479,7 @@ private func withPhone(_ body: (URL, AppleScores, Inbox) throws -> Void) throws 
         try withPhone { _, scores, _ in
             _ = try scores.add(picture(7, Array(lower.prefix(1)), id: "a"))
             let second = try scores.add(picture(7, lower, at: noon + 90, id: "b"))
-            guard case .filled(let one, _) = second else { return #expect(Bool(false), "\(second)") }
+            guard case .filled(let one, _, _) = second else { return #expect(Bool(false), "\(second)") }
             let rows = AppleNotice(second, shown: nil, there: Set(ApplePart.allCases)).rows.map(\.said)
             #expect(rows == ["Lower than usual, raising", "Typical, raising", "About usual, raising"])
             #expect(try scores.scores() == [one])
@@ -431,7 +491,7 @@ private func withPhone(_ body: (URL, AppleScores, Inbox) throws -> Void) throws 
         try withPhone { _, scores, _ in
             let first = picture(7, top, id: "a", ours: 80)
             _ = try scores.add(first)
-            guard case .filled(let whole, let added) = try scores.add(picture(nil, lower, sleep: 68, at: noon + 20, id: "b"))
+            guard case .filled(let whole, let added, _) = try scores.add(picture(nil, lower, sleep: 68, at: noon + 20, id: "b"))
             else { return #expect(Bool(false)) }
             // The notice's button takes it as text.
             let back = try #require(AppleAdded(text: added.text))
@@ -452,7 +512,7 @@ private func withPhone(_ body: (URL, AppleScores, Inbox) throws -> Void) throws 
             _ = try scores.add(picture(6, id: "b"))
             _ = try scores.add(picture(5, at: noon + 3600, id: "c"))
             let filled = try scores.add(picture(nil, lower, sleep: 68, at: noon + 3620, id: "d"))
-            guard case .filled(let one, let added) = filled else { return #expect(Bool(false)) }
+            guard case .filled(let one, let added, _) = filled else { return #expect(Bool(false)) }
             #expect(one.id == "c" && one.sleepScore == 68 && added.sleepScore == 68)
             // The day has one now.
             #expect(try scores.add(picture(5, sleep: 68, at: noon + 7200, id: "e")) == .saved(read("e", 5, at: noon + 7200)))
@@ -481,7 +541,7 @@ private func withPhone(_ body: (URL, AppleScores, Inbox) throws -> Void) throws 
             try inbox.receive(try read("watch", 8, at: noon + 180).data())
             try scores.take(from: inbox, now: noon + 180)
             let file = folder.appending(path: AppleScores.file)
-            guard case .filled(let one, _) = try scores.add(picture(8, lower, at: noon + 240, id: "b"))
+            guard case .filled(let one, _, _) = try scores.add(picture(8, lower, at: noon + 240, id: "b"))
             else { return #expect(Bool(false)) }
             #expect(one.id == "watch" && one.words?.sleep == "aboutUsual")
             // The read one is as it was.

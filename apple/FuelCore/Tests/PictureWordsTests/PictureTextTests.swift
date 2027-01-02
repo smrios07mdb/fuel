@@ -244,6 +244,31 @@ private func look(_ box: AppleReading.Box?, _ scale: Double) -> String {
         for one in Case.others { _ = one.check(try await PictureText.readiness(in: one.page.png())) }
     }
 
+    /// The closer look at the ring's place starts in the middle of a sentence, at its number.
+    @Test(arguments: [["7", "days."], ["7"]])
+    func theTailOfASentenceIsNotTheRingsNumber(tail: [String]) async throws {
+        func line(_ text: String, _ x: Double, _ y: Double) -> [PictureWord] {
+            var x = x
+            let words: [Substring] = text.split(separator: " ")
+            return words.map { word in
+                defer { x += Double(word.count + 1) * 0.02 }
+                return PictureWord(String(word), x: x, y: y, width: Double(word.count) * 0.02, height: 0.04)
+            }
+        }
+        // "7" stands right of the crop's edge at 0.6, and "past" left of it.
+        let page = [
+            line("Raising Your Score", 0.04, 0.6), line("Sleep Score", 0.07, 1.1),
+            line("high for the past 7 days.", 0.26, 1.2),
+        ]
+        var looked = false
+        let read = try await PictureText.readiness { box, _ in
+            guard box != nil else { return page }
+            looked = true
+            return [line(tail.joined(separator: " "), 0.62, 1.2)]
+        }
+        #expect(looked && read != nil && read?.sleepScore == nil)
+    }
+
     @Test func whatIsNoPictureGivesNothing() async throws {
         #expect(try await PictureText.readiness(in: Data("not a picture".utf8)) == nil)
     }
