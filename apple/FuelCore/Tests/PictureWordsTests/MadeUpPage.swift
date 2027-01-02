@@ -35,6 +35,8 @@ import SwiftUI
         struct Part {
             var name, line: String
             var chart = false
+            /// A number in a ring on the right of the line.
+            var ring: String?
         }
         var parts = [
             Part(name: "Fitness", line: "Your activity has been steady over the last couple of days"),
@@ -111,6 +113,10 @@ import SwiftUI
             HStack(alignment: .bottom, spacing: 16) {
                 Text(part.line).font(.system(size: 20 * size, weight: .bold)).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                if let ring = part.ring {
+                    Text(ring).font(.system(size: 17 * size, weight: .bold, design: .rounded))
+                        .frame(width: 48, height: 48).overlay(Circle().stroke(.teal, lineWidth: 6))
+                }
                 if part.chart {
                     HStack(alignment: .bottom, spacing: 5) {
                         ForEach([18.0, 26, 22, 30, 24, 28], id: \.self) { high in

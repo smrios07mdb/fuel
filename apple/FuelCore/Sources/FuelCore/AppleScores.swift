@@ -55,12 +55,19 @@ public enum ApplePart: CaseIterable, Sendable {
                     ("favorable", "Favorable"), ("typical", "Typical"), ("slightlyOff", "Slightly Off"),
                     ("notablyOff", "Notably Off"),
                 ]
-            // Scores saved before Jan 1, 2027 have "veryHigh", "high", "ok", "low" or "veryLow": a level, not a
-            // comparison, so none of those ids is used again.
+            // "veryHigh", "high", "ok", "low" and "veryLow" are `levels`, so no comparison takes one of those ids.
             case .sleep:
                 [("aboveUsual", "Higher than usual"), ("aboutUsual", "About usual"), ("belowUsual", "Lower than usual")]
             }
         return (words + [("other", "Other")]).map { Word(id: $0.0, name: $0.1) }
+    }
+
+    /// Apple's levels of a sleep score, which its page can say under Sleep Score in place of a sentence. A picture saves
+    /// them, and the watch's list has none. Scores typed before Jan 1, 2027 have them too.
+    public var levels: [Word] {
+        guard self == .sleep else { return [] }
+        return [("veryHigh", "Very High"), ("high", "High"), ("ok", "OK"), ("low", "Low"), ("veryLow", "Very Low")]
+            .map { Word(id: $0.0, name: $0.1) }
     }
 }
 
@@ -95,7 +102,7 @@ public struct AppleAnswers: Equatable, Sendable {
 
     /// What the part's row says: the word, else the heading, else that there is nothing yet.
     public func said(_ part: ApplePart) -> String {
-        if let word = word(part) { return part.words.first { $0.id == word }?.name ?? word }
+        if let word = word(part) { return (part.words + part.levels).first { $0.id == word }?.name ?? word }
         return switch mark(part) {
         case nil: "Add"
         case .raising: "Raising"
@@ -376,9 +383,9 @@ public final class AppleScores: @unchecked Sendable {
     /// What became of a score that the iPhone read from a picture.
     public enum Added: Equatable, Sendable {
         case saved(Entry)
-        /// Nothing was saved: this one was typed on the watch within two minutes of it.
+        /// Nothing was saved: this one, with another score, was typed on the watch within two minutes of it.
         case already(Entry)
-        /// This one, read a few minutes before, now has these too. With nothing to add, nothing changed.
+        /// This one, saved a few minutes before, now has these too. With nothing to add, nothing changed.
         case filled(Entry, AppleAdded)
         /// Nothing changed: the picture says something else than this one, about what is named here.
         case differs(Entry, [String])
@@ -394,11 +401,12 @@ public final class AppleScores: @unchecked Sendable {
         var kept = try Files.list(Kept.self, at: url)
         let standing = Self.standing(kept)
         let read = Set(kept.filter { $0.read == true }.map(\.id))
-        // One typed on the watch this near has the score of now. An older read one may not.
-        if entry.score != nil,
+        // One typed on the watch this near has the score of now. An older read one may not. With the same score, the
+        // picture fills in what was not typed.
+        if let score = entry.score,
             let near = standing.last(where: { !read.contains($0.id) && abs($0.at - entry.at) <= Self.once })
         {
-            return .already(near)
+            return score == near.score ? try fill(near, with: entry, among: standing, &kept) : .already(near)
         }
         if let near = standing.last(where: { read.contains($0.id) && abs($0.at - entry.at) <= Self.more }) {
             return try fill(near, with: entry, among: standing, &kept)
@@ -412,7 +420,7 @@ public final class AppleScores: @unchecked Sendable {
         return .saved(entry)
     }
 
-    /// Puts into `one` what it lacks and `second` has. What was read first is never replaced.
+    /// Puts into `one` what it lacks and `second` has. What was there first is never replaced.
     private func fill(_ one: Entry, with second: Entry, among standing: [Entry], _ kept: inout [Kept]) throws -> Added {
         let (new, parts) = one.answers.missing(from: second.answers)
         var differ = parts.map(\.name)

@@ -199,6 +199,21 @@ private func part(_ title: String, _ said: String, _ part: ApplePart) -> (AppleM
         #expect(read?.answers.words == AppleWords(vitals: "typical"))
     }
 
+    /// The short answers of Jan 2, 2027, with a chart beside one and a ring beside the other.
+    @Test func shortAnswersBesideAChartAndARing() throws {
+        let page = cards() + [
+            line("Raising Your Score", 0.04, 0.6), line("Fitness", 0.07, 0.72),
+            line("Your activity has been lower than usual", 0.07, 0.78, 0.04), line("over the past week", 0.07, 0.83, 0.04),
+            line("Vitals, Overnight", 0.07, 0.92), line("Typical", 0.07, 0.98, 0.04), line("ılıl", 0.8, 0.99, 0.02),
+            // The small number in the ring is read first, and stands further under the name than twice its height.
+            line("Sleep Score", 0.07, 1.1), line("64", 0.82, 1.19, 0.015), line("High", 0.07, 1.2, 0.04),
+        ]
+        let read = try #require(AppleReading(page))
+        #expect(read.answers.words == AppleWords(activity: "reduced", vitals: "typical", sleep: "high"))
+        #expect(read.answers.marks == AppleMarks(activity: .raising, vitals: .raising, sleep: .raising))
+        #expect(read.answers.said(.sleep) == "High")
+    }
+
     @Test func aLineThatIsCutOffHasNoWord() {
         for said in ["lower", "lower than", "higher than", "higher th", "stead"] {
             #expect(part("Fitness", "Your activity has been " + said, .fitness) == (.lowering, nil), "\(said)")
@@ -222,8 +237,12 @@ private func part(_ title: String, _ said: String, _ part: ApplePart) -> (AppleM
             ("Atypical", "other"), ("Typical or favorable", "other"),
         ] { #expect(part("Vitals", said, .vitals) == (.lowering, word)) }
         for (said, word) in [
-            ("Your average has been about usual", "aboutUsual"), ("It is lower than usual", "belowUsual"), ("High", "other"),
+            ("Your average has been about usual", "aboutUsual"), ("It is lower than usual", "belowUsual"),
+            ("High", "high"), ("Very High", "veryHigh"), ("OK", "ok"), ("Low", "low"), ("Very Low", "veryLow"),
+            ("High O", "high"), ("High today", "other"),
         ] { #expect(part("Sleep Score", said, .sleep) == (.lowering, word)) }
+        // A level is Sleep's only.
+        #expect(part("Fitness", "High", .fitness) == (.lowering, "other"))
         // A sentence names no part, and what stands far below is not about one.
         #expect(part("Sleep score has been odd", "lower than usual", .sleep) == (nil, nil))
         let far = AppleReading(cards() + list + [line("Typical days are steady and lower than usual", 0.04, 1.6, 0.04)])
@@ -330,6 +349,48 @@ private func withPhone(_ body: (URL, AppleScores, Inbox) throws -> Void) throws 
         }
     }
 
+    @Test func aPictureFillsInWhatWasNotTypedOnTheWatch() throws {
+        try withPhone { folder, scores, inbox in
+            var typed = AppleAnswers()
+            typed.tap(.raising, of: .fitness)
+            typed.pick("steady", of: .fitness)
+            let watch = Entry.apple(
+                7, marks: typed.marks, words: typed.words, ours: nil, at: noon, timeZone: utc, id: "watch")
+            try inbox.receive(try watch.data())
+            try scores.take(from: inbox, now: noon)
+            let file = folder.appending(path: AppleScores.file)
+            let before = try Data(contentsOf: file)
+            // Another Fitness than the typed one changes nothing.
+            #expect(try scores.add(picture(7, lower, at: noon + 30, id: "a")) == .differs(watch, ["Fitness"]))
+            #expect(try Data(contentsOf: file) == before)
+            let parts = [(ApplePart.vitals, AppleMarks.Mark.raising, "typical"), (.sleep, .raising, "high")]
+            guard case .filled(let one, let added) = try scores.add(picture(7, parts, at: noon + 40, id: "b"))
+            else { return #expect(Bool(false)) }
+            #expect(one.id == "watch" && one.words == AppleWords(activity: "steady", vitals: "typical", sleep: "high"))
+            #expect(added.words.activity == nil)
+            #expect(try scores.scores() == [one])
+            // The watch sends it once more, and what was added stays.
+            try inbox.receive(try watch.data())
+            try scores.take(from: inbox, now: noon + 60)
+            #expect(try scores.scores() == [one])
+            try scores.takeBack(added, from: "watch")
+            #expect(try scores.scores() == [watch])
+        }
+    }
+
+    /// The first picture has one part, the fuller one all three, and it is one log.
+    @Test func aFullerPictureWithinTwoMinutesCompletesTheFirst() throws {
+        try withPhone { _, scores, _ in
+            _ = try scores.add(picture(7, Array(lower.prefix(1)), id: "a"))
+            let second = try scores.add(picture(7, lower, at: noon + 90, id: "b"))
+            guard case .filled(let one, _) = second else { return #expect(Bool(false), "\(second)") }
+            let rows = AppleNotice(second, shown: nil, there: Set(ApplePart.allCases)).rows.map(\.said)
+            #expect(rows == ["Lower than usual, raising", "Typical, raising", "About usual, raising"])
+            #expect(try scores.scores() == [one])
+            #expect(try scores.summary().count == 1)
+        }
+    }
+
     @Test func undoTakesBackOnlyWhatTheSecondAdded() throws {
         try withPhone { _, scores, _ in
             let first = picture(7, top, id: "a", ours: 80)
@@ -380,8 +441,14 @@ private func withPhone(_ body: (URL, AppleScores, Inbox) throws -> Void) throws 
             try inbox.receive(try read("watch", 8, at: noon + 180).data())
             try scores.take(from: inbox, now: noon + 180)
             let file = folder.appending(path: AppleScores.file)
+            guard case .filled(let one, _) = try scores.add(picture(8, lower, at: noon + 240, id: "b"))
+            else { return #expect(Bool(false)) }
+            #expect(one.id == "watch" && one.words?.sleep == "aboutUsual")
+            // The read one is as it was.
+            #expect(try scores.score("a")?.words?.vitals == nil)
+            // With another score nothing is written.
             let before = try Data(contentsOf: file)
-            #expect(try scores.add(picture(8, lower, at: noon + 240, id: "b")) == .already(read("watch", 8, at: noon + 180)))
+            #expect(try scores.add(picture(6, lower, at: noon + 250, id: "c")) == .already(one))
             #expect(try Data(contentsOf: file) == before)
         }
     }

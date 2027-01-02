@@ -74,9 +74,22 @@ private let onGitHub = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] != 
         // The second picture of two: no score on it, and all three parts.
         var down = one("scrolled down", Self.answers(parts)) { $0.health!.scrolled = true }
         down.score = nil
+        // Jan 2, 2027: one-word answers, a chart beside one and a number in a ring beside the other.
+        let words = [
+            (ApplePart.fitness, AppleMarks.Mark.raising, "reduced"), (.vitals, .raising, "typical"),
+            (.sleep, .raising, "high"),
+        ]
+        let ring = [
+            MadeUpPage.Health.Part(name: "Fitness", line: "Your activity has been lower than usual over the past week"),
+            .init(name: "Vitals, Overnight", line: "Typical", chart: true),
+            .init(name: "Sleep Score", line: "High", ring: "64"),
+        ]
+        // Then the same, moved down until the tab bar is close under Sleep's answer.
+        let short2 = one("short answers", Self.answers(words)) { $0.health!.parts = ring }
+        let low = one("short answers near the tab bar", Self.answers(words)) { ($0.health!.parts, $0.health!.lower) = (ring, 60) }
         return [
             one("all parts", Self.answers(parts)), one("dark and large", Self.answers(parts)) { ($0.dark, $0.size) = (true, 1.15) },
-            covered, cut, short, down,
+            covered, cut, short, down, short2, low,
         ]
     }()
 
