@@ -214,6 +214,42 @@ private func part(_ title: String, _ said: String, _ part: ApplePart) -> (AppleM
         #expect(read.answers.said(.sleep) == "High")
     }
 
+    @Test func theRingsNumberIsTheSleepScoreOnlyWhenItStandsApart() {
+        func sleep(_ lines: [[PictureWord]]) -> Int? {
+            AppleReading([line("Raising Your Score", 0.04, 0.6), line("Sleep Score", 0.07, 1.1)] + lines)?.sleepScore
+        }
+        let high = line("High", 0.07, 1.2, 0.04), number = line("64", 0.82, 1.19, 0.03), score = cards("7", sleep: "--")
+        #expect(AppleReading(score + [line("Raising Your Score", 0.04, 0.6), line("Sleep Score", 0.07, 1.1), high, number])?.sleepScore == 64)
+        #expect(sleep([high, number] + score) == 64)
+        // On the same line as the word, and on the name's line.
+        #expect(sleep(score + [line("High", 0.07, 1.2, 0.04) + number]) == 64)
+        // One in a sentence, one on the left, one far below, one past the scale, one Vision is not sure of, and two.
+        for bad in [
+            [line("Your average for the past 7 days", 0.3, 1.2, 0.04)], [line("7", 0.07, 1.26, 0.04)],
+            [line("64", 0.82, 1.5, 0.03)], [line("640", 0.82, 1.19, 0.03)], [line("64", 0.82, 1.19, 0.03, sure: 0.3)],
+            [number, line("71", 0.7, 1.19, 0.03)],
+        ] { #expect(sleep(score + bad) == nil, "\(bad)") }
+        // The card of last night's sleep counts over the ring.
+        #expect(sleep(cards("7", sleep: "68") + [high, number]) == 68)
+    }
+
+    /// The estimate of where the tab bar starts is over words that are still in plain view beside it.
+    @Test func aWholeAnswerBesideTheTabBarIsRead() {
+        func read(_ answer: String, at y: Double, sure: Double = 1) -> AppleAnswers? {
+            AppleReading(cards() + [
+                line("Raising Your Score", 0.04, 1.6), line("Sleep Score", 0.07, 1.86, 0.04),
+                line(answer, 0.07, y, 0.06, sure: sure), line("Insights", 0.29, 2.07, 0.03), line("Browse", 0.78, 2.07, 0.03),
+            ])?.answers
+        }
+        // The bar is taken to start at 1.96.
+        #expect(read("High", at: 1.93)?.word(.sleep) == "high")
+        #expect(read("High", at: 1.99)?.word(.sleep) == "high")
+        // Down at the bar's names, one Vision is not sure of, and one that is no word of Apple's.
+        for other in [read("High", at: 2.05), read("High", at: 1.93, sure: 0.3), read("Hig", at: 1.93)] {
+            #expect(other?.word(.sleep) == nil && other?.mark(.sleep) == .raising)
+        }
+    }
+
     @Test func aLineThatIsCutOffHasNoWord() {
         for said in ["lower", "lower than", "higher than", "higher th", "stead"] {
             #expect(part("Fitness", "Your activity has been " + said, .fitness) == (.lowering, nil), "\(said)")
@@ -409,14 +445,18 @@ private func withPhone(_ body: (URL, AppleScores, Inbox) throws -> Void) throws 
         }
     }
 
-    @Test func aSecondPictureKeepsTheSleepScoreOnTheDaysFirst() throws {
+    /// A day's sleep score is taken once, also when the day's first log could not get it.
+    @Test func aSecondPictureKeepsOneSleepScoreADay() throws {
         try withPhone { _, scores, _ in
             _ = try scores.add(picture(7, id: "a"))
             _ = try scores.add(picture(6, id: "b"))
             _ = try scores.add(picture(5, at: noon + 3600, id: "c"))
             let filled = try scores.add(picture(nil, lower, sleep: 68, at: noon + 3620, id: "d"))
             guard case .filled(let one, let added) = filled else { return #expect(Bool(false)) }
-            #expect(one.id == "c" && one.sleepScore == nil && added.sleepScore == nil && one.words?.sleep == "aboutUsual")
+            #expect(one.id == "c" && one.sleepScore == 68 && added.sleepScore == 68)
+            // The day has one now.
+            #expect(try scores.add(picture(5, sleep: 68, at: noon + 7200, id: "e")) == .saved(read("e", 5, at: noon + 7200)))
+            #expect(try scores.scores().map(\.sleepScore) == [nil, 68, nil])
         }
     }
 

@@ -414,7 +414,7 @@ public final class AppleScores: @unchecked Sendable {
         guard entry.score != nil else { return .noScore }
         if let near = standing.last(where: { abs($0.at - entry.at) <= Self.once }) { return .already(near) }
         var entry = entry
-        if standing.contains(where: { $0.day == entry.day }) { entry.sleepScore = nil }
+        if standing.contains(where: { $0.day == entry.day && $0.sleepScore != nil }) { entry.sleepScore = nil }
         kept.append(Kept(id: entry.id, came: entry.at, score: entry, read: true))
         try write(kept)
         return .saved(entry)
@@ -429,9 +429,9 @@ public final class AppleScores: @unchecked Sendable {
         guard differ.isEmpty else { return .differs(one, differ) }
         var added = AppleAdded()
         (added.marks, added.words) = (new.marks, new.words)
-        // The sleep score is on the day's first log only.
-        let later = standing.contains { $0.id != one.id && $0.day == one.day && ($0.at < one.at || $0.sleepScore != nil) }
-        if one.sleepScore == nil, !later { added.sleepScore = second.sleepScore }
+        // The sleep score is on one log of the day: the first that got one.
+        let had = standing.contains { $0.day == one.day && $0.sleepScore != nil }
+        if !had { added.sleepScore = second.sleepScore }
         guard !added.isEmpty, let index = kept.firstIndex(where: { $0.id == one.id }), var score = kept[index].score
         else { return .filled(one, AppleAdded()) }
         var answers = score.answers

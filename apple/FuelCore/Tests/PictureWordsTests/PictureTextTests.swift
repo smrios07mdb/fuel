@@ -69,8 +69,8 @@ private let onGitHub = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] != 
         var cut = one("a line under the tab bar", half) { $0.health!.lower = 215 }
         // Sleep is wholly under the bar, and read as no word of Apple's.
         cut.there = [.fitness, .vitals]
-        var short = one("no Sleep", Self.answers(Array(parts.prefix(2)))) { $0.health!.parts.removeLast() }
-        short.there = [.fitness, .vitals]
+        var two = one("no Sleep", Self.answers(Array(parts.prefix(2)))) { $0.health!.parts.removeLast() }
+        two.there = [.fitness, .vitals]
         // The second picture of two: no score on it, and all three parts.
         var down = one("scrolled down", Self.answers(parts)) { $0.health!.scrolled = true }
         down.score = nil
@@ -85,11 +85,25 @@ private let onGitHub = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] != 
             .init(name: "Sleep Score", line: "High", ring: "64"),
         ]
         // Then the same, moved down until the tab bar is close under Sleep's answer.
-        let short2 = one("short answers", Self.answers(words)) { $0.health!.parts = ring }
-        let low = one("short answers near the tab bar", Self.answers(words)) { ($0.health!.parts, $0.health!.lower) = (ring, 60) }
+        @MainActor func short(_ name: String, _ answers: AppleAnswers, lower: Double = 0, size: Double = 1, sleep: Int? = 64) -> Case {
+            var short = one("short answers" + name, answers) {
+                ($0.health!.parts, $0.health!.lower, $0.size) = (ring, lower, size)
+            }
+            short.sleep = sleep
+            return short
+        }
+        // Sleep is under the tab bar, then the page is scrolled down.
+        var first = short(", Sleep under the tab bar", Self.answers(Array(words.prefix(2))), lower: 150, sleep: nil)
+        first.there = nil
+        var second = short(", scrolled down", Self.answers(words))
+        (second.score, second.page.health!.scrolled) = (nil, true)
         return [
             one("all parts", Self.answers(parts)), one("dark and large", Self.answers(parts)) { ($0.dark, $0.size) = (true, 1.15) },
-            covered, cut, short, down, short2, low,
+            covered, cut, two, down, first, second,
+            // The word and the ring stand lower each time, until the word is beside the bar, under the estimate of its top.
+            short("", Self.answers(words)), short(" near the tab bar", Self.answers(words), lower: 60),
+            short(" beside the tab bar", Self.answers(words), lower: 80),
+            short(" and large text", Self.answers(words), size: 1.15),
         ]
     }()
 
@@ -132,7 +146,9 @@ private let onGitHub = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] != 
         #expect(read?.score == score, "\(name)")
         if score != nil { #expect(read?.sleepScore == sleep && read?.answers == answers, "\(name)") }
         // The lower part of the page: its parts and no score.
-        if score == nil, answers != AppleAnswers() { #expect(read?.answers == answers && read?.sleepScore == nil, "\(name)") }
+        if score == nil, answers != AppleAnswers() {
+            #expect(read?.answers == answers && read?.sleepScore == (page.health == nil ? nil : sleep), "\(name)")
+        }
         if let there { #expect(read?.there == there, "\(name): \(read?.there ?? [])") }
         return false
     }
@@ -182,21 +198,38 @@ private func look(_ box: AppleReading.Box?, _ scale: Double) -> String {
     }
 
     /// The top of the page with Sleep under the tab bar, then scrolled down.
-    @Test func twoPicturesMakeOneLog() async throws {
+    @Test(arguments: [
+        (["health, Sleep under the tab bar", "health, scrolled down"], "steady", "aboutUsual", nil as Int?),
+        (["health, short answers, Sleep under the tab bar", "health, short answers, scrolled down"], "reduced", "high", 64),
+    ])
+    func twoPicturesMakeOneLog(names: [String], fitness: String, sleep: String, number: Int?) async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "fuel-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let scores = AppleScores(folder: folder)
-        for (second, name) in ["health, Sleep under the tab bar", "health, scrolled down"].enumerated() {
+        var last = AppleScores.Added.noScore
+        for (second, name) in names.enumerated() {
             let read = try #require(try await recorded(name))
-            _ = try scores.add(
+            last = try scores.add(
                 .apple(
                     read.score, marks: read.answers.marks, words: read.answers.words, sleepScore: read.sleepScore,
                     ours: nil, at: Date(timeIntervalSince1970: 1_893_499_200 + Double(second) * 20)))
         }
         let all = try scores.scores()
-        #expect(all.count == 1 && all[0].score == 7)
-        #expect(all[0].words == AppleWords(activity: "steady", vitals: "typical", sleep: "aboutUsual"))
+        #expect(all.count == 1 && all[0].score == 7 && all[0].sleepScore == number)
+        #expect(all[0].words == AppleWords(activity: fitness, vitals: "typical", sleep: sleep))
         #expect(all[0].marks == AppleMarks(activity: .raising, vitals: .raising, sleep: .raising))
+        #expect(AppleNotice(last, shown: nil, there: Set(ApplePart.allCases)).next == nil)
+    }
+
+    /// With everything on one screen, no second double tap is asked for.
+    @Test(arguments: ["health, short answers", "health, short answers beside the tab bar"])
+    func onePictureIsEnough(name: String) async throws {
+        let read = try #require(try await recorded(name))
+        let entry = Entry.apple(
+            read.score, marks: read.answers.marks, words: read.answers.words, sleepScore: read.sleepScore, ours: nil)
+        let notice = AppleNotice(.saved(entry), shown: nil, there: read.there)
+        #expect(notice.next == nil)
+        #expect(notice.rows.map(\.said) == ["Lower than usual, raising", "Typical, raising", "High, raising", "64"])
     }
 
     @Test(.disabled(if: onGitHub, "Vision cannot start on a virtual Mac"), arguments: [0.9, 1, 1.3])
