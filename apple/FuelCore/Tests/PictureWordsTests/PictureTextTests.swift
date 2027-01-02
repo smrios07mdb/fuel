@@ -19,6 +19,8 @@ private let onGitHub = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] != 
     var score: Int?
     var sleep: Int? = 68
     var answers = AppleAnswers()
+    /// The parts that must be seen on the picture. Nil where that is not checked.
+    var there: Set<ApplePart>?
     /// A number can be missed, which saves nothing. It is never read as another.
     var canMiss = false
 
@@ -46,6 +48,34 @@ private let onGitHub = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] != 
             }
         }
     }
+
+    /// The page as the Health app laid it out on Jan 1, 2027, with no card of last night's sleep.
+    static let health: [Case] = {
+        let parts = [
+            (ApplePart.fitness, AppleMarks.Mark.raising, "steady"), (.vitals, .raising, "typical"),
+            (.sleep, .raising, "aboutUsual"),
+        ]
+        @MainActor func one(_ name: String, _ answers: AppleAnswers, _ change: (inout MadeUpPage) -> Void = { _ in }) -> Case {
+            var one = Case(name: "health, " + name, score: 7, sleep: nil, answers: answers)
+            (one.page.health, one.there) = (.init(), [.fitness, .vitals, .sleep])
+            change(&one.page)
+            return one
+        }
+        // The tab bar is over the end of the Sleep name and all of its line.
+        let covered = one("Sleep under the tab bar", Self.answers(Array(parts.prefix(2)))) { $0.health!.lower = 150 }
+        // The Vitals name is over the tab bar and its line under it.
+        var half = Self.answers(Array(parts.prefix(1)))
+        half.tap(.raising, of: .vitals)
+        var cut = one("a line under the tab bar", half) { $0.health!.lower = 215 }
+        // Sleep is wholly under the bar, and read as no word of Apple's.
+        cut.there = [.fitness, .vitals]
+        var short = one("no Sleep", Self.answers(Array(parts.prefix(2)))) { $0.health!.parts.removeLast() }
+        short.there = [.fitness, .vitals]
+        return [
+            one("all parts", Self.answers(parts)), one("dark and large", Self.answers(parts)) { ($0.dark, $0.size) = (true, 1.15) },
+            covered, cut, short,
+        ]
+    }()
 
     static let others: [Case] = {
         var dark = Case(name: "dark", score: 7, answers: all)
@@ -76,7 +106,7 @@ private let onGitHub = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] != 
         short.page.raising = []
         short.page.lowering = [.init(title: "Sleep Score", line: "Recent sleep score average has been lower than")]
         short.answers.tap(.lowering, of: .sleep)
-        return [dark, large, both, cut, none, small, asleep, short]
+        return [dark, large, both, cut, none, small, asleep, short] + health
     }()
 
     /// Gives back whether the score was missed.
@@ -84,6 +114,7 @@ private let onGitHub = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] != 
         if read == nil, canMiss { return true }
         #expect(read?.score == score, "\(name)")
         if score != nil { #expect(read?.sleepScore == sleep && read?.answers == answers, "\(name)") }
+        if let there { #expect(read?.there == there, "\(name): \(read?.there ?? [])") }
         return false
     }
 }

@@ -5,15 +5,17 @@ import SwiftUI
 /// The three notices beside each other: saved, not read and undone. Run by double-tap.sh.
 @main struct Draw {
     @MainActor static func main() {
+        // Sleep was not on the picture.
         var answers = AppleAnswers()
-        for (part, word) in [(ApplePart.fitness, "reduced"), (.vitals, "typical"), (.sleep, "aboveUsual")] {
+        for (part, word) in [(ApplePart.fitness, "reduced"), (.vitals, "typical")] {
             answers.tap(.raising, of: part)
             answers.pick(word, of: part)
         }
         var ours = AppleOurs()
         (ours.value, ours.morning) = (80, 72)
         let entry = Entry.apple(7, marks: answers.marks, words: answers.words, sleepScore: 68, ours: ours, id: "a")
-        let notices = [AppleNotice(.saved(entry), shown: 82), .unread, .undone]
+        let saved = AppleNotice(.saved(entry), shown: 82, there: [.fitness, .vitals])
+        let notices = [saved, .unread, .undone]
         let sheet = HStack(alignment: .top, spacing: 16) {
             ForEach(notices, id: \.title) { notice in
                 ReadinessNotice(notice: notice).font(.system(size: 17))

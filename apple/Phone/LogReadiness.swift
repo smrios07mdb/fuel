@@ -34,6 +34,7 @@ struct LogReadiness: AppIntent {
                 case .already(let entry): (shown.state, shown.id) = (.already, entry.id)
                 }
                 shown.now = now
+                shown.there = read.there.map(\.name)
                 // Settings counts it.
                 NotificationCenter.default.post(name: PhoneLink.arrived, object: nil)
             } catch {
@@ -61,8 +62,10 @@ struct ShowReadiness: SnippetIntent {
     @Parameter(title: "State") var state: State
     @Parameter(title: "Log") var id: String
     @Parameter(title: "ATP") var now: Double?
+    /// The names of the parts seen on the picture.
+    @Parameter(title: "Parts seen") var there: [String]
 
-    init() { (state, id) = (.unread, "") }
+    init() { (state, id, there) = (.unread, "", []) }
 
     private var notice: AppleNotice {
         switch state {
@@ -70,7 +73,8 @@ struct ShowReadiness: SnippetIntent {
         case .failed: return .failed
         case .saved, .already:
             guard let entry = try? PhoneLink.shared.apple.score(id) else { return .undone }
-            return AppleNotice(state == .saved ? .saved(entry) : .already(entry), shown: now)
+            let seen = Set(ApplePart.allCases.filter { there.contains($0.name) })
+            return AppleNotice(state == .saved ? .saved(entry) : .already(entry), shown: now, there: seen)
         }
     }
 

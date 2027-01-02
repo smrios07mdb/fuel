@@ -114,6 +114,67 @@ private func part(_ title: String, _ said: String, _ part: ApplePart) -> (AppleM
         #expect(twice?.answers.mark(.vitals) == nil && twice?.answers.mark(.fitness) == .raising)
     }
 
+    /// Each part's name has a round check mark before it and an arrow after it, which are read as signs or letters.
+    @Test func aCheckMarkBeforeANameIsNotPartOfIt() {
+        for (mark, arrow) in [("• ", " >"), ("✓ ", " ›"), ("O ", " y"), ("(✓) ", ""), ("©", ">"), ("", " >")] {
+            let page = cards() + [
+                line("Raising Your Score", 0.04, 0.6), line(mark + "Fitness" + arrow, 0.07, 0.72),
+                line("Your activity has been steady", 0.07, 0.78, 0.04), line(mark + "Vitals, Overnight" + arrow, 0.07, 0.92),
+                line("Typical", 0.07, 0.98, 0.04), line(mark + "Sleep Score" + arrow, 0.07, 1.1),
+                line("Recent sleep score average has been about usual", 0.07, 1.16, 0.04),
+            ]
+            let read = AppleReading(page)
+            #expect(read?.answers.words == AppleWords(activity: "steady", vitals: "typical", sleep: "aboutUsual"), "\(mark)")
+            #expect(read?.there == [.fitness, .vitals, .sleep], "\(mark)")
+        }
+    }
+
+    /// Health's tab bar floats over the foot of the page.
+    @Test func whatIsUnderTheTabBarIsNotRead() {
+        let tabs = [line("Insights", 0.2, 1.4, 0.025), line("Longevity", 0.45, 1.4, 0.025), line("Browse", 0.75, 1.4, 0.025)]
+        func page(_ lines: [[PictureWord]]) -> AppleReading? {
+            AppleReading(cards() + [line("Raising Your Score", 0.04, 0.6)] + lines + tabs)
+        }
+        // The end of a name shows beside the bar, and its line under it.
+        let name = page([line("• Sleep", 0.07, 1.31, 0.04), line("Recent sleep score average has been about usual", 0.07, 1.44, 0.04)])
+        #expect(name?.answers == AppleAnswers() && name?.there == [.sleep])
+        // A name over the bar keeps its heading. No word is made of what shows of its line, or of the tabs.
+        for said in ["Your activity has been", "Your recent days have"] {
+            let cut = page([line("Fitness", 0.07, 1.14, 0.04), line(said, 0.07, 1.19, 0.04), line("lower than usual", 0.07, 1.37, 0.04)])
+            #expect(cut?.answers.marks == AppleMarks(activity: .raising) && cut?.answers.words == AppleWords(), "\(said)")
+        }
+        // A word that is whole over the bar counts.
+        let whole = page([line("Fitness", 0.07, 1.14, 0.04), line("Your activity has been steady", 0.07, 1.19, 0.04)])
+        #expect(whole?.answers.word(.fitness) == "steady")
+        // One tab read low on the picture is the bar too, so a half-hidden sentence is not Other.
+        let low = AppleReading(cards() + [
+            line("Raising Your Score", 0.04, 0.6), line("Fitness", 0.07, 1.74, 0.04),
+            line("Your recent days have", 0.07, 1.8, 0.04), line("been much the same", 0.07, 1.87, 0.04),
+            line("Browse", 0.75, 2, 0.025),
+        ])
+        #expect(low?.answers.marks == AppleMarks(activity: .raising) && low?.answers.words == AppleWords())
+        // A tab read alone higher up is no bar, and no part of a line either.
+        let one = AppleReading(cards() + [
+            line("Raising Your Score", 0.04, 0.6), line("Vitals", 0.07, 0.72), line("Overnight", 0.07, 0.78, 0.04),
+            line("Browse", 0.75, 0.83, 0.025),
+        ])
+        #expect(one?.answers.marks == AppleMarks(vitals: .raising) && one?.answers.words == AppleWords())
+    }
+
+    @Test func aPartIsSeenWithNoHeading() {
+        let parts = [line("• Fitness >", 0.07, 0.72), line("• Vitals, Overnight >", 0.07, 0.92), line("• Sleep Score >", 0.07, 1.1)]
+        let read = AppleReading(cards() + parts)
+        #expect(read?.score == 7 && read?.answers == AppleAnswers() && read?.there == [.fitness, .vitals, .sleep])
+        // The card of last night's sleep names no part, beside the score's card or over it.
+        #expect(AppleReading(cards())?.there == [])
+        let stacked = [
+            line("Sleep", 0.08, 0.2), line("68", 0.7, 0.2, 0.1), line("Readiness", 0.08, 0.4), line("7", 0.7, 0.4, 0.1),
+            line("Ready", 0.8, 0.43),
+        ]
+        let two = AppleReading(stacked)
+        #expect(two?.score == 7 && two?.sleepScore == 68 && two?.there == [])
+    }
+
     @Test func aLineThatIsCutOffHasNoWord() {
         for said in ["lower", "lower than", "higher than", "higher th", "stead"] {
             #expect(part("Fitness", "Your activity has been " + said, .fitness) == (.lowering, nil), "\(said)")
@@ -222,12 +283,15 @@ private func withPhone(_ body: (URL, AppleScores, Inbox) throws -> Void) throws 
         var ours = AppleOurs()
         (ours.value, ours.morning) = (80, 72)
         let entry = Entry.apple(7, marks: answers.marks, words: answers.words, sleepScore: 68, ours: ours, id: "a")
-        let notice = AppleNotice(.saved(entry), shown: 82)
+        let notice = AppleNotice(.saved(entry), shown: 82, there: [.fitness, .vitals, .sleep])
         #expect(notice.title == "Apple’s Readiness 7 saved" && notice.note == "ATP now 82 of 100" && notice.undo == "a")
         #expect(notice.rows.map { "\($0.name): \($0.said)" } == [
             "Fitness: Lower than usual, raising", "Vitals: Lowering", "Sleep: Not read", "Sleep score: 68",
         ])
-        #expect(AppleNotice(.already(entry), shown: nil).title == "Already saved: Apple’s Readiness 7")
+        // A part that was not seen on the picture is said to be so. One with an answer says it.
+        let short = AppleNotice(.saved(entry), shown: 82, there: [.fitness])
+        #expect(short.rows.map(\.said) == ["Lower than usual, raising", "Lowering", "Not on the screen", "68"])
+        #expect(AppleNotice(.already(entry), shown: nil, there: []).title == "Already saved: Apple’s Readiness 7")
         #expect(AppleNotice.unread.undo == nil && AppleNotice.unread.rows.isEmpty)
     }
 }

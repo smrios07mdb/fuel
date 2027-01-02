@@ -14,8 +14,9 @@ public struct AppleNotice: Equatable, Sendable {
     /// The id that Undo takes back. Nil with nothing to take back.
     public var undo: String?
 
-    /// `shown` is the live number as the screens show it, as in `AppleOurs.saved`.
-    public init(_ added: AppleScores.Added, shown: Double?) {
+    /// `shown` is the live number as the screens show it, as in `AppleOurs.saved`. `there` has the parts that were seen
+    /// on the picture.
+    public init(_ added: AppleScores.Added, shown: Double?, there: Set<ApplePart>) {
         let entry: Entry
         switch added {
         case .saved(let one):
@@ -28,15 +29,17 @@ public struct AppleNotice: Equatable, Sendable {
         undo = entry.id
         var answers = AppleAnswers()
         (answers.marks, answers.words) = (entry.marks ?? AppleMarks(), entry.words ?? AppleWords())
-        rows = ApplePart.allCases.map { Row(name: $0.name, said: Self.said($0, answers)) }
+        rows = ApplePart.allCases.map { Row(name: $0.name, said: Self.said($0, answers, seen: there.contains($0))) }
         if let sleep = entry.sleepScore { rows.append(Row(name: "Sleep score", said: "\(sleep)")) }
     }
 
     private init(title: String, note: String) { (self.title, self.note) = (title, note) }
 
     /// "Lower than usual, raising".
-    private static func said(_ part: ApplePart, _ answers: AppleAnswers) -> String {
-        guard answers.mark(part) != nil || answers.word(part) != nil else { return "Not read" }
+    private static func said(_ part: ApplePart, _ answers: AppleAnswers, seen: Bool) -> String {
+        guard answers.mark(part) != nil || answers.word(part) != nil else {
+            return seen ? "Not read" : "Not on the screen"
+        }
         let heading: String? =
             switch answers.mark(part) {
             case .raising: "raising"
